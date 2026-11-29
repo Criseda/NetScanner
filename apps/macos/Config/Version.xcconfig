@@ -3,12 +3,12 @@
 // too, so nothing else may restate these values.
 
 // The app release (CFBundleShortVersionString / CFBundleVersion).
-MARKETING_VERSION = 0.1.0
-CURRENT_PROJECT_VERSION = 1
+MARKETING_VERSION = 0.2.0
+CURRENT_PROJECT_VERSION = 2
 
 // The bundled ns engine: its NetScanner release tag, and the SHA-256 of
 // that release's macos-arm64.zip and macos-x86_64.zip. fetch-engine.sh
 // refuses a download that does not match.
-NETSCANNER_ENGINE_VERSION = v1.7.0
-NETSCANNER_ENGINE_SHA256_ARM64 = b7209515de3bf364fb6b6d0b76ea17ddee21440e33ba0a537bb6b7b107d8e744
-NETSCANNER_ENGINE_SHA256_X86_64 = 7b05effed2f091a50b6c0592b7589af6a9816ec9673242dc49bc0fcc9d5f27f6
+NETSCANNER_ENGINE_VERSION = v1.8.0
+NETSCANNER_ENGINE_SHA256_ARM64 = c777c766801d16398730257c121c1ef8c11349b7280803d0a1eac2bc31ffbc20
+NETSCANNER_ENGINE_SHA256_X86_64 = 21fd5a8878ea2389304e8abe269c25ccbbe7606006327b145cc7ccd4dc59b492

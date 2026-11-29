@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0
+
+- Bundles NetScanner v1.8.0. Port scans find open ports that hosts which
+  drop or rate-limit probes used to hide (a router's DNS port, for
+  example), and no longer report ports nobody listens on when scanning
+  this Mac itself. Discovery with device names finishes in about half
+  the time, and 102 more ports show a service name.
+
 ## 0.1.0
 
 First version of the native macOS app:
