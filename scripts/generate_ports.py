@@ -63,11 +63,12 @@ import struct
 import sys
 import urllib.request
 
+import packed_db
+
 IANA_CSV_URL = "https://www.iana.org/assignments/service-names-port-numbers/service-names-port-numbers.csv"
 
 MAGIC = b"NSPT"
 VERSION = 1
-HEADER_FORMAT = "<4sIIIII"
 RECORD_FORMAT = "<HHIIII"
 
 # Coarse groups for frontends (icons, filters, "open in browser").
@@ -233,27 +234,15 @@ def pack(merged, ranks) -> bytes:
     for port, fields in merged.items():
         table.extend(struct.pack(RECORD_FORMAT, port, ranks.get(port, 0), *(intern(f) for f in fields)))
 
-    header_size = struct.calcsize(HEADER_FORMAT)
-    header = struct.pack(
-        HEADER_FORMAT,
-        MAGIC,
-        VERSION,
-        len(merged),
-        header_size,
-        header_size + len(table),
-        len(pool),
-    )
-    return bytes(header + table + pool)
+    return packed_db.pack(MAGIC, VERSION, len(merged), table, pool)
 
 
 def unpack(data: bytes):
     """Decode a ports.bin back into ({port: fields}, {port: rank}), or None if it is not one."""
-    header_size = struct.calcsize(HEADER_FORMAT)
-    if len(data) < header_size:
+    header = packed_db.unpack_header(data, MAGIC, VERSION)
+    if header is None:
         return None
-    magic, version, count, table_offset, strings_offset, strings_len = struct.unpack_from(HEADER_FORMAT, data)
-    if magic != MAGIC or version != VERSION:
-        return None
+    count, table_offset, strings_offset, strings_len = header
     pool = data[strings_offset:strings_offset + strings_len]
 
     def string(offset: int) -> str:

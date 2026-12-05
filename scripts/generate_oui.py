@@ -3,14 +3,8 @@
 generate_oui.py - Pre-packs Wireshark / IEEE OUI databases into a compact,
 memory-mappable binary lookup table (oui.bin) for NetScanner.
 
-Format layout (little-endian):
-- Header (24 bytes):
-    magic: [4]u8 = "NSOU"
-    version: u32 = 1
-    entry_count: u32
-    table_offset: u32
-    strings_offset: u32
-    strings_len: u32
+Format layout (little-endian; header and overall layout in packed_db.py):
+- Header: magic "NSOU", version 1
 - Table: entry_count * 8 bytes
     prefix: [3]u8
     name_len: u8
@@ -24,6 +18,8 @@ import os
 import re
 import struct
 import urllib.request
+
+import packed_db
 
 WIRESHARK_MANUF_URL = "https://www.wireshark.org/download/automated/data/manuf"
 
@@ -71,35 +67,16 @@ def parse_and_pack(in_content: str, out_path: str):
         entry_bytes = struct.pack("<3sBI", prefix, len(v_bytes), offset)
         packed_entries.extend(entry_bytes)
 
-    header_format = "<4sIIIII"
-    magic = b"NSOU"
-    version = 1
     entry_count = len(unique_entries)
-    header_size = struct.calcsize(header_format)
-    table_offset = header_size
-    strings_offset = table_offset + len(packed_entries)
-    strings_len = len(string_pool)
-
-    header = struct.pack(
-        header_format,
-        magic,
-        version,
-        entry_count,
-        table_offset,
-        strings_offset,
-        strings_len,
-    )
+    data = packed_db.pack(b"NSOU", 1, entry_count, packed_entries, string_pool)
 
     os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
     with open(out_path, "wb") as f:
-        f.write(header)
-        f.write(packed_entries)
-        f.write(string_pool)
+        f.write(data)
 
-    total_size = len(header) + len(packed_entries) + len(string_pool)
     print(f"Successfully packed {entry_count} OUIs into {out_path}")
-    print(f"Header: {len(header)} B, Table: {len(packed_entries)} B, Strings: {len(string_pool)} B")
-    print(f"Total size: {total_size} B ({total_size / 1024:.1f} KB)")
+    print(f"Header: {packed_db.HEADER_SIZE} B, Table: {len(packed_entries)} B, Strings: {len(string_pool)} B")
+    print(f"Total size: {len(data)} B ({len(data) / 1024:.1f} KB)")
 
 
 def main():
