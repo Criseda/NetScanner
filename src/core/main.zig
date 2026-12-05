@@ -153,11 +153,13 @@ fn runPortScan(allocator: std.mem.Allocator, io: std.Io, env: *const std.process
         port_array[1],
         .{
             .timeout_ms = timeout_ms,
-            .json = json,
-            .stream_results = !interactive,
-            .tracker = &tracker,
-            .display = if (interactive) live.display() else null,
-            .cancel = interrupt.flag(),
+            .run = .{
+                .json = json,
+                .stream_results = !interactive,
+                .tracker = &tracker,
+                .display = if (interactive) live.display() else null,
+                .cancel = interrupt.flag(),
+            },
         },
     ) catch |err| switch (err) {
         // Better no answer than a wrong one: the ports it never got to
@@ -199,7 +201,7 @@ fn printPortTable(io: std.Io, stdout_mutex: *std.Io.Mutex, open_ports: []const u
     stdout_mutex.lockUncancelable(io);
     defer stdout_mutex.unlock(io);
     var buf: [1024]u8 = undefined;
-    var writer: std.Io.File.Writer = .initStreaming(.stdout(), io, &buf);
+    var writer = utils.stdoutWriter(io, &buf);
     const out = &writer.interface;
 
     // Labels are at most 20 characters and IANA names 15
@@ -232,8 +234,7 @@ fn runSubnetScan(allocator: std.mem.Allocator, io: std.Io, env: *const std.proce
         std.process.exit(1);
     }
     const cidr = args[2];
-    var use_ping = false;
-    var scan_options = scanner.NetworkScanOptions{ .json = json };
+    var scan_options: scanner.NetworkScanOptions = .{ .run = .{ .json = json } };
     var neighbor_parent: neighbor_table.Parent = .{};
     defer neighbor_parent.deinit(allocator);
 
@@ -241,7 +242,7 @@ fn runSubnetScan(allocator: std.mem.Allocator, io: std.Io, env: *const std.proce
     while (i < args.len) : (i += 1) {
         const arg = args[i];
         if (std.mem.eql(u8, arg, "--ping")) {
-            use_ping = true;
+            scan_options.ping = true;
         } else if (std.mem.eql(u8, arg, "--json")) {
             // Already read by main.
         } else if (std.mem.eql(u8, arg, "--resolve")) {
@@ -282,19 +283,16 @@ fn runSubnetScan(allocator: std.mem.Allocator, io: std.Io, env: *const std.proce
     var label_buf: [64]u8 = undefined;
     var live: Live = .init(io, &tracker, scanLabel(&label_buf, cidr), .{ .one = "host found", .many = "hosts found" });
     const interactive = setUpInteractive(io, env, json, &live);
-    scan_options.stream_results = !interactive;
-    scan_options.tracker = &tracker;
-    scan_options.display = if (interactive) live.display() else null;
-    scan_options.cancel = interrupt.flag();
+    scan_options.run.stream_results = !interactive;
+    scan_options.run.tracker = &tracker;
+    scan_options.run.display = if (interactive) live.display() else null;
+    scan_options.run.cancel = interrupt.flag();
 
     // A bad subnet used to escape as a raw Zig error trace; report it
     // like every other input error instead.
-    const result = if (use_ping)
-        scanner.scanNetworkPing(allocator, io, cidr, scan_options)
-    else
-        scanner.scanNetwork(allocator, io, cidr, scan_options);
-    result catch |err| switch (err) {
+    scanner.scanNetwork(allocator, io, cidr, scan_options) catch |err| switch (err) {
         error.InvalidCidr, error.InvalidIpAddress, error.InvalidPrefixLength, error.InvalidCharacter, error.Overflow => fail(io, json, "Invalid subnet '{s}' (use CIDR like 192.168.1.0/24)", .{cidr}),
+        error.PingUnavailable => fail(io, json, "--ping: the system would not open an ICMP socket (out of handles?), so nothing was pinged", .{}),
         else => return err,
     };
     if (interrupt.requested()) interrupt.exitInterrupted();

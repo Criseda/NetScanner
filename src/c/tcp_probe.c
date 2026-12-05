@@ -139,7 +139,7 @@ int tcp_probe_wait(const uintptr_t *socks, int count, int wait_ms,
   }
   memset(settled, 0, (size_t)count);
 
-  // Two sets of up to 4096 sockets are 64KB: too much for a stack, so
+  // Two sets of up to 1024 sockets are 16KB: a lot for a stack, so
   // they live on the heap.
   fd_set *writable = malloc(sizeof(fd_set));
   fd_set *failed = malloc(sizeof(fd_set));

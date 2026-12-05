@@ -56,36 +56,32 @@ comptime {
 }
 
 // ---------------------------------------------------------------------------
-// TCP connecting with a timeout. Shared by port scanning ("is this port
-// open?") and discovery probing ("is anyone home?").
-// ---------------------------------------------------------------------------
-
-/// What one TCP connect attempt found.
-pub const ProbeOutcome = connects.Outcome;
-
-/// Connect to ip:port, waiting at most CONNECT_TIMEOUT_MS.
-/// This is the discovery verdict ("is anyone home?"): both open and
-/// refused prove a host is up.
-/// std.Io's connect takes a `timeout` option, but Zig 0.17 leaves it
-/// unimplemented (it panics) on every OS, so the timeout is our own
-/// (see connects.zig). Scans themselves make many connects at once
-/// through connects.run; this is the one-at-a-time form.
-pub fn tcpConnect(io: std.Io, ip: [4]u8, port: u16) ProbeOutcome {
-    return tcpConnectPort(io, ip, port, CONNECT_TIMEOUT_MS);
-}
-
-/// Connect to ip:port, waiting at most timeout_ms. This is the
-/// port-scan verdict ("is this port open?"): only open matters, while
-/// refused and filtered both mean "not open" and stay silent in the
-/// scan output.
-pub fn tcpConnectPort(io: std.Io, ip: [4]u8, port: u16, timeout_ms: u32) ProbeOutcome {
-    return connects.connectOnce(io, .{ .ip = ip, .port = port, .timeout_ms = timeout_ms });
-}
-
-// ---------------------------------------------------------------------------
 // What every part of a scan shares: where output goes, how progress is
 // reported, and whether to stop early.
 // ---------------------------------------------------------------------------
+
+/// What every scan, of ports or of a subnet, takes from its caller: how
+/// results come out, who shows its progress, and how to stop it.
+pub const RunOptions = struct {
+    /// Print each result as it is found (an open port, a host), plus
+    /// --json `progress` events. Off, the closing summary is the only
+    /// listing: the CLI turns it off for its status line. Tests turn it
+    /// off too: test binaries running under `zig build test` speak the
+    /// build protocol over stdout, and stray writes hang the runner.
+    stream_results: bool = true,
+    /// Emit one JSON object per line (`--json`) instead of the
+    /// human-readable text, for programs that drive `ns`.
+    json: bool = false,
+    /// Counts the scan's progress and what it found for whoever shows
+    /// it. Optional: the scan keeps its own otherwise.
+    tracker: ?*progress.Tracker = null,
+    /// Shows `tracker` while the scan runs (the CLI's status line). It
+    /// is down again before any results print.
+    display: ?progress.Display = null,
+    /// Set (from a Ctrl+C handler, say) to stop early: no new work
+    /// starts, and what was found so far is reported.
+    cancel: ?*const std.atomic.Value(bool) = null,
+};
 
 /// One scan's reporting and control, handed to every worker by value.
 /// Holds only pointers and plain values, all of which outlive the
@@ -105,14 +101,14 @@ const Run = struct {
     /// (`--neighbor-table=parent`); null reads it directly.
     neighbor_parent: ?*neighbor_table.Parent,
 
-    /// For either options struct: both name these fields the same.
     /// `own_tracker` counts when the caller passes no tracker of its own.
     fn init(
         allocator: std.mem.Allocator,
         io: std.Io,
         stdout_mutex: *std.Io.Mutex,
         own_tracker: *progress.Tracker,
-        options: anytype,
+        options: RunOptions,
+        neighbor_parent: ?*neighbor_table.Parent,
     ) Run {
         return .{
             .io = io,
@@ -123,7 +119,7 @@ const Run = struct {
             .json = options.json,
             .display = options.display,
             .cancel = options.cancel,
-            .neighbor_parent = if (@hasField(@TypeOf(options), "neighbor_parent")) options.neighbor_parent else null,
+            .neighbor_parent = neighbor_parent,
         };
     }
 
@@ -152,7 +148,7 @@ const Run = struct {
         const done = self.tracker.claim() orelse return;
         const phase = self.tracker.phase orelse return;
         var buf: [128]u8 = undefined;
-        var writer: std.Io.File.Writer = .initStreaming(.stdout(), self.io, &buf);
+        var writer = utils.stdoutWriter(self.io, &buf);
         writer.interface.print("{{\"type\":\"progress\",\"phase\":\"{s}\",\"done\":{d},\"total\":{d}}}\n", .{
             @tagName(phase), done, self.tracker.total,
         }) catch return;
@@ -176,35 +172,49 @@ pub fn interruptedNote(stopped: bool) []const u8 {
     return if (stopped) ", interrupted" else "";
 }
 
+/// Call `context.each(index)` for every index below `count`, on up to
+/// `max_threads` threads that each take the next index until none is
+/// left or the scan is asked to stop, and return once all are done.
+/// When no thread can be had, this one does the work.
+fn forEachParallel(run: Run, comptime max_threads: usize, count: usize, context: anytype) void {
+    const Pool = struct {
+        run: Run,
+        count: usize,
+        context: @TypeOf(context),
+        next: std.atomic.Value(usize) = .init(0),
+
+        fn work(pool: *@This()) void {
+            while (!pool.run.stopRequested()) {
+                const index = pool.next.fetchAdd(1, .monotonic);
+                if (index >= pool.count) break;
+                pool.context.each(index);
+            }
+        }
+    };
+    var pool: Pool = .{ .run = run, .count = count, .context = context };
+    var threads: [max_threads]Thread = undefined;
+    var started: usize = 0;
+    while (started < @min(count, max_threads)) : (started += 1) {
+        threads[started] = Thread.spawn(.{}, Pool.work, .{&pool}) catch break;
+    }
+    if (started == 0) Pool.work(&pool);
+    for (threads[0..started]) |thread| thread.join();
+}
+
 // ---------------------------------------------------------------------------
 // Port scanning: try every TCP port in a range on one IP.
 // ---------------------------------------------------------------------------
 
 pub const ScanOptions = struct {
-    /// Print each open port as it is found ("Open port: N", or a `port`
-    /// event with --json), plus --json `progress` events. The CLI turns
-    /// this off only for its status line, where the closing table is
-    /// the one listing. Tests turn it off too: test binaries running
-    /// under `zig build test` speak the build protocol over stdout, and
-    /// stray writes hang the runner.
-    stream_results: bool = true,
     /// Per-probe wait cap in milliseconds, fixed for the whole scan.
     /// Null learns it from the host's own answers instead (see
     /// PortScan.firstTry). Exposed as `ns -p ... --timeout <ms>` for
     /// unusually slow networks, or to pin the wait exactly.
     timeout_ms: ?u16 = null,
-    /// Stream `{"type":"port",...}` lines instead of "Open port: N (name)",
-    /// plus `progress` events (phase `ports`), when stream_results is on.
-    json: bool = false,
-    /// Counts the scan's progress (phase `ports`) and open ports for
-    /// whoever shows it. Optional: the scan keeps its own otherwise.
-    tracker: ?*progress.Tracker = null,
-    /// Shows `tracker` while the scan runs (the CLI's status line). It
-    /// is down again by the time scanPorts returns.
-    display: ?progress.Display = null,
-    /// Set (from a Ctrl+C handler, say) to stop early: no new ports are
-    /// probed, and the open ports found so far come back.
-    cancel: ?*const std.atomic.Value(bool) = null,
+    /// Streamed results are "Open port: N (name)" lines, or `port`
+    /// events with --json; progress counts in phase `ports`, and the
+    /// display is down again by the time scanPorts returns.
+    run: RunOptions = .{},
 };
 
 /// Scan start_port..end_port (inclusive) on one IP and return the
@@ -219,8 +229,10 @@ pub const ScanOptions = struct {
 /// learned wait left unanswered, and a third the ones still silent
 /// when the second showed the host had been losing probes (see
 /// PortScan.needsThirdPass). Only open ports print, and only when
-/// options.stream_results is set; closed and filtered both mean "not
-/// open" and stay silent either way.
+/// options.run.stream_results is set; closed and filtered both mean "not
+/// open" and stay silent either way. A stop request (options.run.cancel)
+/// keeps new ports from being probed, and the open ports found so far
+/// come back.
 pub fn scanPorts(
     allocator: std.mem.Allocator,
     io: std.Io,
@@ -234,7 +246,7 @@ pub fn scanPorts(
 
     var stdout_mutex: std.Io.Mutex = .init;
     var own_tracker: progress.Tracker = .{};
-    const run: Run = .init(allocator, io, &stdout_mutex, &own_tracker, options);
+    const run: Run = .init(allocator, io, &stdout_mutex, &own_tracker, options.run, null);
 
     var scan: PortScan = .{
         .run = run,
@@ -514,7 +526,7 @@ const PortScan = struct {
     /// from drowning in per-port stderr lines. Every probed port counts
     /// toward progress, open or not, and only after its `port` event,
     /// so a frontend never sees 100% before the last hit.
-    pub fn done(self: *PortScan, p: PortProbe, outcome: ProbeOutcome, elapsed_us: u64) void {
+    pub fn done(self: *PortScan, p: PortProbe, outcome: connects.Outcome, elapsed_us: u64) void {
         if (outcome != .filtered) {
             self.estimator.observe(elapsed_us);
             self.fastest_answer_us = @min(self.fastest_answer_us, elapsed_us);
@@ -595,49 +607,52 @@ fn printOpenPort(io: std.Io, stdout_mutex: *std.Io.Mutex, port: u16, json: bool)
 
 // ---------------------------------------------------------------------------
 // Host discovery: one TCP connect per IP, many in flight at once
-// (sweepHosts). The ping fallback (scanNetworkPing) does not use this
-// machinery; it pings from inside the process (pingSweep).
+// (sweepHosts), or with --ping one ping per IP from inside the process
+// (pingSweep).
 // ---------------------------------------------------------------------------
 
 pub const NetworkScanOptions = struct {
+    /// `--ping`: one ping per IP instead of the TCP sweep, multicast
+    /// listener and neighbor-table harvest.
+    ping: bool = false,
     resolve_hostname: bool = false,
     resolve_vendor: bool = false,
     oui_file: ?[]const u8 = null,
-    /// Emit one JSON object per line (`--json`) instead of the
-    /// human-readable text, for programs that drive `ns`.
-    json: bool = false,
-    /// Print each host as it is found ("Host ... is online", or a
-    /// `host` event with --json), plus --json `progress` events. Off,
-    /// the closing summary is the only listing (the CLI's status line).
-    stream_results: bool = true,
-    /// Counts the scan's progress and hosts found for whoever shows it.
-    /// Optional: the scan keeps its own otherwise.
-    tracker: ?*progress.Tracker = null,
-    /// Shows `tracker` while the scan runs (the CLI's status line):
-    /// from just after the header to just before the results.
-    display: ?progress.Display = null,
-    /// Set (from a Ctrl+C handler, say) to stop early: worker pools
-    /// take no new work, and the hosts found so far are reported.
-    cancel: ?*const std.atomic.Value(bool) = null,
     /// Ask this parent process for the neighbor table instead of
     /// reading it (`--neighbor-table=parent`, see neighbor_table.zig).
-    /// Needs `json`: the request goes out as an event on stdout.
+    /// Needs `run.json`: the request goes out as an event on stdout.
     neighbor_parent: ?*neighbor_table.Parent = null,
+    /// Streamed results are "Host ... is online" lines, or `host`
+    /// events with --json; the display shows from just after the
+    /// header to just before the results.
+    run: RunOptions = .{},
 };
 
-/// State shared by every worker of a discovery sweep. It lives on the
-/// caller's stack and holds nothing but pointers plus plain values, so
-/// passing it to threads by value is safe. All threads are joined
-/// before the sweep returns.
+/// Everything a subnet scan has found so far. It lives on
+/// scanNetwork's stack, and each part has its own lock, since the
+/// sweep, the multicast listener and the harvest add to it at once.
+const Findings = struct {
+    hosts: std.ArrayList([4]u8) = .empty,
+    hosts_mutex: std.Io.Mutex = .init,
+    macs: std.AutoHashMapUnmanaged([4]u8, [6]u8) = .empty,
+    macs_mutex: std.Io.Mutex = .init,
+    /// Names multicast replies gave away, for `--hostname`.
+    names: NameCache = .{},
+
+    fn deinit(self: *Findings, allocator: std.mem.Allocator) void {
+        self.hosts.deinit(allocator);
+        self.macs.deinit(allocator);
+        self.names.deinit(allocator);
+    }
+};
+
+/// What every worker of a subnet scan is handed: the run, and where
+/// its findings go. Plain values and a pointer, so passing it to
+/// threads by value is safe. All threads are joined before the scan
+/// returns.
 const Discovery = struct {
     run: Run,
-    found: *std.ArrayList([4]u8),
-    found_mutex: *std.Io.Mutex,
-    ip_mac_map: *std.AutoHashMap([4]u8, [6]u8),
-    ip_mac_mutex: *std.Io.Mutex,
-    /// Names multicast replies gave away, for `--hostname`. Null when
-    /// nothing collects them (`--ping`).
-    names: ?*NameCache = null,
+    findings: *Findings,
 
     /// Record a host as found and count it, then print it, tagged with
     /// how it was found, when results stream. Sources race (the TCP
@@ -645,29 +660,24 @@ const Discovery = struct {
     /// report of a host wins and later ones are dropped.
     fn reportHost(self: Discovery, ip: [4]u8, comptime source: HostSource) void {
         const run = self.run;
-        self.found_mutex.lockUncancelable(run.io);
-        defer self.found_mutex.unlock(run.io);
-        for (self.found.items) |known| {
-            if (std.mem.eql(u8, &known, &ip)) return;
-        }
-        self.found.append(run.allocator, ip) catch return;
+        self.findings.hosts_mutex.lockUncancelable(run.io);
+        defer self.findings.hosts_mutex.unlock(run.io);
+        if (containsIp(self.findings.hosts.items, ip)) return;
+        self.findings.hosts.append(run.allocator, ip) catch return;
         run.addFound();
         if (run.stream) printHost(run.io, run.stdout_mutex, ip, source, run.json);
     }
 
     fn isFound(self: Discovery, ip: [4]u8) bool {
-        self.found_mutex.lockUncancelable(self.run.io);
-        defer self.found_mutex.unlock(self.run.io);
-        for (self.found.items) |known| {
-            if (std.mem.eql(u8, &known, &ip)) return true;
-        }
-        return false;
+        self.findings.hosts_mutex.lockUncancelable(self.run.io);
+        defer self.findings.hosts_mutex.unlock(self.run.io);
+        return containsIp(self.findings.hosts.items, ip);
     }
 
     fn recordMac(self: Discovery, ip: [4]u8, mac: [6]u8) void {
-        self.ip_mac_mutex.lockUncancelable(self.run.io);
-        defer self.ip_mac_mutex.unlock(self.run.io);
-        self.ip_mac_map.put(ip, mac) catch return;
+        self.findings.macs_mutex.lockUncancelable(self.run.io);
+        defer self.findings.macs_mutex.unlock(self.run.io);
+        self.findings.macs.put(self.run.allocator, ip, mac) catch return;
     }
 };
 
@@ -679,18 +689,16 @@ const HostSource = enum { tcp, arp, ping, mdns, ssdp };
 /// One streamed discovery hit, e.g. `Host 192.168.1.10 is online (arp)`
 /// or `{"type":"host","ip":"192.168.1.10","source":"arp"}`.
 fn printHost(io: std.Io, stdout_mutex: *std.Io.Mutex, ip: [4]u8, comptime source: HostSource, json: bool) void {
+    var ip_buf: [15]u8 = undefined;
+    const ip_text = utils.formatIp(&ip_buf, ip);
     if (json) {
-        utils.printStdout(io, stdout_mutex, "{{\"type\":\"host\",\"ip\":\"{d}.{d}.{d}.{d}\",\"source\":\"" ++ @tagName(source) ++ "\"}}\n", .{
-            ip[0], ip[1], ip[2], ip[3],
-        });
+        utils.printStdout(io, stdout_mutex, "{{\"type\":\"host\",\"ip\":\"{s}\",\"source\":\"" ++ @tagName(source) ++ "\"}}\n", .{ip_text});
     } else {
         const suffix = switch (source) {
             .tcp, .ping => "",
             .arp, .mdns, .ssdp => " (" ++ @tagName(source) ++ ")",
         };
-        utils.printStdout(io, stdout_mutex, "Host {d}.{d}.{d}.{d} is online" ++ suffix ++ "\n", .{
-            ip[0], ip[1], ip[2], ip[3],
-        });
+        utils.printStdout(io, stdout_mutex, "Host {s} is online" ++ suffix ++ "\n", .{ip_text});
     }
 }
 
@@ -714,7 +722,7 @@ fn sweepHosts(shares: Discovery, ips: []const [4]u8) void {
             return .{ .target = .{ .ip = ip, .port = TCP_PROBE_PORT, .timeout_ms = CONNECT_TIMEOUT_MS } };
         }
 
-        pub fn done(self: *@This(), probe: HostProbe, outcome: ProbeOutcome, _: u64) void {
+        pub fn done(self: *@This(), probe: HostProbe, outcome: connects.Outcome, _: u64) void {
             if (outcome != .filtered) self.discovery.reportHost(probe.target.ip, .tcp);
             self.discovery.run.advance();
         }
@@ -728,75 +736,103 @@ fn sweepHosts(shares: Discovery, ips: []const [4]u8) void {
     };
 }
 
-/// The end of both subnet scans, once discovery is done: details (MAC,
+/// The end of a subnet scan, once discovery is done: details (MAC,
 /// manufacturer, name) when asked for, then the results. The display
 /// comes down only now, so it shows the name lookups too, and the
 /// elapsed time covers everything up to the results.
 fn reportResults(d: Discovery, options: NetworkScanOptions, started: std.Io.Timestamp) void {
     const run = d.run;
-    std.mem.sort([4]u8, d.found.items, {}, ipLessThan);
-
-    if (!options.resolve_hostname and !options.resolve_vendor) {
-        const elapsed_ns = started.durationTo(std.Io.Clock.now(.awake, run.io)).nanoseconds;
-        run.endDisplay();
-        printSummary(run, d.found.items, elapsed_ns);
-        return;
-    }
+    const hosts = d.findings.hosts.items;
+    std.mem.sort([4]u8, hosts, {}, ipLessThan);
 
     // Lives through printing: vendor names from --oui-file point into it.
     var oui_db = oui.OuiDatabase.init(run.allocator);
     defer oui_db.deinit();
-    const details = collectDetails(d, options, &oui_db) catch {
-        // No memory for the details: the plain list still names every host.
-        const elapsed_ns = started.durationTo(std.Io.Clock.now(.awake, run.io)).nanoseconds;
-        run.endDisplay();
-        printSummary(run, d.found.items, elapsed_ns);
-        return;
-    };
-    defer {
-        for (details) |detail| {
+    // Without memory for the details, the plain list still names every host.
+    const details: ?[]HostDetail = if (options.resolve_hostname or options.resolve_vendor)
+        collectDetails(d, options, &oui_db) catch null
+    else
+        null;
+    defer if (details) |list| {
+        for (list) |detail| {
             if (detail.hostname) |h| run.allocator.free(h);
         }
-        run.allocator.free(details);
-    }
+        run.allocator.free(list);
+    };
     const elapsed_ns = started.durationTo(std.Io.Clock.now(.awake, run.io)).nanoseconds;
     run.endDisplay();
-    printDetails(run, details, options, elapsed_ns);
+    printResults(run, hosts, details, options, elapsed_ns);
 }
 
-/// Print the closing recap: every found host sorted numerically, then
-/// a one-line count plus elapsed time. When results streamed, this
-/// block is the diffable record of them; otherwise it is the only one.
-/// It takes the lock once for the whole block instead of per line.
-fn printSummary(run: Run, found: []const [4]u8, elapsed_ns: i96) void {
-    // JSON consumers already have every host from the streamed events;
-    // the recap is just the closing count.
-    if (run.json) {
-        printJsonSummary(run, found.len, elapsed_ns);
-        return;
-    }
-
-    const seconds = @as(f64, @floatFromInt(elapsed_ns)) / std.time.ns_per_s;
-    const noun: []const u8 = if (found.len == 1) "host" else "hosts";
-
+/// The closing recap, under one lock so nothing interleaves. Text lists
+/// every host, sorted, as a table when `details` were asked for, then
+/// a count and the elapsed time; when results streamed this is their
+/// diffable record, otherwise the only one. JSON consumers have every
+/// host from the streamed events already, so JSON adds a `host_detail`
+/// event per host only when details were asked for, and always ends
+/// with `{"type":"summary","hosts":N,"elapsed_ms":M}`.
+fn printResults(run: Run, hosts: []const [4]u8, details: ?[]const HostDetail, options: NetworkScanOptions, elapsed_ns: i96) void {
     run.stdout_mutex.lockUncancelable(run.io);
     defer run.stdout_mutex.unlock(run.io);
-    var buf: [1024]u8 = undefined;
-    var writer: std.Io.File.Writer = .initStreaming(.stdout(), run.io, &buf);
+    var buf: [2048]u8 = undefined;
+    var writer = utils.stdoutWriter(run.io, &buf);
     const out = &writer.interface;
-    for (found) |ip| {
-        out.print("{d}.{d}.{d}.{d}\n", .{ ip[0], ip[1], ip[2], ip[3] }) catch return;
-        out.flush() catch return;
-    }
-    out.print("{d} {s} up ({d:.1}s{s})\n", .{ found.len, noun, seconds, interruptedNote(run.stopRequested()) }) catch {};
+    printResultsTo(out, run, hosts, details, options, elapsed_ns) catch {};
     out.flush() catch {};
 }
 
-/// `{"type":"summary","hosts":N,"elapsed_ms":M}`: always the last line
-/// of a `--json` subnet scan.
-fn printJsonSummary(run: Run, host_count: usize, elapsed_ns: i96) void {
-    const elapsed_ms: i64 = @intCast(@divTrunc(elapsed_ns, std.time.ns_per_ms));
-    utils.printStdout(run.io, run.stdout_mutex, "{{\"type\":\"summary\",\"hosts\":{d},\"elapsed_ms\":{d}}}\n", .{ host_count, elapsed_ms });
+fn printResultsTo(out: *std.Io.Writer, run: Run, hosts: []const [4]u8, details: ?[]const HostDetail, options: NetworkScanOptions, elapsed_ns: i96) !void {
+    if (run.json) {
+        if (details) |list| {
+            for (list) |detail| try printJsonDetail(out, detail, options);
+        }
+        const elapsed_ms: i64 = @intCast(@divTrunc(elapsed_ns, std.time.ns_per_ms));
+        try out.print("{{\"type\":\"summary\",\"hosts\":{d},\"elapsed_ms\":{d}}}\n", .{ hosts.len, elapsed_ms });
+        return;
+    }
+    if (details) |list| {
+        if (list.len > 0) try printDetailRow(out, options, "IP", "HOSTNAME", "MAC", "MANUFACTURER");
+        for (list) |d| {
+            var ip_buf: [15]u8 = undefined;
+            var mac_buf: [17]u8 = undefined;
+            const mac = if (d.mac) |m| utils.formatMac(&mac_buf, m) else "-";
+            try printDetailRow(out, options, utils.formatIp(&ip_buf, d.ip), d.hostname orelse "-", mac, d.vendor orelse "-");
+        }
+    } else {
+        for (hosts) |ip| {
+            var ip_buf: [15]u8 = undefined;
+            try out.print("{s}\n", .{utils.formatIp(&ip_buf, ip)});
+        }
+    }
+    const seconds = @as(f64, @floatFromInt(elapsed_ns)) / std.time.ns_per_s;
+    const noun: []const u8 = if (hosts.len == 1) "host" else "hosts";
+    try out.print("{d} {s} up ({d:.1}s{s})\n", .{ hosts.len, noun, seconds, interruptedNote(run.stopRequested()) });
+}
+
+/// One row of the details table: the IP, then HOSTNAME when names were
+/// asked for, and MAC and MANUFACTURER when vendors were. The last
+/// column is not padded.
+fn printDetailRow(out: *std.Io.Writer, options: NetworkScanOptions, ip: []const u8, hostname: []const u8, mac: []const u8, vendor: []const u8) !void {
+    try out.print("{s: <17}", .{ip});
+    if (!options.resolve_vendor) return out.print("{s}\n", .{hostname});
+    if (options.resolve_hostname) try out.print("{s: <26}", .{hostname});
+    try out.print("{s: <19}{s}\n", .{ mac, vendor });
+}
+
+/// One `host_detail` event: only the fields that were asked for
+/// appear, and an unresolved one is null.
+fn printJsonDetail(out: *std.Io.Writer, d: HostDetail, options: NetworkScanOptions) !void {
+    var ip_buf: [15]u8 = undefined;
+    var buf: [770]u8 = undefined;
+    try out.print("{{\"type\":\"host_detail\",\"ip\":\"{s}\"", .{utils.formatIp(&ip_buf, d.ip)});
+    if (options.resolve_hostname) try out.print(",\"hostname\":{s}", .{utils.jsonStringOrNull(&buf, d.hostname)});
+    if (options.resolve_vendor) {
+        var mac_buf: [17]u8 = undefined;
+        const mac = if (d.mac) |m| utils.formatMac(&mac_buf, m) else null;
+        try out.print(",\"mac\":{s}", .{utils.jsonStringOrNull(&buf, mac)});
+        try out.print(",\"vendor\":{s}", .{utils.jsonStringOrNull(&buf, d.vendor)});
+    }
+    try out.writeAll("}\n");
 }
 
 pub const HostDetail = struct {
@@ -813,22 +849,19 @@ pub const HostDetail = struct {
 /// Caller frees the hostnames and the slice.
 fn collectDetails(d: Discovery, options: NetworkScanOptions, oui_db: *oui.OuiDatabase) ![]HostDetail {
     const run = d.run;
-    const found = d.found.items;
+    const found = d.findings.hosts.items;
     const details = try run.allocator.alloc(HostDetail, found.len);
     for (details, found) |*detail, ip| {
-        var mac = d.ip_mac_map.get(ip);
-        // Fall back to SendARP on Windows for any missing MAC addresses (e.g. localhost)
-        // when vendor resolution is requested.
-        if (mac == null and options.resolve_vendor) {
-            var ip_buf: [16]u8 = undefined;
-            mac = c_bindings.getMacSendArp(utils.ipToCString(&ip_buf, ip).ptr);
-        }
+        var mac = d.findings.macs.get(ip);
+        // On Windows, SendARP finds the MACs the table lacks (the
+        // machine's own, say) when vendors are asked for.
+        if (mac == null and options.resolve_vendor) mac = c_bindings.getMacSendArp(ip);
         detail.* = .{ .ip = ip, .mac = mac };
     }
 
     if (options.resolve_vendor) {
         if (options.oui_file) |fpath| {
-            oui_db.loadFile(fpath) catch |err| {
+            oui_db.loadFile(run.io, fpath) catch |err| {
                 std.debug.print("warning: failed to load oui file '{s}': {}\n", .{ fpath, err });
             };
         }
@@ -837,141 +870,29 @@ fn collectDetails(d: Discovery, options: NetworkScanOptions, oui_db: *oui.OuiDat
         }
     }
 
-    if (options.resolve_hostname and details.len > 0) resolveHostnames(run, details, d.names);
+    if (options.resolve_hostname) resolveHostnames(run, details, &d.findings.names);
     return details;
 }
 
 /// Look up every host's name, 16 at a time, as the `identify` phase. A
 /// host whose mDNS name a multicast reply already gave skips the mDNS
 /// query. A stop request keeps the pool from starting new lookups.
-fn resolveHostnames(run: Run, details: []HostDetail, names: ?*NameCache) void {
+fn resolveHostnames(run: Run, details: []HostDetail, names: *NameCache) void {
     run.startPhase(.identify, details.len);
-    const Job = struct {
+    const Lookup = struct {
         run: Run,
         details: []HostDetail,
-        names: ?*NameCache,
-        next: *std.atomic.Value(usize),
+        names: *NameCache,
+
+        fn each(self: @This(), index: usize) void {
+            const ip = self.details[index].ip;
+            var name_buf: [256]u8 = undefined;
+            const heard = self.names.get(self.run, ip, &name_buf);
+            self.details[index].hostname = resolver.resolveHostName(self.run.allocator, ip, heard);
+            self.run.advance();
+        }
     };
-    var next_idx: std.atomic.Value(usize) = .init(0);
-    const job = Job{ .run = run, .details = details, .names = names, .next = &next_idx };
-    const worker = struct {
-        fn work(j: Job) void {
-            while (!j.run.stopRequested()) {
-                const idx = j.next.fetchAdd(1, .monotonic);
-                if (idx >= j.details.len) break;
-                const ip = j.details[idx].ip;
-                var name_buf: [256]u8 = undefined;
-                const heard = if (j.names) |cache| cache.get(j.run, ip, &name_buf) else null;
-                j.details[idx].hostname = resolver.resolveHostName(j.run.allocator, ip, heard);
-                j.run.advance();
-            }
-        }
-    }.work;
-
-    const worker_count = @min(details.len, 16);
-    var threads: std.ArrayList(Thread) = .empty;
-    defer {
-        for (threads.items) |t| t.join();
-        threads.deinit(run.allocator);
-    }
-    for (0..worker_count) |_| {
-        if (Thread.spawn(.{}, worker, .{job})) |t| {
-            threads.append(run.allocator, t) catch {
-                t.join();
-                break;
-            };
-        } else |_| break;
-    }
-    if (threads.items.len == 0) {
-        // Fallback: execute synchronously if thread spawning fails or system is single-threaded
-        worker(job);
-    }
-}
-
-/// The closing table (text) or one `host_detail` event per host plus
-/// the summary (JSON). Takes the lock once for the whole block.
-fn printDetails(run: Run, details: []const HostDetail, options: NetworkScanOptions, elapsed_ns: i96) void {
-    const seconds = @as(f64, @floatFromInt(elapsed_ns)) / std.time.ns_per_s;
-    const noun: []const u8 = if (details.len == 1) "host" else "hosts";
-
-    run.stdout_mutex.lockUncancelable(run.io);
-    defer run.stdout_mutex.unlock(run.io);
-    var buf: [2048]u8 = undefined;
-    var writer: std.Io.File.Writer = .initStreaming(.stdout(), run.io, &buf);
-    const out = &writer.interface;
-
-    var ip_str_buf: [15]u8 = undefined;
-    var mac_str_buf: [17]u8 = undefined;
-
-    if (run.json) {
-        // One host_detail per host; unresolved fields are null, and only
-        // the fields that were asked for appear at all.
-        var h_buf: [768]u8 = undefined;
-        var v_buf: [768]u8 = undefined;
-        for (details) |d| {
-            const ip_str = utils.formatIp(&ip_str_buf, d.ip);
-            out.print("{{\"type\":\"host_detail\",\"ip\":\"{s}\"", .{ip_str}) catch return;
-            if (options.resolve_hostname) {
-                if (d.hostname) |h| {
-                    out.print(",\"hostname\":\"{s}\"", .{utils.jsonEscape(&h_buf, h)}) catch return;
-                } else {
-                    out.writeAll(",\"hostname\":null") catch return;
-                }
-            }
-            if (options.resolve_vendor) {
-                if (d.mac) |m| {
-                    out.print(",\"mac\":\"{s}\"", .{utils.formatMac(&mac_str_buf, m)}) catch return;
-                } else {
-                    out.writeAll(",\"mac\":null") catch return;
-                }
-                if (d.vendor) |v| {
-                    out.print(",\"vendor\":\"{s}\"", .{utils.jsonEscape(&v_buf, v)}) catch return;
-                } else {
-                    out.writeAll(",\"vendor\":null") catch return;
-                }
-            }
-            out.writeAll("}\n") catch return;
-            out.flush() catch return;
-        }
-        const elapsed_ms: i64 = @intCast(@divTrunc(elapsed_ns, std.time.ns_per_ms));
-        out.print("{{\"type\":\"summary\",\"hosts\":{d},\"elapsed_ms\":{d}}}\n", .{ details.len, elapsed_ms }) catch {};
-        out.flush() catch {};
-        return;
-    }
-
-    if (details.len > 0) {
-        if (options.resolve_hostname and options.resolve_vendor) {
-            out.print("{s: <17}{s: <26}{s: <19}{s}\n", .{ "IP", "HOSTNAME", "MAC", "MANUFACTURER" }) catch return;
-            for (details) |d| {
-                const ip_str = utils.formatIp(&ip_str_buf, d.ip);
-                const h_str = d.hostname orelse "-";
-                const mac_str = if (d.mac) |m| utils.formatMac(&mac_str_buf, m) else "-";
-                const v_str = d.vendor orelse "-";
-                out.print("{s: <17}{s: <26}{s: <19}{s}\n", .{ ip_str, h_str, mac_str, v_str }) catch return;
-                out.flush() catch return;
-            }
-        } else if (options.resolve_hostname) {
-            out.print("{s: <17}{s}\n", .{ "IP", "HOSTNAME" }) catch return;
-            for (details) |d| {
-                const ip_str = utils.formatIp(&ip_str_buf, d.ip);
-                const h_str = d.hostname orelse "-";
-                out.print("{s: <17}{s}\n", .{ ip_str, h_str }) catch return;
-                out.flush() catch return;
-            }
-        } else if (options.resolve_vendor) {
-            out.print("{s: <17}{s: <19}{s}\n", .{ "IP", "MAC", "MANUFACTURER" }) catch return;
-            for (details) |d| {
-                const ip_str = utils.formatIp(&ip_str_buf, d.ip);
-                const mac_str = if (d.mac) |m| utils.formatMac(&mac_str_buf, m) else "-";
-                const v_str = d.vendor orelse "-";
-                out.print("{s: <17}{s: <19}{s}\n", .{ ip_str, mac_str, v_str }) catch return;
-                out.flush() catch return;
-            }
-        }
-    }
-
-    out.print("{d} {s} up ({d:.1}s{s})\n", .{ details.len, noun, seconds, interruptedNote(run.stopRequested()) }) catch {};
-    out.flush() catch {};
+    forEachParallel(run, 16, details.len, Lookup{ .run = run, .details = details, .names = names });
 }
 
 fn ipLessThan(_: void, a: [4]u8, b: [4]u8) bool {
@@ -980,32 +901,18 @@ fn ipLessThan(_: void, a: [4]u8, b: [4]u8) bool {
 
 /// Print the one-line header every network scan starts with.
 fn printScanHeader(run: Run, cidr: []const u8, range: utils.IpRange) void {
+    var first_buf: [15]u8 = undefined;
+    var last_buf: [15]u8 = undefined;
+    const first = utils.formatIp(&first_buf, range.start);
+    const last = utils.formatIp(&last_buf, range.end);
     if (run.json) {
         var cidr_buf: [128]u8 = undefined;
-        utils.printStdout(run.io, run.stdout_mutex, "{{\"type\":\"start\",\"mode\":\"subnet\",\"cidr\":\"{s}\",\"first\":\"{d}.{d}.{d}.{d}\",\"last\":\"{d}.{d}.{d}.{d}\"}}\n", .{
-            utils.jsonEscape(&cidr_buf, cidr),
-            range.start[0],
-            range.start[1],
-            range.start[2],
-            range.start[3],
-            range.end[0],
-            range.end[1],
-            range.end[2],
-            range.end[3],
+        utils.printStdout(run.io, run.stdout_mutex, "{{\"type\":\"start\",\"mode\":\"subnet\",\"cidr\":\"{s}\",\"first\":\"{s}\",\"last\":\"{s}\"}}\n", .{
+            utils.jsonEscape(&cidr_buf, cidr), first, last,
         });
-        return;
+    } else {
+        utils.printStdout(run.io, run.stdout_mutex, "Scanning network: {s} (Range: {s} - {s})\n", .{ cidr, first, last });
     }
-    utils.printStdout(run.io, run.stdout_mutex, "Scanning network: {s} (Range: {d}.{d}.{d}.{d} - {d}.{d}.{d}.{d})\n", .{
-        cidr,
-        range.start[0],
-        range.start[1],
-        range.start[2],
-        range.start[3],
-        range.end[0],
-        range.end[1],
-        range.end[2],
-        range.end[3],
-    });
 }
 
 /// How long a ping waits for its reply, in milliseconds: what ping(1)
@@ -1024,60 +931,55 @@ const MAX_PINGS_IN_FLIGHT = 512;
 /// /16 would be 65,534, far past the per-user process limit).
 const MAX_PING_PROCESSES = 256;
 
-/// Ping every IP in the list and return which answered, in input order.
-/// Hosts never pinged (after a stop request) count as unanswered.
-/// Caller frees the result.
+/// Ping every IP in the list. `observer.pinged(index, answered)` runs
+/// as each host's fate is known; a host never pinged (after a stop
+/// request) is never reported.
 ///
 /// The echoes go out from inside ns (icmp_ping.c), with no privileges,
 /// paced, with up to MAX_PINGS_IN_FLIGHT waiting at once: no process
 /// per host, and each host waits its own PING_TIMEOUT_MS instead of
-/// for the slowest host of its wave. Where the OS forbids that (Linux
-/// with the user's group outside net.ipv4.ping_group_range), ping(1)
-/// does it instead, in waves (pingWave).
+/// for the slowest host of its wave. Where Linux forbids that (the
+/// user's group outside net.ipv4.ping_group_range), ping(1) does it
+/// instead, in waves (pingWave). Windows and macOS always allow it:
+/// there it fails only when the system is out of handles or
+/// descriptors, which would stop ping(1) too, so that is
+/// error.PingUnavailable.
 ///
-/// `observer.pinged(index, answered)` runs as each host's fate is known.
 /// After a stop request no new pings start; those already out are
 /// waited for, about 1s at most, so the hosts that answered are kept.
 /// If a ping(1) cannot even start (out of processes, say), the sweep
 /// stops, waits for the pings already running, and returns that error.
-fn pingSweep(run: Run, ips: []const [4]u8, observer: anytype) ![]bool {
-    const alive = try run.allocator.alloc(bool, ips.len);
-    errdefer run.allocator.free(alive);
-    // Hosts never pinged (the sweep was stopped) count as unanswered.
-    @memset(alive, false);
-
-    if (try icmpSweep(run, ips, alive, observer) == .done) return alive;
+fn pingSweep(run: Run, ips: []const [4]u8, observer: anytype) !void {
+    if (try icmpSweep(run, ips, observer) == .done) return;
+    if (comptime builtin.os.tag != .linux) return error.PingUnavailable;
 
     var first: usize = 0;
     while (first < ips.len and !run.stopRequested()) {
         const last = @min(first + MAX_PING_PROCESSES, ips.len);
-        try pingWave(run, ips, first, last, alive, observer);
+        try pingWave(run, ips, first, last, observer);
         first = last;
     }
-    return alive;
 }
 
-/// pingSweep from inside the process, reporting through `observer` and
-/// `alive`. `.unavailable` when this system does not allow it; then
-/// nothing was pinged or reported.
-fn icmpSweep(run: Run, ips: []const [4]u8, alive: []bool, observer: anytype) !c_bindings.IcmpSweep {
+/// pingSweep from inside the process, reporting through `observer`.
+/// `.unavailable` when this system does not allow it; then nothing was
+/// pinged or reported.
+fn icmpSweep(run: Run, ips: []const [4]u8, observer: anytype) !c_bindings.IcmpSweep {
     const Context = struct {
         run: Run,
-        alive: []bool,
         observer: @TypeOf(observer),
 
-        fn pinged(ctx: *anyopaque, index: usize, answered: c_int) callconv(.c) void {
-            const self: *@This() = @ptrCast(@alignCast(ctx));
-            self.alive[index] = answered != 0;
+        fn pinged(ctx: ?*anyopaque, index: usize, answered: c_int) callconv(.c) void {
+            const self: *@This() = @ptrCast(@alignCast(ctx.?));
             self.observer.pinged(index, answered != 0);
         }
 
-        fn stopRequested(ctx: *anyopaque) callconv(.c) c_int {
-            const self: *@This() = @ptrCast(@alignCast(ctx));
+        fn stopRequested(ctx: ?*anyopaque) callconv(.c) c_int {
+            const self: *@This() = @ptrCast(@alignCast(ctx.?));
             return @intFromBool(self.run.stopRequested());
         }
     };
-    var context: Context = .{ .run = run, .alive = alive, .observer = observer };
+    var context: Context = .{ .run = run, .observer = observer };
     const c_observer: c_bindings.IcmpObserver = .{
         .ctx = &context,
         .pinged = Context.pinged,
@@ -1086,7 +988,7 @@ fn icmpSweep(run: Run, ips: []const [4]u8, alive: []bool, observer: anytype) !c_
     return c_bindings.icmpPingSweep(ips, PING_TIMEOUT_MS, MAX_PINGS_IN_FLIGHT, &c_observer);
 }
 
-/// One wave of the ping(1) fallback: ips[first..last], at most
+/// One wave of the ping(1) fallback (Linux): ips[first..last], at most
 /// MAX_PING_PROCESSES. Each wave is spawned from this thread, one
 /// process after another (std's spawn allocates, which only slows down
 /// when hundreds of threads do it at once), then every ping gets a
@@ -1100,14 +1002,12 @@ fn pingWave(
     ips: []const [4]u8,
     first: usize,
     last: usize,
-    alive: []bool,
     observer: anytype,
 ) !void {
     const Waiter = struct {
         run: Run,
         child: std.process.Child,
         index: usize,
-        alive: []bool,
         observer: @TypeOf(observer),
 
         fn wait(w: *@This()) void {
@@ -1116,7 +1016,6 @@ fn pingWave(
                 .exited => |code| code == 0,
                 else => false,
             } else false;
-            w.alive[w.index] = answered;
             w.observer.pinged(w.index, answered);
         }
     };
@@ -1129,7 +1028,7 @@ fn pingWave(
         if (run.stopRequested()) break;
         var ip_buf: [15]u8 = undefined;
         const ip_text = utils.formatIp(&ip_buf, ip);
-        var argv_buf: [9][]const u8 = undefined;
+        var argv_buf: [7][]const u8 = undefined;
         const child = std.process.spawn(run.io, .{
             .argv = pingArgv(&argv_buf, ip_text),
             .stdin = .ignore,
@@ -1139,7 +1038,7 @@ fn pingWave(
             spawn_error = err;
             break;
         };
-        waiters[spawned] = .{ .run = run, .child = child, .index = index, .alive = alive, .observer = observer };
+        waiters[spawned] = .{ .run = run, .child = child, .index = index, .observer = observer };
         spawned += 1;
     }
 
@@ -1155,107 +1054,34 @@ fn pingWave(
 }
 
 /// One ping(1) command line that waits about 1s for a single reply,
-/// built in `buf`. Every OS spells that differently:
-/// - Windows: -n 1 -w 1000 (milliseconds), and no quiet flag.
-/// - Linux: -W 1 waits 1s for the reply. -W counts seconds here but
-///   milliseconds on macOS, so the two flag lists must not be merged:
-///   macOS's -W 1000 would make Linux wait ~17 minutes per dead host.
-/// - macOS: -W 1000 is in milliseconds, yet an unanswered ping still
-///   took 2s there, so -t 1 caps the whole run at 1s.
-fn pingArgv(buf: *[9][]const u8, ip: []const u8) []const []const u8 {
-    const flags: []const []const u8 = switch (comptime builtin.os.tag) {
-        .windows => &.{ "-n", "1", "-w", "1000" },
-        .macos => &.{ "-c", "1", "-W", "1000", "-t", "1", "-q" },
-        else => &.{ "-c", "1", "-W", "1", "-q" },
-    };
-    buf[0] = "ping";
-    @memcpy(buf[1..][0..flags.len], flags);
-    buf[1 + flags.len] = ip;
-    return buf[0 .. flags.len + 2];
-}
-
-/// Slow path: ICMP ping sweep. Kept as a fallback for networks where
-/// TCP probing is filtered; prefer scanNetwork.
-pub fn scanNetworkPing(
-    allocator: std.mem.Allocator,
-    io: std.Io,
-    cidr: []const u8,
-    options: NetworkScanOptions,
-) !void {
-    const network = try utils.parseCidr(cidr);
-    const ip_range = try utils.getIpRange(network);
-
-    var stdout_mutex: std.Io.Mutex = .init;
-    var own_tracker: progress.Tracker = .{};
-    const run: Run = .init(allocator, io, &stdout_mutex, &own_tracker, options);
-    printScanHeader(run, cidr, ip_range);
-    // After the header: nothing else reaches stdout until the results.
-    run.beginDisplay();
-    // Down on every return path; reportResults takes it down first.
-    defer run.endDisplay();
-    const started = std.Io.Clock.now(.awake, io);
-
-    const hosts = utils.usableHosts(network, ip_range);
-    var targets = try utils.collectIps(allocator, hosts.start, hosts.end);
-    defer targets.deinit(allocator);
-
-    var found: std.ArrayList([4]u8) = .empty;
-    defer found.deinit(allocator);
-    var found_mutex: std.Io.Mutex = .init;
-    var ip_mac_map = std.AutoHashMap([4]u8, [6]u8).init(allocator);
-    defer ip_mac_map.deinit();
-    var ip_mac_mutex: std.Io.Mutex = .init;
-    const discovery = Discovery{
-        .run = run,
-        .found = &found,
-        .found_mutex = &found_mutex,
-        .ip_mac_map = &ip_mac_map,
-        .ip_mac_mutex = &ip_mac_mutex,
-    };
-
-    // Each host that answers is reported the moment its ping ends.
-    const Sweep = struct {
-        discovery: Discovery,
-        ips: []const [4]u8,
-
-        pub fn pinged(self: @This(), index: usize, answered: bool) void {
-            if (answered) self.discovery.reportHost(self.ips[index], .ping);
-            self.discovery.run.advance();
-        }
-    };
-    run.startPhase(.sweep, targets.items.len);
-    const alive = try pingSweep(run, targets.items, Sweep{ .discovery = discovery, .ips = targets.items });
-    allocator.free(alive);
-
-    // MACs for --vendor; the ping sweep confirmed every host itself.
-    if (readNeighbors(run, .{})) |table| {
-        defer allocator.free(table);
-        for (table) |entry| {
-            if (entry.mac) |mac| discovery.recordMac(entry.ip, mac);
-        }
-    }
-
-    reportResults(discovery, options, started);
+/// built in `buf`: -W counts seconds on Linux, the only OS that ever
+/// needs ping(1) (see pingSweep).
+fn pingArgv(buf: *[7][]const u8, ip: []const u8) []const []const u8 {
+    buf.* = .{ "ping", "-c", "1", "-W", "1", "-q", ip };
+    return buf;
 }
 
 // ---------------------------------------------------------------------------
-// Fast path: TCP-connect sweep plus ARP harvest. This is what `ns -s`
-// runs by default.
+// Subnet scans: the TCP-connect sweep plus multicast and the ARP
+// harvest, which is what `ns -s` runs by default, or one ping per IP.
 // ---------------------------------------------------------------------------
 
 const TCP_PROBE_PORT = 80;
 
-/// Find live hosts in a subnet, fast and without root.
+/// Find live hosts in a subnet, without root, and print them: the
+/// header, then (as results stream) each host, then the recap
+/// (reportResults).
 ///
-/// Three steps: probe one common TCP port per IP (a connect that
-/// succeeds or is actively refused proves the host is up; only a
-/// timeout means "no answer"), then read the neighbor table for quiet
-/// devices that ignore TCP. An entry the kernel confirmed just now is
-/// reported as is; an older one gets a ping first -- ARP entries
-/// linger after hosts leave, so an old entry alone is not proof.
-/// On an attached subnet, a multicast listener runs alongside both
-/// (see MulticastListener): its replies need no ping, being fresh
-/// proof.
+/// By default, three steps: probe one common TCP port per IP (a
+/// connect that succeeds or is actively refused proves the host is up;
+/// only a timeout means "no answer"), then read the neighbor table for
+/// quiet devices that ignore TCP. An entry the kernel confirmed just
+/// now is reported as is; an older one gets a ping first -- ARP
+/// entries linger after hosts leave, so an old entry alone is not
+/// proof. On an attached subnet, a multicast listener runs alongside
+/// both (see MulticastListener): its replies need no ping, being fresh
+/// proof. With options.ping, every IP gets one ping instead: a fallback
+/// for networks where TCP probing is filtered.
 pub fn scanNetwork(
     allocator: std.mem.Allocator,
     io: std.Io,
@@ -1267,7 +1093,7 @@ pub fn scanNetwork(
 
     var stdout_mutex: std.Io.Mutex = .init;
     var own_tracker: progress.Tracker = .{};
-    const run: Run = .init(allocator, io, &stdout_mutex, &own_tracker, options);
+    const run: Run = .init(allocator, io, &stdout_mutex, &own_tracker, options.run, options.neighbor_parent);
     printScanHeader(run, cidr, ip_range);
     // After the header: nothing else reaches stdout until the results.
     run.beginDisplay();
@@ -1276,59 +1102,75 @@ pub fn scanNetwork(
     const started = std.Io.Clock.now(.awake, io);
 
     const hosts = utils.usableHosts(network, ip_range);
-
-    var found: std.ArrayList([4]u8) = .empty;
-    defer found.deinit(allocator);
-    var found_mutex: std.Io.Mutex = .init;
-    var ip_mac_map = std.AutoHashMap([4]u8, [6]u8).init(allocator);
-    defer ip_mac_map.deinit();
-    var ip_mac_mutex: std.Io.Mutex = .init;
-    var names: NameCache = .{ .map = .init(allocator) };
-    defer names.deinit(allocator);
-
-    const discovery = Discovery{
-        .run = run,
-        .found = &found,
-        .found_mutex = &found_mutex,
-        .ip_mac_map = &ip_mac_map,
-        .ip_mac_mutex = &ip_mac_mutex,
-        .names = &names,
-    };
     var targets = try utils.collectIps(allocator, hosts.start, hosts.end);
     defer targets.deinit(allocator);
+    var findings: Findings = .{};
+    defer findings.deinit(allocator);
+    const discovery: Discovery = .{ .run = run, .findings = &findings };
 
+    if (options.ping) {
+        try pingHosts(discovery, targets.items);
+    } else {
+        sweepAndHarvest(discovery, targets.items, hosts, options.resolve_hostname);
+    }
+    reportResults(discovery, options, started);
+}
+
+/// The default discovery (see scanNetwork). The multicast listener
+/// lasts until this returns: replies stop counting before the results
+/// are sorted and printed, so nothing adds to them any more.
+fn sweepAndHarvest(discovery: Discovery, targets: []const [4]u8, hosts: utils.IpRange, ask_names: bool) void {
+    const run = discovery.run;
     var listener: MulticastListener = undefined;
-    const listening = listener.start(discovery, hosts.start, hosts.end, options.resolve_hostname);
-    // Stopped before the results on the normal path; this covers errors.
+    const listening = listener.start(discovery, hosts.start, hosts.end, ask_names);
     defer if (listening) listener.finish();
 
     // Read quietly: harvestArp reads it again and says why it can't.
     const known_before = readNeighbors(run, .{ .quiet = true });
-    defer if (known_before) |table| allocator.free(table);
+    defer if (known_before) |table| run.allocator.free(table);
 
-    run.startPhase(.sweep, targets.items.len);
-    sweepHosts(discovery, targets.items);
-
+    run.startPhase(.sweep, targets.len);
+    sweepHosts(discovery, targets);
     harvestArp(discovery, hosts.start, hosts.end, known_before);
+}
 
-    // Replies stop counting here: the results are about to be sorted
-    // and printed, so nothing may add to them any more.
-    if (listening) listener.finish();
-    reportResults(discovery, options, started);
+/// `--ping` discovery: every IP gets one ping, and each host that
+/// answers is reported the moment its ping ends. The neighbor table
+/// then supplies MACs for --vendor; the pings confirmed every host
+/// themselves.
+fn pingHosts(discovery: Discovery, targets: []const [4]u8) !void {
+    const run = discovery.run;
+    const Sweep = struct {
+        discovery: Discovery,
+        ips: []const [4]u8,
+
+        pub fn pinged(self: @This(), index: usize, answered: bool) void {
+            if (answered) self.discovery.reportHost(self.ips[index], .ping);
+            self.discovery.run.advance();
+        }
+    };
+    run.startPhase(.sweep, targets.len);
+    try pingSweep(run, targets, Sweep{ .discovery = discovery, .ips = targets });
+
+    const table = readNeighbors(run, .{}) orelse return;
+    defer run.allocator.free(table);
+    for (table) |entry| {
+        if (entry.mac) |mac| discovery.recordMac(entry.ip, mac);
+    }
 }
 
 /// Names that multicast replies gave away, keyed by IP, so `--hostname`
 /// can skip the per-host mDNS query for those hosts. Only mDNS names
 /// are kept: an SSDP reply names the device's software, not the device.
 const NameCache = struct {
-    map: std.AutoHashMap([4]u8, []u8),
+    map: std.AutoHashMapUnmanaged([4]u8, []u8) = .empty,
     mutex: std.Io.Mutex = .init,
 
     /// Keep the first name heard for `ip`.
     fn put(self: *NameCache, run: Run, ip: [4]u8, name: []const u8) void {
         self.mutex.lockUncancelable(run.io);
         defer self.mutex.unlock(run.io);
-        const entry = self.map.getOrPut(ip) catch return;
+        const entry = self.map.getOrPut(run.allocator, ip) catch return;
         if (entry.found_existing) return;
         entry.value_ptr.* = run.allocator.dupe(u8, name) catch {
             self.map.removeByPtr(entry.key_ptr);
@@ -1349,7 +1191,7 @@ const NameCache = struct {
     fn deinit(self: *NameCache, allocator: std.mem.Allocator) void {
         var values = self.map.valueIterator();
         while (values.next()) |name| allocator.free(name.*);
-        self.map.deinit();
+        self.map.deinit(allocator);
     }
 };
 
@@ -1441,10 +1283,8 @@ const MulticastListener = struct {
                 .mdns => {
                     self.discovery.reportHost(datagram.from, .mdns);
                     var name_buf: [256]u8 = undefined;
-                    if (self.discovery.names) |names| {
-                        if (multicast.hostName(datagram.data, datagram.from, &name_buf)) |name| {
-                            names.put(run, datagram.from, name);
-                        }
+                    if (multicast.hostName(datagram.data, datagram.from, &name_buf)) |name| {
+                        self.discovery.findings.names.put(run, datagram.from, name);
                     }
                 },
                 .ssdp => self.discovery.reportHost(datagram.from, .ssdp),
@@ -1505,76 +1345,59 @@ fn harvestArp(shares: Discovery, first_ip: [4]u8, last_ip: [4]u8, known_before: 
     // Windows gives an unanswered candidate a second check (SendARP,
     // below) and counts it once that ends.
     run.startPhase(.arp, candidates.items.len);
+    const is_windows = builtin.os.tag == .windows;
     const Confirm = struct {
         discovery: Discovery,
         candidates: []const [4]u8,
+        /// Windows: which candidates answered, for the second check.
+        answered: []bool,
 
         pub fn pinged(self: @This(), index: usize, answered: bool) void {
             if (answered) self.discovery.reportHost(self.candidates[index], .arp);
-            if (answered or builtin.os.tag != .windows) self.discovery.run.advance();
+            if (is_windows) self.answered[index] = answered;
+            if (answered or !is_windows) self.discovery.run.advance();
         }
     };
-    const alive = pingSweep(run, candidates.items, Confirm{ .discovery = shares, .candidates = candidates.items }) catch |err| {
-        std.debug.print("arp check skipped: {}\n", .{err});
+    const answered = run.allocator.alloc(bool, if (is_windows) candidates.items.len else 0) catch {
+        std.debug.print("arp check skipped: {}\n", .{error.OutOfMemory});
         return;
     };
-    defer run.allocator.free(alive);
-    if (comptime builtin.os.tag != .windows) return;
+    defer run.allocator.free(answered);
+    // Unanswered until the ping says otherwise. A candidate the sweep
+    // stopped before pinging gets no SendARP either: forEachParallel
+    // starts nothing after a stop request.
+    @memset(answered, false);
+    pingSweep(run, candidates.items, Confirm{ .discovery = shares, .candidates = candidates.items, .answered = answered }) catch |err| {
+        std.debug.print("arp check: ping failed: {}\n", .{err});
+        // SendARP needs no ICMP: on Windows every candidate the ping
+        // did not confirm still gets it.
+        if (comptime !is_windows) return;
+    };
+    if (comptime !is_windows) return;
 
     var unconfirmed: std.ArrayList([4]u8) = .empty;
     defer unconfirmed.deinit(run.allocator);
-    for (candidates.items, alive) |ip, is_up| {
-        if (!is_up) unconfirmed.append(run.allocator, ip) catch continue;
+    for (candidates.items, answered) |ip, up| {
+        if (!up) unconfirmed.append(run.allocator, ip) catch continue;
     }
-    if (unconfirmed.items.len == 0) return;
 
-    // For unconfirmed candidates that dropped ICMP ping (e.g. firewalled IoT,
-    // GL.iNet, TP-Link smart plugs), verify live Layer 2 presence via SendARP on Windows.
-    const ArpJob = struct {
-        shares: Discovery,
-        targets: [][4]u8,
-        next: *std.atomic.Value(usize),
-    };
-    var next_idx: std.atomic.Value(usize) = .init(0);
-    const job = ArpJob{
-        .shares = shares,
-        .targets = unconfirmed.items,
-        .next = &next_idx,
-    };
-    const arp_worker = struct {
-        fn work(j: ArpJob) void {
-            while (!j.shares.run.stopRequested()) {
-                const idx = j.next.fetchAdd(1, .monotonic);
-                if (idx >= j.targets.len) break;
-                const ip = j.targets[idx];
-                var ip_buf: [16]u8 = undefined;
-                if (c_bindings.getMacSendArp(utils.ipToCString(&ip_buf, ip).ptr)) |mac| {
-                    j.shares.recordMac(ip, mac);
-                    j.shares.reportHost(ip, .arp);
-                }
-                j.shares.run.advance();
+    // Hosts that drop pings (firewalled IoT, GL.iNet, TP-Link smart
+    // plugs) still answer ARP, and SendARP sends a real request (see
+    // resolver.h): a MAC back is proof the host is there now.
+    const Check = struct {
+        discovery: Discovery,
+        targets: []const [4]u8,
+
+        fn each(self: @This(), index: usize) void {
+            const ip = self.targets[index];
+            if (c_bindings.getMacSendArp(ip)) |mac| {
+                self.discovery.recordMac(ip, mac);
+                self.discovery.reportHost(ip, .arp);
             }
+            self.discovery.run.advance();
         }
-    }.work;
-
-    const worker_count = @min(unconfirmed.items.len, 8);
-    var threads: std.ArrayList(Thread) = .empty;
-    defer {
-        for (threads.items) |t| t.join();
-        threads.deinit(run.allocator);
-    }
-    for (0..worker_count) |_| {
-        if (Thread.spawn(.{}, arp_worker, .{job})) |t| {
-            threads.append(run.allocator, t) catch {
-                t.join();
-                break;
-            };
-        } else |_| break;
-    }
-    if (threads.items.len == 0) {
-        // Fallback: execute synchronously if thread spawning fails or system is single-threaded
-        arp_worker(job);
-    }
+    };
+    forEachParallel(run, 8, unconfirmed.items.len, Check{ .discovery = shares, .targets = unconfirmed.items });
 }
 
 /// Whether `entry`, from `table` (read after the sweep), proves its host

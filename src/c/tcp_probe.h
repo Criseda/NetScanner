@@ -21,9 +21,10 @@ typedef enum {
   TCP_PROBE_NO_ADDRESS,
 } tcp_probe_result;
 
-// Most sockets one tcp_probe_wait call watches. MAX_IN_FLIGHT in
-// src/core/connects.zig must not exceed it.
-#define TCP_PROBE_MAX_SOCKETS 4096
+// Most sockets one tcp_probe_wait call watches: MAX_IN_FLIGHT in
+// src/core/connects.zig, the most a scan ever has in flight, which must
+// not exceed it.
+#define TCP_PROBE_MAX_SOCKETS 1024
 
 // Windows-only: many connects in flight on one thread. Zig's std.Io
 // connect leaves its timeout unimplemented (as of 0.17 it panics), and

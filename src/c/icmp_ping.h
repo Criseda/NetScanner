@@ -8,8 +8,9 @@
 typedef enum {
   ICMP_PING_DONE = 0, // The sweep ran; every host was reported.
   // In-process pinging is not allowed here (Linux: the user's group is
-  // outside net.ipv4.ping_group_range). Nothing was sent or reported,
-  // so the caller can fall back to ping(1).
+  // outside net.ipv4.ping_group_range), or not now (out of handles or
+  // descriptors). Nothing was sent or reported; on Linux the caller
+  // falls back to ping(1).
   ICMP_PING_UNAVAILABLE = 1,
   ICMP_PING_NO_MEMORY = 2, // Nothing was sent or reported.
 } icmp_ping_result;

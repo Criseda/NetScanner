@@ -1,6 +1,7 @@
 const std = @import("std");
 const builtin = @import("builtin");
 const resolver = @import("core").resolver;
+const multicast = @import("core").multicast;
 const c_bindings = @import("bindings");
 
 test "cleanDomainName strips domain suffix" {
@@ -27,6 +28,18 @@ const Responder = struct {
     }
 };
 
+/// Ask `ip` for its own name by unicast mDNS on `port`, as
+/// resolveHostName does on the mDNS port: the same query, the same
+/// exchange and the same parser, which counts a PTR answer only when it
+/// is about `ip`.
+fn queryMdns(ip: [4]u8, port: u16, timeout_ms: c_int, out: *[256]u8) ?[]const u8 {
+    var query_buf: [64]u8 = undefined;
+    var reply_buf: [1024]u8 = undefined;
+    var exchange = [1]c_bindings.UdpExchange{.init(port, multicast.reverseQuery(&query_buf, ip), &reply_buf)};
+    c_bindings.udpExchangeAll(ip, &exchange, timeout_ms);
+    return multicast.hostName(exchange[0].reply() orelse return null, ip, out);
+}
+
 /// Ask a loopback responder that answers with `reply` for 127.0.0.1's
 /// name, and check what queryMdns makes of it.
 fn expectMdnsName(expected: ?[]const u8, reply: []const u8) !void {
@@ -40,7 +53,7 @@ fn expectMdnsName(expected: ?[]const u8, reply: []const u8) !void {
     defer thread.join();
 
     var out: [256]u8 = undefined;
-    const name = resolver.queryMdns(.{ 127, 0, 0, 1 }, socket.address.getPort(), 1000, &out);
+    const name = queryMdns(.{ 127, 0, 0, 1 }, socket.address.getPort(), 1000, &out);
     // If the query never reached the responder, this ends its wait; if
     // it did, the datagram just sits in the socket's buffer.
     socket.send(io, &socket.address, "") catch {};

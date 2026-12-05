@@ -360,6 +360,10 @@ icmp_ping_result icmp_ping_sweep(const uint8_t (*ips)[4], size_t count,
                                  const icmp_ping_observer *observer) {
   if (count == 0) return ICMP_PING_DONE;
   if (max_in_flight == 0) max_in_flight = 1;
+  // As on Windows: never more room than hosts. The sockets are sized
+  // from this, and a few hosts (the ARP check's, say) need one socket,
+  // not sixteen opened while the TCP sweep's sockets are still open.
+  if (max_in_flight > count) max_in_flight = count;
 
   size_t wanted = (max_in_flight + ECHOES_PER_SOCKET - 1) / ECHOES_PER_SOCKET;
   if (wanted > MAX_SOCKETS) wanted = MAX_SOCKETS;
@@ -370,8 +374,8 @@ icmp_ping_result icmp_ping_sweep(const uint8_t (*ips)[4], size_t count,
     if (sock < 0) break;
     socks[nsocks++] = (struct pollfd){.fd = sock, .events = POLLIN};
   }
-  // Not even one: the caller falls back to ping(1). Fewer than wanted
-  // (out of descriptors, say) still works, just with less room.
+  // Not even one: on Linux the caller falls back to ping(1). Fewer than
+  // wanted (out of descriptors, say) still works, just with less room.
   if (nsocks == 0) return ICMP_PING_UNAVAILABLE;
 
   uint8_t *state = calloc(count, 1);

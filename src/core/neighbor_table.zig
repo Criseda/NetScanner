@@ -152,12 +152,11 @@ pub fn parseReply(allocator: std.mem.Allocator, line: []const u8, id: u32) error
     errdefer table.deinit(allocator);
     for (entries) |entry| {
         const ip = utils.ipStringToBytes(entry.ip) catch continue;
-        if (ip[0] == 0 or ip[0] >= 224) continue;
         const mac: ?[6]u8 = if (entry.mac) |text| utils.parseMac(text) orelse continue else null;
-        if (mac) |m| if (std.mem.eql(u8, &m, &.{ 0xff, 0xff, 0xff, 0xff, 0xff, 0xff })) continue;
         // Only an explicit "reachable" skips the confirming ping.
         const reachable = if (entry.state) |s| std.mem.eql(u8, s, "reachable") else false;
-        table.appendAssumeCapacity(.{ .ip = ip, .mac = mac, .state = if (reachable) .reachable else .stale });
+        const neighbor: Neighbor = .{ .ip = ip, .mac = mac, .state = if (reachable) .reachable else .stale };
+        if (neighbor.isHost()) table.appendAssumeCapacity(neighbor);
     }
     return .{ .table = try table.toOwnedSlice(allocator) };
 }

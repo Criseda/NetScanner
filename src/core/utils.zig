@@ -11,7 +11,9 @@ pub const IpRange = struct {
     end: [4]u8,
 };
 
-fn stdoutWriter(io: std.Io, buffer: []u8) std.Io.File.Writer {
+/// A writer to stdout through `buffer`. Callers that share stdout with
+/// other threads hold its mutex while they write and flush.
+pub fn stdoutWriter(io: std.Io, buffer: []u8) std.Io.File.Writer {
     return .initStreaming(.stdout(), io, buffer);
 }
 
@@ -165,12 +167,6 @@ pub fn ipStringToBytes(ip_string: []const u8) !([4]u8) {
 /// cannot fail.
 pub fn formatIp(buf: *[15]u8, ip: [4]u8) []const u8 {
     return std.mem.print(buf, "{d}.{d}.{d}.{d}", .{ ip[0], ip[1], ip[2], ip[3] }) catch unreachable;
-}
-
-/// formatIp as a C string for the C helpers: one more byte for the
-/// terminator.
-pub fn ipToCString(buf: *[16]u8, ip: [4]u8) [:0]const u8 {
-    return std.mem.printSentinel(buf, "{d}.{d}.{d}.{d}", .{ ip[0], ip[1], ip[2], ip[3] }, 0) catch unreachable;
 }
 
 /// Split "1-1024" on the delimiter into port numbers.

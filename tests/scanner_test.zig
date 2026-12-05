@@ -9,28 +9,6 @@ test "scanner module imports correctly" {
     _ = scanner;
 }
 
-test "tcpConnect maps a closed loopback port to refused" {
-    // Port 9 (discard) is effectively never listening, so loopback
-    // must answer with RST. Loopback can never genuinely filter, which
-    // makes the verdict deterministic within the connect timeout.
-    const outcome = scanner.tcpConnect(std.testing.io, .{ 127, 0, 0, 1 }, 9);
-    try std.testing.expectEqual(scanner.ProbeOutcome.refused, outcome);
-}
-
-test "tcpConnect maps an unroutable host to filtered" {
-    // TEST-NET-1 is never routed, so nothing out there can answer or
-    // refuse; the connect must time out quickly instead of hanging.
-    const outcome = scanner.tcpConnect(std.testing.io, .{ 192, 0, 2, 1 }, 80);
-    try std.testing.expectEqual(scanner.ProbeOutcome.filtered, outcome);
-}
-
-test "tcpConnectPort maps an unroutable host to filtered" {
-    // Same TEST-NET-1 reasoning as above, through the shorter
-    // port-scan timeout instead of the discovery one.
-    const outcome = scanner.tcpConnectPort(std.testing.io, .{ 192, 0, 2, 1 }, 80, 500);
-    try std.testing.expectEqual(scanner.ProbeOutcome.filtered, outcome);
-}
-
 // NOTE: stream_results=true (the CLI default) has no automated test on
 // purpose: under `zig build test` the runner speaks its protocol
 // over stdout, so test output there hangs the run. Streaming output
@@ -43,7 +21,7 @@ test "scanPorts rejects a reversed range" {
         .{ 127, 0, 0, 1 },
         200,
         100,
-        .{ .stream_results = false },
+        .{ .run = .{ .stream_results = false } },
     );
     try std.testing.expectError(error.InvalidPortRange, result);
 }
@@ -76,7 +54,7 @@ test "scanPorts finds a locally bound open port" {
         .{ 127, 0, 0, 1 },
         bound.port,
         bound.port,
-        .{ .stream_results = false },
+        .{ .run = .{ .stream_results = false } },
     );
     defer open.deinit(std.testing.allocator);
     try std.testing.expectEqual(@as(usize, 1), open.items.len);
@@ -98,7 +76,7 @@ test "scanPorts honors a custom timeout override" {
         .{ 127, 0, 0, 1 },
         bound.port,
         bound.port,
-        .{ .stream_results = false, .timeout_ms = 50 },
+        .{ .timeout_ms = 50, .run = .{ .stream_results = false } },
     );
     defer open.deinit(std.testing.allocator);
     try std.testing.expectEqual(@as(usize, 1), open.items.len);
@@ -123,7 +101,7 @@ test "scanPorts returns open ports sorted" {
         .{ 127, 0, 0, 1 },
         first.port,
         second.port,
-        .{ .stream_results = false },
+        .{ .run = .{ .stream_results = false } },
     );
     defer open.deinit(std.testing.allocator);
 
@@ -150,7 +128,7 @@ test "scanPorts stays sorted over many connects in flight" {
         .{ 127, 0, 0, 1 },
         1,
         300,
-        .{ .stream_results = false },
+        .{ .run = .{ .stream_results = false } },
     );
     defer open.deinit(std.testing.allocator);
     try assertSorted(u16, open.items);
@@ -170,7 +148,7 @@ test "scanPorts tries every port once, ranked or not" {
         .{ 127, 0, 0, 1 },
         1,
         300,
-        .{ .stream_results = false, .tracker = &tracker },
+        .{ .run = .{ .stream_results = false, .tracker = &tracker } },
     );
     defer open.deinit(std.testing.allocator);
 
@@ -211,7 +189,7 @@ test "scanPorts counts every port, and each open one, on the caller's tracker" {
         .{ 127, 0, 0, 1 },
         bound.port,
         bound.port + 9,
-        .{ .stream_results = false, .tracker = &tracker },
+        .{ .run = .{ .stream_results = false, .tracker = &tracker } },
     );
     defer open.deinit(std.testing.allocator);
 
@@ -238,7 +216,7 @@ test "scanPorts probes nothing once cancelled" {
         .{ 127, 0, 0, 1 },
         1,
         65535,
-        .{ .stream_results = false, .tracker = &tracker, .cancel = &cancel },
+        .{ .run = .{ .stream_results = false, .tracker = &tracker, .cancel = &cancel } },
     );
     defer open.deinit(std.testing.allocator);
     try std.testing.expectEqual(@as(usize, 0), tracker.snapshot(io).done);
@@ -269,10 +247,10 @@ test "scanPorts shows its display only while it runs" {
         .{ 127, 0, 0, 1 },
         9,
         9,
-        .{
+        .{ .run = .{
             .stream_results = false,
             .display = .{ .context = &recorder, .beginFn = Recorder.begin, .endFn = Recorder.end },
-        },
+        } },
     );
     defer open.deinit(std.testing.allocator);
     // Up once, and down again before scanPorts returns, so the caller

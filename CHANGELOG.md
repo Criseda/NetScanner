@@ -24,6 +24,50 @@
   camera and an AV receiver 1-1024 and loopback 1-65535 (16-30 each)
   within noise. Not measured: the iPhone and mesh router that set
   macOS's 128, which are not on this network.
+- A subnet scan no longer lists a host that has left the network as
+  "online (arp)" on Linux. The sweep's own connect turns every old
+  (STALE) neighbor entry in range into DELAY, which only means the
+  entry was used, and ns took DELAY as a recent answer. It now gets the
+  ping any old entry gets, as the design always meant. That has two
+  costs on Linux. A scan whose table holds an old entry that does not
+  answer the ping now waits for it, about 1 s. And a host that is
+  still there but drops TCP and ICMP, with an entry gone STALE before
+  the scan, is no longer listed: without privileges ns cannot tell it
+  from one that left (v1.8.0 listed both kinds, by accident). WSL2
+  (Ubuntu), a bridge with one peer gone and one dropping TCP and ICMP,
+  both STALE before each scan, ReleaseFast, alternating, 4 each:
+  v1.8.0 listed both "(arp)" in 0.5-0.6s; this lists neither in
+  1.5-1.6s. Windows' Delay state gets the same treatment, but there
+  SendARP still finds a quiet host, and Delay lasts under half a
+  second, so it rarely mattered. macOS has no such state and is
+  unchanged.
+- `--oui-file` reports why a file did not load: a directory now says
+  `error.IsDir` instead of `error.FileNotFound`, and a path with
+  non-ASCII characters loads on Windows, where it was not found
+  before.
+- The fallback to the `ping` command, when the system allows no ICMP
+  socket without privileges, is now Linux-only, where that happens.
+  macOS and Windows always allow the in-process ping, which fails
+  there only when the system is out of handles, and running `ping`
+  per host would fail then too: `--ping` now says so and stops.
+- Internal cleanup from the v1.8.0 audit (#112), with no change in
+  output or speed: the C helpers' declarations are translated from
+  their headers at build time instead of mirrored by hand and checked
+  by a layout test, `--ping` and the default scan share one
+  path, and dead code is gone. The Linux and macOS ping opens as many
+  sockets as its hosts need (one for a few) instead of always 16.
+  Docker lab (`scripts/bench.py`, 12 each): every profile within noise
+  over 1-65535 and 1-1024, every port found in every run; first-syn-lost
+  1-65535, 4.7% slower at p = 0.06 in a first run, was 0.151s -> 0.144s,
+  p = 0.42, over 30 each. `ns -s` of the lab, 2 s or 45 s apart: 0.54s
+  and 0.55s on both sides, the same 9 hosts. Windows 11 (wired), ReleaseFast, v1.8.0
+  and this interleaved in one random order, 12 each, medians (p90):
+  loopback 1-65535 2.58s (2.72s) -> 2.64s (2.72s), 26 ports every run;
+  the router 1-1024 0.717s (0.737s) -> 0.714s (0.725s), 3 ports, its
+  rate-limited port 53 missed once by the new build; `-s /24` 0.554s
+  (1.427s) -> 0.552s (1.157s) and with `--resolve` 0.829s (0.838s) ->
+  0.819s (1.573s), 12 hosts every run, the p90s one slow run each way.
+  Same hosts, names, MACs and vendors in every output mode.
 
 ## v1.8.0
 

@@ -78,7 +78,7 @@ test "OuiDatabase loadFile parses colon and dash delimiters and allows reload" {
     defer db.deinit();
 
     // First load
-    try db.loadFile(abs_path);
+    try db.loadFile(std.testing.io, abs_path);
 
     const test_corp = db.lookup([6]u8{ 0x00, 0x11, 0x22, 0xaa, 0xbb, 0xcc });
     try std.testing.expect(test_corp != null);
@@ -93,7 +93,7 @@ test "OuiDatabase loadFile parses colon and dash delimiters and allows reload" {
     try std.testing.expectEqualStrings("Short Hex Corp", short_hex.?);
 
     // Second load (reload must not leak memory)
-    try db.loadFile(abs_path);
+    try db.loadFile(std.testing.io, abs_path);
     const test_corp_2 = db.lookup([6]u8{ 0x00, 0x11, 0x22, 0xaa, 0xbb, 0xcc });
     try std.testing.expect(test_corp_2 != null);
     try std.testing.expectEqualStrings("Test Corporation Inc.", test_corp_2.?);
