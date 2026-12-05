@@ -54,7 +54,13 @@
   output or speed: the C helpers' declarations are translated from
   their headers at build time instead of mirrored by hand and checked
   by a layout test, `--ping` and the default scan share one
-  path, and dead code is gone. Windows 11 (wired), ReleaseFast, v1.8.0
+  path, and dead code is gone. The Linux and macOS ping opens as many
+  sockets as its hosts need (one for a few) instead of always 16.
+  Docker lab (`scripts/bench.py`, 12 each): every profile within noise
+  over 1-65535 and 1-1024, every port found in every run; first-syn-lost
+  1-65535, 4.7% slower at p = 0.06 in a first run, was 0.151s -> 0.144s,
+  p = 0.42, over 30 each. `ns -s` of the lab, 2 s or 45 s apart: 0.54s
+  and 0.55s on both sides, the same 9 hosts. Windows 11 (wired), ReleaseFast, v1.8.0
   and this interleaved in one random order, 12 each, medians (p90):
   loopback 1-65535 2.58s (2.72s) -> 2.64s (2.72s), 26 ports every run;
   the router 1-1024 0.717s (0.737s) -> 0.714s (0.725s), 3 ports, its

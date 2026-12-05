@@ -360,6 +360,10 @@ icmp_ping_result icmp_ping_sweep(const uint8_t (*ips)[4], size_t count,
                                  const icmp_ping_observer *observer) {
   if (count == 0) return ICMP_PING_DONE;
   if (max_in_flight == 0) max_in_flight = 1;
+  // As on Windows: never more room than hosts. The sockets are sized
+  // from this, and a few hosts (the ARP check's, say) need one socket,
+  // not sixteen opened while the TCP sweep's sockets are still open.
+  if (max_in_flight > count) max_in_flight = count;
 
   size_t wanted = (max_in_flight + ECHOES_PER_SOCKET - 1) / ECHOES_PER_SOCKET;
   if (wanted > MAX_SOCKETS) wanted = MAX_SOCKETS;
