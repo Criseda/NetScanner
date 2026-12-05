@@ -20,8 +20,8 @@ WORK=$(mktemp -d)
 LISTENER=
 cleanup() {
   if [ -n "$LISTENER" ]; then
-    kill "$LISTENER" 2>/dev/null
-    wait "$LISTENER" 2>/dev/null
+    kill "$LISTENER" 2>/dev/null || true
+    wait "$LISTENER" 2>/dev/null || true
   fi
   rm -rf "$WORK"
 }
