@@ -19,7 +19,10 @@ IDENTIFIER=io.github.criseda.netscanner
 WORK=$(mktemp -d)
 LISTENER=
 cleanup() {
-  [ -n "$LISTENER" ] && kill "$LISTENER" 2>/dev/null
+  if [ -n "$LISTENER" ]; then
+    kill "$LISTENER" 2>/dev/null
+    wait "$LISTENER" 2>/dev/null
+  fi
   rm -rf "$WORK"
 }
 trap cleanup EXIT
@@ -73,14 +76,19 @@ pass "ns -p finds a listening port"
 pass "ns -s --ping finds 127.0.0.1"
 
 # 5. The ARP table: ns must read the gateway's MAC, as arp(8) shows it.
-#    Without one in arp(8) either, the runner's network gives nothing
-#    to compare, and the check is skipped rather than failed.
+#    macOS keeps no reachability state, so ns lists an entry only once
+#    it answers (a ping, here): a gateway that answers no ping gives
+#    nothing to check, nor one missing from arp(8), and the check is
+#    skipped rather than failed.
 gateway=$(route -n get default 2>/dev/null | awk '/gateway:/ { print $2 }')
 if [ -z "$gateway" ]; then
   echo "skipped: no default gateway, so no ARP entry to read"
   exit 0
 fi
-ping -c 1 -t 2 "$gateway" >/dev/null 2>&1 || true
+if ! ping -c 1 -t 2 "$gateway" >/dev/null 2>&1; then
+  echo "skipped: the gateway $gateway answers no ping, so ns rightly does not list it"
+  exit 0
+fi
 # arp(8) drops leading zeros ("a:b:..."); ns prints two digits each.
 expected=$(arp -n "$gateway" | awk '{ print $4 }' | tr 'A-F' 'a-f' |
   awk -F: 'NF == 6 { for (i = 1; i <= 6; i++) printf "%s%s%s", (i > 1 ? ":" : ""), (length($i) == 1 ? "0" : ""), $i }')
@@ -88,6 +96,10 @@ if [ -z "$expected" ]; then
   echo "skipped: arp(8) has no MAC for the gateway $gateway either"
   exit 0
 fi
-"$NS" -s "$gateway/32" --vendor --json | grep -q "\"type\":\"host_detail\",\"ip\":\"$gateway\",\"mac\":\"$expected\"" ||
-  fail "ns did not read the gateway's MAC $expected from the ARP table: $("$NS" -s "$gateway/32" --vendor --json | grep host_detail)"
+"$NS" -s "$gateway/32" --vendor --json >"$WORK/scan" 2>&1 || true
+grep -q "\"type\":\"host_detail\",\"ip\":\"$gateway\",\"mac\":\"$expected\"" "$WORK/scan" || {
+  echo "ns -s $gateway/32 --vendor --json said:" >&2
+  cat "$WORK/scan" >&2
+  fail "ns did not read the gateway's MAC $expected from the ARP table"
+}
 pass "reads the ARP table (gateway $gateway is $expected)"
