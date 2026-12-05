@@ -47,6 +47,19 @@ PR. Create the section if it is missing.
   decide. See "Failures in sandboxes and cloud agents" in
   `docs/README.md`.
 
+## Correct, then complete, then fast
+
+- A scan must not list a host or port that is not there, and must not
+  drop one it can prove is there. Speed comes after both: a speedup
+  that gets either wrong is a bug, however fast.
+- A fix for wrong output may cost time. Measure the cost, state it in
+  the CHANGELOG and the PR, and take the cheapest correct path. The
+  performance rules below apply to speedups; they are no reason to
+  keep wrong output because it was fast.
+- "More hosts" counts only real ones. A host found only because ns
+  trusted something stale (an old neighbor entry, a cached answer) is
+  a false positive, not a gain.
+
 ## Performance changes
 
 - A speedup ships only if it measures faster and finds the same or

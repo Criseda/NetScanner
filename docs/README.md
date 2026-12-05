@@ -216,7 +216,9 @@ always last:
   (Linux and Windows), or one that was not in the table before the
   scan, so the OS resolved it during the sweep (every OS, macOS
   included). Each other entry gets one ping (about 1s at
-  most) before it counts as up; on Windows, one that drops the ping
+  most) before it counts as up. On Linux that ping goes out as the
+  sweep starts, so its wait mostly overlaps the sweep's, and the
+  entries it settles are not part of the phase either. On Windows, one that drops the ping
   then gets an ARP request (SendARP), which a host that has left takes
   about 3s to fail. An event goes out only when the whole percentage
   changes, so a phase emits at most about 100 lines whatever its size.

@@ -205,6 +205,12 @@ pub const MulticastSocket = struct {
 /// (icmp_ping_observer in icmp_ping.h).
 pub const IcmpObserver = c.icmp_ping_observer;
 
+/// What an IcmpObserver's stop_requested returns (see icmp_ping.h).
+pub const ICMP_PING_GO_ON: c_int = c.ICMP_PING_GO_ON;
+pub const ICMP_PING_STOP: c_int = c.ICMP_PING_STOP;
+/// Return without waiting for the echoes in flight (Linux and macOS).
+pub const ICMP_PING_ABANDON: c_int = c.ICMP_PING_ABANDON;
+
 pub const IcmpSweep = enum { done, unavailable };
 
 /// Ping every IP from inside the process (see icmp_ping.h).

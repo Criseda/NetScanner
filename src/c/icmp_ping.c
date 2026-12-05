@@ -338,6 +338,10 @@ static long match_reply(const uint8_t *buf, size_t len,
 // (~3s), so this only trips on a socket that never drains.
 #define BUSY_GIVE_UP_MS 5000
 
+// The longest the sweep sleeps between asking stop_requested: echoes
+// wait up to timeout_ms for their reply, and an abandon request must not.
+#define STOP_CHECK_MS 10
+
 // One non-blocking datagram ICMP socket, or -1. Linux refuses (EACCES)
 // unless the user's group is inside net.ipv4.ping_group_range.
 static int open_socket(void) {
@@ -360,6 +364,10 @@ icmp_ping_result icmp_ping_sweep(const uint8_t (*ips)[4], size_t count,
                                  const icmp_ping_observer *observer) {
   if (count == 0) return ICMP_PING_DONE;
   if (max_in_flight == 0) max_in_flight = 1;
+  // As on Windows: never more room than hosts. The sockets are sized
+  // from this, and a few hosts (the ARP check's, say) need one socket,
+  // not sixteen opened while the TCP sweep opens its own.
+  if (max_in_flight > count) max_in_flight = count;
 
   size_t wanted = (max_in_flight + ECHOES_PER_SOCKET - 1) / ECHOES_PER_SOCKET;
   if (wanted > MAX_SOCKETS) wanted = MAX_SOCKETS;
@@ -407,7 +415,9 @@ icmp_ping_result icmp_ping_sweep(const uint8_t (*ips)[4], size_t count,
       oldest++;
     }
 
-    if (!stopped && observer->stop_requested(observer->ctx)) stopped = 1;
+    const int stop = observer->stop_requested(observer->ctx);
+    if (stop == ICMP_PING_ABANDON) break;
+    if (stop != ICMP_PING_GO_ON) stopped = 1;
     int busy = 0;
     size_t budget = send_budget(now - started, next);
     while (!stopped && next < count && in_flight < max_in_flight &&
@@ -448,6 +458,7 @@ icmp_ping_result icmp_ping_sweep(const uint8_t (*ips)[4], size_t count,
       wait_ms = 1;
     }
     if (wait_ms < 0) wait_ms = 0;
+    if (wait_ms > STOP_CHECK_MS) wait_ms = STOP_CHECK_MS;
     // EINTR (a signal handler ran) just goes round the loop again.
     if (poll(socks, (nfds_t)nsocks, wait_ms) <= 0) continue;
 

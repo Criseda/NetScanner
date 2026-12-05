@@ -79,3 +79,42 @@ test "icmpPingSweep: a stop before the start pings nobody" {
     try recorder.sweep(&.{ .{ 127, 0, 0, 1 }, .{ 127, 0, 0, 1 } }, 16);
     try std.testing.expectEqualSlices(u8, &.{ 0, 0 }, recorder.reports[0..2]);
 }
+
+/// Lets the first echoes out, then abandons the sweep.
+const Abandoner = struct {
+    asked: usize = 0,
+
+    fn pinged(ctx: ?*anyopaque, index: usize, answered: c_int) callconv(.c) void {
+        _ = ctx;
+        _ = index;
+        _ = answered;
+    }
+
+    fn stopRequested(ctx: ?*anyopaque) callconv(.c) c_int {
+        const self: *Abandoner = @ptrCast(@alignCast(ctx.?));
+        self.asked += 1;
+        return if (self.asked == 1) c_bindings.ICMP_PING_GO_ON else c_bindings.ICMP_PING_ABANDON;
+    }
+};
+
+test "icmpPingSweep: an abandoned sweep returns without waiting for its echoes" {
+    // Windows treats an abandon as a stop: it must wait for its echoes.
+    if (@import("builtin").os.tag == .windows) return error.SkipZigTest;
+    var abandoner: Abandoner = .{};
+    const observer: c_bindings.IcmpObserver = .{
+        .ctx = &abandoner,
+        .pinged = Abandoner.pinged,
+        .stop_requested = Abandoner.stopRequested,
+    };
+    // 192.0.2.0/24 is TEST-NET-1: never answered, so a sweep that
+    // waited for its echoes would take the full 5s. (Where sending
+    // there fails at once, the host is reported then; the timing holds.)
+    const ips = [_][4]u8{ .{ 192, 0, 2, 1 }, .{ 192, 0, 2, 2 } };
+    const io = std.testing.io;
+    const started = std.Io.Clock.now(.awake, io);
+    if (try c_bindings.icmpPingSweep(&ips, 5000, 16, &observer) == .unavailable) {
+        return error.SkipZigTest;
+    }
+    const elapsed = started.durationTo(std.Io.Clock.now(.awake, io));
+    try std.testing.expect(elapsed.toMilliseconds() < 2000);
+}

@@ -1129,10 +1129,126 @@ fn sweepAndHarvest(discovery: Discovery, targets: []const [4]u8, hosts: utils.Ip
     const known_before = readNeighbors(run, .{ .quiet = true });
     defer if (known_before) |table| run.allocator.free(table);
 
+    var early: EarlyPing = .{ .run = run };
+    defer early.deinit();
+    early.start(known_before, hosts.start, hosts.end);
+
     run.startPhase(.sweep, targets.len);
     sweepHosts(discovery, targets);
-    harvestArp(discovery, hosts.start, hosts.end, known_before);
+    harvestArp(discovery, hosts.start, hosts.end, known_before, &early);
 }
+
+/// Linux: the ping that confirms old neighbor entries (see harvestArp),
+/// sent as the sweep starts, so its wait runs alongside the sweep's
+/// instead of after it. Every entry harvestArp may have to ping is in
+/// the table before the sweep: it trusts the ones the kernel marks
+/// reachable and the ones that appear during the sweep, and pings only
+/// the rest. harvestArp then waits only for the answers it still needs,
+/// and the ping abandons the others: an old entry for a host the sweep
+/// found over TCP (a PC whose firewall drops pings) must not hold the
+/// scan for its ping's full wait.
+///
+/// Linux only: it is where old entries come out of the sweep in need
+/// of a ping (DELAY, see linux_state in neighbors.c), and where this
+/// was measured. Windows cannot abandon echoes in flight (see
+/// icmp_ping.h). Elsewhere, or when the in-process ping is unavailable,
+/// harvestArp pings after the sweep, as before.
+const EarlyPing = struct {
+    const enabled = builtin.os.tag == .linux;
+    const State = enum(u8) { pending, answered, silent };
+
+    run: Run,
+    ips: std.ArrayList([4]u8) = .empty,
+    /// Per ip, written by the ping's thread as each answer comes in.
+    states: []std.atomic.Value(State) = &.{},
+    /// Per ip, filled by harvestArp before it sets `ready`: whether it
+    /// still waits for that answer.
+    needed: []bool = &.{},
+    ready: std.atomic.Value(bool) = .init(false),
+    /// Whether the ping ran. Read once the thread is joined.
+    ran: bool = false,
+    thread: ?Thread = null,
+
+    /// Ping every old in-range entry of `known_before` on a thread of
+    /// its own. Does nothing where disabled, or when there is no such
+    /// entry or no thread to be had.
+    fn start(self: *EarlyPing, known_before: ?[]const c_bindings.Neighbor, first_ip: [4]u8, last_ip: [4]u8) void {
+        if (comptime !enabled) return;
+        const table = known_before orelse return;
+        const allocator = self.run.allocator;
+        for (table) |entry| {
+            if (entry.state == .reachable or !utils.ipInRange(entry.ip, first_ip, last_ip)) continue;
+            if (containsIp(self.ips.items, entry.ip)) continue;
+            self.ips.append(allocator, entry.ip) catch return;
+        }
+        if (self.ips.items.len == 0) return;
+        self.states = allocator.alloc(std.atomic.Value(State), self.ips.items.len) catch return;
+        @memset(self.states, .init(.pending));
+        self.needed = allocator.alloc(bool, self.ips.items.len) catch return;
+        @memset(self.needed, false);
+        self.thread = Thread.spawn(.{}, work, .{self}) catch null;
+    }
+
+    fn work(self: *EarlyPing) void {
+        const observer: c_bindings.IcmpObserver = .{
+            .ctx = self,
+            .pinged = pinged,
+            .stop_requested = stopRequested,
+        };
+        const result = c_bindings.icmpPingSweep(self.ips.items, PING_TIMEOUT_MS, MAX_PINGS_IN_FLIGHT, &observer) catch return;
+        self.ran = result == .done;
+    }
+
+    fn pinged(ctx: ?*anyopaque, index: usize, answered: c_int) callconv(.c) void {
+        const self: *EarlyPing = @ptrCast(@alignCast(ctx.?));
+        self.states[index].store(if (answered != 0) .answered else .silent, .release);
+    }
+
+    /// Abandon the ping once harvestArp has every answer it needs.
+    fn stopRequested(ctx: ?*anyopaque) callconv(.c) c_int {
+        const self: *EarlyPing = @ptrCast(@alignCast(ctx.?));
+        if (self.run.stopRequested()) return c_bindings.ICMP_PING_STOP;
+        if (!self.ready.load(.acquire)) return c_bindings.ICMP_PING_GO_ON;
+        for (self.needed, self.states) |needed, *state| {
+            if (needed and state.load(.acquire) == .pending) return c_bindings.ICMP_PING_GO_ON;
+        }
+        return c_bindings.ICMP_PING_ABANDON;
+    }
+
+    /// Where `ip` is in the ping, or null when the ping does not cover
+    /// it (or is not running).
+    fn indexOf(self: *const EarlyPing, ip: [4]u8) ?usize {
+        if (self.thread == null) return null;
+        for (self.ips.items, 0..) |pinged_ip, index| {
+            if (std.mem.eql(u8, &pinged_ip, &ip)) return index;
+        }
+        return null;
+    }
+
+    /// harvestArp's side, once `needed` is filled: wait for those
+    /// answers, the ping abandoning the rest. False when the ping did
+    /// not run; the needed entries must then be pinged as usual.
+    fn collect(self: *EarlyPing) bool {
+        const thread = self.thread orelse return false;
+        self.ready.store(true, .release);
+        thread.join();
+        self.thread = null;
+        return self.ran;
+    }
+
+    fn hasAnswered(self: *const EarlyPing, index: usize) bool {
+        return self.states[index].load(.acquire) == .answered;
+    }
+
+    fn deinit(self: *EarlyPing) void {
+        // Needed by nobody any more: the ping is abandoned at once.
+        _ = self.collect();
+        const allocator = self.run.allocator;
+        allocator.free(self.needed);
+        allocator.free(self.states);
+        self.ips.deinit(allocator);
+    }
+};
 
 /// `--ping` discovery: every IP gets one ping, and each host that
 /// answers is reported the moment its ping ends. The neighbor table
@@ -1314,8 +1430,10 @@ const MulticastListener = struct {
 /// once first: entries linger up to ~20min after a host leaves, so an
 /// old one alone is not proof. Needs no privileges and spawns nothing;
 /// the table is read natively (readNeighbors). Without `known_before`
-/// (it could not be read), every entry counts as old.
-fn harvestArp(shares: Discovery, first_ip: [4]u8, last_ip: [4]u8, known_before: ?[]const c_bindings.Neighbor) void {
+/// (it could not be read), every entry counts as old. On Linux the
+/// ping of old entries went out with the sweep (`early`, EarlyPing):
+/// only the answers still needed are waited for.
+fn harvestArp(shares: Discovery, first_ip: [4]u8, last_ip: [4]u8, known_before: ?[]const c_bindings.Neighbor, early: *EarlyPing) void {
     const run = shares.run;
     // No size until the table is read: the display shows just the label.
     run.startPhase(.arp, 0);
@@ -1332,9 +1450,22 @@ fn harvestArp(shares: Discovery, first_ip: [4]u8, last_ip: [4]u8, known_before: 
             shares.reportHost(entry.ip, .arp);
             continue;
         }
+        if (early.indexOf(entry.ip)) |index| {
+            early.needed[index] = true;
+            continue;
+        }
         // A host seen on two interfaces is listed twice; ping it once.
         if (containsIp(candidates.items, entry.ip)) continue;
         candidates.append(run.allocator, entry.ip) catch continue;
+    }
+    const early_ran = early.collect();
+    for (early.ips.items, early.needed, 0..) |ip, needed, index| {
+        if (!needed) continue;
+        if (!early_ran) {
+            candidates.append(run.allocator, ip) catch continue;
+        } else if (early.hasAnswered(index)) {
+            shares.reportHost(ip, .arp);
+        }
     }
     // After a stop request the table above still supplied MACs (reading
     // it is instant), but confirming candidates means another ping wait.
