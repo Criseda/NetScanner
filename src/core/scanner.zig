@@ -229,7 +229,7 @@ pub const ScanOptions = struct {
 /// learned wait left unanswered, and a third the ones still silent
 /// when the second showed the host had been losing probes (see
 /// PortScan.needsThirdPass). Only open ports print, and only when
-/// options.stream_results is set; closed and filtered both mean "not
+/// options.run.stream_results is set; closed and filtered both mean "not
 /// open" and stay silent either way. A stop request (options.run.cancel)
 /// keeps new ports from being probed, and the open ports found so far
 /// come back.
@@ -1358,13 +1358,20 @@ fn harvestArp(shares: Discovery, first_ip: [4]u8, last_ip: [4]u8, known_before: 
             if (answered or !is_windows) self.discovery.run.advance();
         }
     };
-    const answered = run.allocator.alloc(bool, if (is_windows) candidates.items.len else 0) catch return;
-    defer run.allocator.free(answered);
-    // A candidate the sweep stopped before pinging is never reported.
-    @memset(answered, true);
-    pingSweep(run, candidates.items, Confirm{ .discovery = shares, .candidates = candidates.items, .answered = answered }) catch |err| {
-        std.debug.print("arp check skipped: {}\n", .{err});
+    const answered = run.allocator.alloc(bool, if (is_windows) candidates.items.len else 0) catch {
+        std.debug.print("arp check skipped: {}\n", .{error.OutOfMemory});
         return;
+    };
+    defer run.allocator.free(answered);
+    // Unanswered until the ping says otherwise. A candidate the sweep
+    // stopped before pinging gets no SendARP either: forEachParallel
+    // starts nothing after a stop request.
+    @memset(answered, false);
+    pingSweep(run, candidates.items, Confirm{ .discovery = shares, .candidates = candidates.items, .answered = answered }) catch |err| {
+        std.debug.print("arp check: ping failed: {}\n", .{err});
+        // SendARP needs no ICMP: on Windows every candidate the ping
+        // did not confirm still gets it.
+        if (comptime !is_windows) return;
     };
     if (comptime !is_windows) return;
 

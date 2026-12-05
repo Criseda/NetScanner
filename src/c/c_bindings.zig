@@ -59,6 +59,9 @@ pub fn dumpNeighbors(allocator: std.mem.Allocator) ?[]Neighbor {
     var count: usize = 0;
     if (c.dump_neighbors(&rows, &count) != 0) return null;
     defer c.free_neighbors(rows);
+    // An empty table comes back as a null pointer, which even a
+    // zero-length slice may not be taken from.
+    if (rows == null) return allocator.alloc(Neighbor, 0) catch null;
     var neighbors: std.ArrayList(Neighbor) = std.ArrayList(Neighbor).initCapacity(allocator, count) catch return null;
     for (rows[0..count]) |row| {
         const neighbor: Neighbor = .{
@@ -95,6 +98,12 @@ pub const UdpExchange = extern struct {
     pub fn reply(self: *const UdpExchange) ?[]u8 {
         if (self.raw.resp_len < 0) return null;
         return self.raw.resp[0..@intCast(self.raw.resp_len)];
+    }
+
+    comptime {
+        // udpExchangeAll hands C an array of these as ns_udp_exchange.
+        std.debug.assert(@sizeOf(UdpExchange) == @sizeOf(c.ns_udp_exchange));
+        std.debug.assert(@alignOf(UdpExchange) == @alignOf(c.ns_udp_exchange));
     }
 };
 

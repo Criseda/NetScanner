@@ -28,11 +28,19 @@
   "online (arp)" on Linux. The sweep's own connect turns every old
   (STALE) neighbor entry in range into DELAY, which only means the
   entry was used, and ns took DELAY as a recent answer. It now gets the
-  ping any old entry gets. On a bridge with one peer gone and one that
-  drops TCP and ICMP, both entries STALE before the scan, v1.8.0 listed
-  both and this lists neither. Windows' Delay state gets the same
-  treatment; it lasts under half a second there, so it rarely
-  mattered. macOS has no such state and is unchanged.
+  ping any old entry gets, as the design always meant. That has two
+  costs on Linux. A scan whose table holds an old entry that does not
+  answer the ping now waits for it, about 1 s. And a host that is
+  still there but drops TCP and ICMP, with an entry gone STALE before
+  the scan, is no longer listed: without privileges ns cannot tell it
+  from one that left (v1.8.0 listed both kinds, by accident). WSL2
+  (Ubuntu), a bridge with one peer gone and one dropping TCP and ICMP,
+  both STALE before each scan, ReleaseFast, alternating, 4 each:
+  v1.8.0 listed both "(arp)" in 0.5-0.6s; this lists neither in
+  1.5-1.6s. Windows' Delay state gets the same treatment, but there
+  SendARP still finds a quiet host, and Delay lasts under half a
+  second, so it rarely mattered. macOS has no such state and is
+  unchanged.
 - `--oui-file` reports why a file did not load: a directory now says
   `error.IsDir` instead of `error.FileNotFound`, and a path with
   non-ASCII characters loads on Windows, where it was not found
@@ -44,8 +52,8 @@
   per host would fail then too: `--ping` now says so and stops.
 - Internal cleanup from the v1.8.0 audit (#112), with no change in
   output or speed: the C helpers' declarations are translated from
-  their headers at build time instead of mirrored by hand (with a
-  layout test to catch drift), `--ping` and the default scan share one
+  their headers at build time instead of mirrored by hand and checked
+  by a layout test, `--ping` and the default scan share one
   path, and dead code is gone. Windows 11 (wired), ReleaseFast, v1.8.0
   and this interleaved in one random order, 12 each, medians (p90):
   loopback 1-65535 2.58s (2.72s) -> 2.64s (2.72s), 26 ports every run;
