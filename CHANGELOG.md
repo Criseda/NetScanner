@@ -24,6 +24,36 @@
   camera and an AV receiver 1-1024 and loopback 1-65535 (16-30 each)
   within noise. Not measured: the iPhone and mesh router that set
   macOS's 128, which are not on this network.
+- A subnet scan no longer lists a host that has left the network as
+  "online (arp)" on Linux. The sweep's own connect turns every old
+  (STALE) neighbor entry in range into DELAY, which only means the
+  entry was used, and ns took DELAY as a recent answer. It now gets the
+  ping any old entry gets. On a bridge with one peer gone and one that
+  drops TCP and ICMP, both entries STALE before the scan, v1.8.0 listed
+  both and this lists neither. Windows' Delay state gets the same
+  treatment; it lasts under half a second there, so it rarely
+  mattered. macOS has no such state and is unchanged.
+- `--oui-file` reports why a file did not load: a directory now says
+  `error.IsDir` instead of `error.FileNotFound`, and a path with
+  non-ASCII characters loads on Windows, where it was not found
+  before.
+- The fallback to the `ping` command, when the system allows no ICMP
+  socket without privileges, is now Linux-only, where that happens.
+  macOS and Windows always allow the in-process ping, which fails
+  there only when the system is out of handles, and running `ping`
+  per host would fail then too: `--ping` now says so and stops.
+- Internal cleanup from the v1.8.0 audit (#112), with no change in
+  output or speed: the C helpers' declarations are translated from
+  their headers at build time instead of mirrored by hand (with a
+  layout test to catch drift), `--ping` and the default scan share one
+  path, and dead code is gone. Windows 11 (wired), ReleaseFast, v1.8.0
+  and this interleaved in one random order, 12 each, medians (p90):
+  loopback 1-65535 2.58s (2.72s) -> 2.64s (2.72s), 26 ports every run;
+  the router 1-1024 0.717s (0.737s) -> 0.714s (0.725s), 3 ports, its
+  rate-limited port 53 missed once by the new build; `-s /24` 0.554s
+  (1.427s) -> 0.552s (1.157s) and with `--resolve` 0.829s (0.838s) ->
+  0.819s (1.573s), 12 hosts every run, the p90s one slow run each way.
+  Same hosts, names, MACs and vendors in every output mode.
 
 ## v1.8.0
 

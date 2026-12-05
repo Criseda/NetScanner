@@ -32,9 +32,6 @@ pub fn build(b: *std.Build) void {
         },
     });
     linkNativeDeps(b, test_module, target);
-    // The C side's view of the types c_bindings.zig declares by hand,
-    // checked against Zig's in tests/c_bindings_test.zig.
-    test_module.addCSourceFile(.{ .file = b.path("tests/c_layout.c"), .flags = &[_][]const u8{"-Wall"} });
     const main_tests = b.addTest(.{ .root_module = test_module });
 
     const run_tests = b.addRunArtifact(main_tests);
@@ -115,7 +112,8 @@ const Libraries = struct {
     build_options: *std.Build.Step.Options,
 };
 
-/// The Zig half of NetScanner: core logic plus the C ping bindings.
+/// The Zig half of NetScanner: core logic plus the bindings to the C
+/// helpers.
 /// Every binary (main, tests, each release) gets its own copy per target.
 fn buildLibraries(
     b: *std.Build,
@@ -132,6 +130,15 @@ fn buildLibraries(
         .target = target,
         .optimize = optimize,
     });
+    // The C helpers' declarations, translated from their own headers
+    // (see src/c/c_api.h), so c_bindings.zig cannot drift from them.
+    const c_api = b.addTranslateC(.{
+        .root_source_file = b.path("src/c/c_api.h"),
+        .target = target,
+        .optimize = optimize,
+    });
+    c_api.addIncludePath(b.path("src/c"));
+    bindings_module.addImport("c", c_api.createModule());
     // scanner.zig calls into the C helpers through the bindings
     // module, so core needs the import edge (bindings itself needs
     // nothing from core).
@@ -154,13 +161,12 @@ fn buildExe(
         .target = target,
         .optimize = optimize,
         .link_libc = true,
+        // main.zig reaches the rest of src/core by relative import, so
+        // the exe needs only what those files import by name.
         .imports = &.{
-            .{ .name = "core", .module = libs.core },
             .{ .name = "bindings", .module = libs.bindings },
         },
     });
-    // main.zig reaches utils.zig by relative import, so the exe's own
-    // module needs the version option too, not just core.
     exe_module.addOptions("build_options", libs.build_options);
     linkNativeDeps(b, exe_module, target);
     return b.addExecutable(.{ .name = "ns", .root_module = exe_module });
@@ -179,7 +185,6 @@ fn linkNativeDeps(b: *std.Build, mod: *std.Build.Module, target: std.Build.Resol
     // UDP sockets for multicast discovery (see multicast.h).
     mod.addCSourceFile(.{ .file = b.path("src/c/multicast.c"), .flags = &[_][]const u8{"-Wall"} });
     mod.addIncludePath(b.path("src/c"));
-    mod.addIncludePath(b.path("."));
     if (target.result.os.tag == .windows) {
         // Winsock TCP probing with a timeout (see tcp_probe.h).
         mod.addCSourceFile(.{ .file = b.path("src/c/tcp_probe.c"), .flags = &[_][]const u8{"-Wall"} });

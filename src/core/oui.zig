@@ -3,7 +3,6 @@
 //! pre-packed as a compact, memory-mapped binary lookup table in .rodata.
 
 const std = @import("std");
-const c_bindings = @import("bindings");
 const packed_db = @import("packed_db.zig");
 
 pub const OuiEntry = struct {
@@ -11,15 +10,15 @@ pub const OuiEntry = struct {
     vendor: []const u8,
 };
 
-/// One record of oui.bin (header layout: see packed_db.zig).
-pub const PackedEntry = extern struct {
-    prefix: [3]u8,
-    name_len: u8,
-    name_offset: u32,
-};
+/// One record of oui.bin (header layout: see packed_db.zig): the
+/// 3-byte prefix, the name's length, and the name's offset into the
+/// string pool as a little-endian u32 (`<3sBI` in
+/// scripts/generate_oui.py). Records are read byte by byte, since they
+/// need not be aligned.
+const RECORD_SIZE = 8;
 
 /// Pre-packed binary database embedded directly into .rodata.
-const db = packed_db.open(@embedFile("data/oui.bin"), "NSOU", 1, @sizeOf(PackedEntry));
+const db = packed_db.open(@embedFile("data/oui.bin"), "NSOU", 1, RECORD_SIZE);
 
 pub const EMBEDDED_COUNT: usize = db.entry_count;
 
@@ -47,15 +46,6 @@ pub fn lookupEmbeddedVendor(mac: [6]u8) ?[]const u8 {
         }
     }
     return null;
-}
-
-/// Comparison function for sorting OuiEntry slices in ascending prefix order.
-pub fn ouiEntryLessThan(_: void, a: OuiEntry, b: OuiEntry) bool {
-    for (0..3) |i| {
-        if (a.prefix[i] < b.prefix[i]) return true;
-        if (a.prefix[i] > b.prefix[i]) return false;
-    }
-    return false;
 }
 
 /// Parse a single line from a Wireshark `manuf` or IEEE OUI database file.
@@ -87,12 +77,12 @@ pub fn parseManufLine(raw_line: []const u8) ?OuiEntry {
     };
 }
 
+fn ouiEntryLessThan(_: void, a: OuiEntry, b: OuiEntry) bool {
+    return std.mem.order(u8, &a.prefix, &b.prefix) == .lt;
+}
+
 fn comparePrefix(key: [3]u8, mid: OuiEntry) std.math.Order {
-    for (0..3) |i| {
-        if (key[i] < mid.prefix[i]) return .lt;
-        if (key[i] > mid.prefix[i]) return .gt;
-    }
-    return .eq;
+    return std.mem.order(u8, &key, &mid.prefix);
 }
 
 pub const OuiDatabase = struct {
@@ -115,14 +105,14 @@ pub const OuiDatabase = struct {
 
     /// Load an external Wireshark `manuf` or standard IEEE OUI text file.
     /// Replaces any previously loaded custom entries and sorts entries for binary search.
-    pub fn loadFile(self: *OuiDatabase, path: []const u8) !void {
+    /// A file of 64 MiB or more is refused (error.StreamTooLong), so a
+    /// wrong path (a disk image, say) cannot fill memory.
+    pub fn loadFile(self: *OuiDatabase, io: std.Io, path: []const u8) !void {
         // Free any previously allocated custom entries before loading a new file.
         self.deinit();
 
-        const path_z = try self.allocator.dupeSentinel(u8, path, 0);
-        defer self.allocator.free(path_z);
-        const content = c_bindings.readFileContent(path_z.ptr) orelse return error.FileNotFound;
-        defer c_bindings.freeFileContent(content);
+        const content = try std.Io.Dir.cwd().readFileAlloc(io, path, self.allocator, .limited(64 * 1024 * 1024));
+        defer self.allocator.free(content);
 
         var list: std.ArrayList(OuiEntry) = .empty;
         errdefer {
@@ -157,21 +147,3 @@ pub const OuiDatabase = struct {
         return lookupEmbeddedVendor(mac);
     }
 };
-
-test "lookup embedded vendor" {
-    // Synology 00:11:32
-    const syno_mac = [6]u8{ 0x00, 0x11, 0x32, 0x4f, 0xc2, 0x75 };
-    const syno_vendor = lookupEmbeddedVendor(syno_mac);
-    try std.testing.expect(syno_vendor != null);
-    try std.testing.expectEqualStrings("Synology Incorporated", syno_vendor.?);
-
-    // Raspberry Pi 2C:CF:67
-    const pi_mac = [6]u8{ 0x2c, 0xcf, 0x67, 0x89, 0xea, 0x27 };
-    const pi_vendor = lookupEmbeddedVendor(pi_mac);
-    try std.testing.expect(pi_vendor != null);
-    try std.testing.expectEqualStrings("Raspberry Pi (Trading) Ltd", pi_vendor.?);
-
-    // Unknown MAC (locally administered 02:00:00)
-    const unknown_mac = [6]u8{ 0x02, 0x00, 0x00, 0x00, 0x00, 0x00 };
-    try std.testing.expectEqual(@as(?[]const u8, null), lookupEmbeddedVendor(unknown_mac));
-}

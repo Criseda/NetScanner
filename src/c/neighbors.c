@@ -41,18 +41,14 @@ typedef struct {
   size_t cap;
 } neighbor_list;
 
-/// Append one entry, unless it is not a real host: multicast and limited
-/// broadcast addresses, or a broadcast MAC (Windows lists each subnet's
-/// broadcast address as a permanent ff-ff-ff-ff-ff-ff row). Returns -1
-/// only when out of memory.
+/// Append one entry. Rows that name no real host (multicast addresses,
+/// broadcast MACs) are left in: the Zig side drops them, from this
+/// table and the parent process's alike (Neighbor.isHost in
+/// c_bindings.zig). Returns -1 only when out of memory.
 static int list_add(neighbor_list *list, const unsigned char ip[4],
                     const unsigned char *mac, size_t mac_len,
                     unsigned char state) {
-  if (ip[0] >= 224 || ip[0] == 0) return 0;
-  static const unsigned char broadcast[6] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
   int has_mac = mac != NULL && mac_len == 6;
-  if (has_mac && memcmp(mac, broadcast, 6) == 0) return 0;
-
   if (list->len == list->cap) {
     size_t cap = list->cap ? list->cap * 2 : 64;
     ns_neighbor *grown = (ns_neighbor *)realloc(list->items, cap * sizeof(ns_neighbor));
@@ -74,13 +70,17 @@ static int list_add(neighbor_list *list, const unsigned char ip[4],
 // ---------------------------------------------------------------------------
 
 #ifdef __linux__
-/// What an `ip neigh` state means here, or 0 for dead entries. DELAY is
-/// the kernel waiting a few seconds before re-probing an entry it just
-/// used, so it counts as reachable (as the old `ip neigh` parsing did).
+/// What an `ip neigh` state means here, or 0 for dead entries. Only
+/// REACHABLE is a recent answer. DELAY only means the entry was used:
+/// a STALE entry turns DELAY when anything is sent to it, and holds
+/// for 5s before the kernel re-probes. The sweep's own connect does
+/// that to every STALE entry in range, so a host that left long ago
+/// read as DELAY, and so as reachable, when the harvest came; ns
+/// listed it "(arp)" (#112). It needs the ping like any old entry.
 /// NOARP entries belong to links without ARP (loopback, tunnels).
 static unsigned char linux_state(unsigned short nud) {
-  if (nud & (NUD_REACHABLE | NUD_DELAY)) return NS_NEIGH_REACHABLE;
-  if (nud & (NUD_STALE | NUD_PROBE | NUD_PERMANENT)) return NS_NEIGH_STALE;
+  if (nud & NUD_REACHABLE) return NS_NEIGH_REACHABLE;
+  if (nud & (NUD_DELAY | NUD_STALE | NUD_PROBE | NUD_PERMANENT)) return NS_NEIGH_STALE;
   return 0;
 }
 
@@ -165,11 +165,15 @@ static int linux_dump(neighbor_list *list) {
 // ---------------------------------------------------------------------------
 
 #ifdef _WIN32
+/// As on Linux, only Reachable is a recent answer: Delay means the
+/// entry was used, which the sweep's own connect does (see
+/// linux_state). Windows moves on to Probe within half a second there,
+/// but the same rule holds while it lasts.
 static unsigned char windows_state(NL_NEIGHBOR_STATE state) {
   switch (state) {
   case NlnsReachable:
-  case NlnsDelay:
     return NS_NEIGH_REACHABLE;
+  case NlnsDelay:
   case NlnsStale:
   case NlnsProbe:
   case NlnsPermanent:

@@ -38,15 +38,6 @@ typedef socklen_t ns_socklen;
 #define NS_NO_SOCKET (-1)
 #endif
 
-// Get the socket library ready: Winsock's one-time startup on Windows
-// (see win_wsa.h), nothing elsewhere. Every helper that makes a
-// socket call without ns_udp_socket (getnameinfo, say) calls it first.
-static inline void ns_socket_init(void) {
-#ifdef _WIN32
-  win_wsa_init_once();
-#endif
-}
-
 static inline void ns_close(ns_socket sock) {
 #ifdef _WIN32
   closesocket(sock);
@@ -65,22 +56,16 @@ static inline void ns_set_nonblocking(ns_socket sock) {
 #endif
 }
 
-// A non-blocking IPv4 UDP socket, or NS_NO_SOCKET.
+// A non-blocking IPv4 UDP socket, or NS_NO_SOCKET. On Windows, the
+// first call does Winsock's one-time startup (see win_wsa.h).
 static inline ns_socket ns_udp_socket(void) {
-  ns_socket_init();
+#ifdef _WIN32
+  win_wsa_init_once();
+#endif
   ns_socket sock = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
   if (sock == NS_NO_SOCKET) return NS_NO_SOCKET;
   ns_set_nonblocking(sock);
   return sock;
-}
-
-// Parse dotted-quad `text` into `out`: 1 on success, as inet_pton.
-static inline int ns_inet_pton(const char *text, struct in_addr *out) {
-#ifdef _WIN32
-  return InetPtonA(AF_INET, text, out);
-#else
-  return inet_pton(AF_INET, text, out);
-#endif
 }
 
 // Most sockets one ns_wait_any call watches.

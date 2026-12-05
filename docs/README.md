@@ -216,7 +216,9 @@ always last:
   (Linux and Windows), or one that was not in the table before the
   scan, so the OS resolved it during the sweep (every OS, macOS
   included). Each other entry gets one ping (about 1s at
-  most) before it counts as up. An event goes out only when the whole percentage
+  most) before it counts as up; on Windows, one that drops the ping
+  then gets an ARP request (SendARP), which a host that has left takes
+  about 3s to fail. An event goes out only when the whole percentage
   changes, so a phase emits at most about 100 lines whatever its size.
   Within a phase `done` only increases, and each phase ends with exactly
   one `done == total` event. A phase with nothing to do (no ARP entries
@@ -254,8 +256,10 @@ app <- {"type":"neighbors","id":1,"entries":[{"ip":"192.168.1.1","mac":"aa:bb:cc
 - `entries` is the IPv4 table as read, in any order. `mac` (`:` or `-`
   separated) and `state` may be left out or `null`. `state` is
   `reachable` when the OS confirmed the entry within the last few
-  seconds and `stale` otherwise; macOS keeps no such state, so send
-  `stale` (or nothing) there. Unreadable entries, multicast addresses
+  seconds and `stale` otherwise. Send Linux's DELAY as `stale`: it
+  means the entry was used, not answered, and the sweep's own connect
+  puts every stale entry in range there. macOS keeps no such state, so
+  send `stale` (or nothing) there. Unreadable entries, multicast addresses
   and broadcast MACs are skipped, so the table can be sent unfiltered.
 - A parent that cannot read the table answers
   `{"type":"neighbors","id":1,"error":"..."}`, and `ns` reads it

@@ -51,35 +51,20 @@ pub fn resolveHostName(allocator: std.mem.Allocator, ip: [4]u8, mdns_name: ?[]co
     }
 
     // 3. Try reverse DNS (getnameinfo; DNS only on Windows, see resolver.c)
-    var ip_buf: [16]u8 = undefined;
-    const ip_str = utils.ipToCString(&ip_buf, ip);
-    if (c_bindings.resolvePtr(ip_str.ptr, &name_buf)) |ptr_name| {
-        // If reverse DNS returned the IP itself or an in-addr.arpa record, ignore it.
-        if (!std.mem.eql(u8, ptr_name, ip_str) and
-            !std.mem.endsWith(u8, ptr_name, ".in-addr.arpa") and
+    if (c_bindings.resolvePtr(ip, &name_buf)) |ptr_name| {
+        // An address (the host's own, say) or an in-addr.arpa record
+        // is no name. Once cleaned, a name has no dots left, so it
+        // cannot be an address either.
+        if (!std.mem.endsWith(u8, ptr_name, ".in-addr.arpa") and
             !std.mem.endsWith(u8, ptr_name, ".ip6.arpa") and
             utils.ipStringToBytes(ptr_name) == error.InvalidIpAddress)
         {
             const clean_name = cleanDomainName(ptr_name);
-            if (clean_name.len > 0 and utils.ipStringToBytes(clean_name) == error.InvalidIpAddress) {
-                return allocator.dupe(u8, clean_name) catch null;
-            }
+            if (clean_name.len > 0) return allocator.dupe(u8, clean_name) catch null;
         }
     }
 
     return null;
-}
-
-/// Ask `ip` for its own name by unicast mDNS ("d.c.b.a.in-addr.arpa
-/// PTR", RFC 6762 section 6.7) and read the reply with the same parser
-/// the multicast listener uses, so a PTR answer counts only when it is
-/// about `ip`. `port` is MDNS_PORT outside tests.
-pub fn queryMdns(ip: [4]u8, port: u16, timeout_ms: c_int, out: *[256]u8) ?[]const u8 {
-    var query_buf: [64]u8 = undefined;
-    var reply_buf: [1024]u8 = undefined;
-    var exchange = [1]c_bindings.UdpExchange{.init(port, multicast.reverseQuery(&query_buf, ip), &reply_buf)};
-    c_bindings.udpExchangeAll(ip, &exchange, timeout_ms);
-    return multicast.hostName(exchange[0].reply() orelse return null, ip, out);
 }
 
 pub const NETBIOS_PORT: u16 = 137;

@@ -370,8 +370,8 @@ icmp_ping_result icmp_ping_sweep(const uint8_t (*ips)[4], size_t count,
     if (sock < 0) break;
     socks[nsocks++] = (struct pollfd){.fd = sock, .events = POLLIN};
   }
-  // Not even one: the caller falls back to ping(1). Fewer than wanted
-  // (out of descriptors, say) still works, just with less room.
+  // Not even one: on Linux the caller falls back to ping(1). Fewer than
+  // wanted (out of descriptors, say) still works, just with less room.
   if (nsocks == 0) return ICMP_PING_UNAVAILABLE;
 
   uint8_t *state = calloc(count, 1);

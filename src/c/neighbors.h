@@ -5,17 +5,18 @@
 
 /// How sure the kernel is that a neighbor is there right now.
 enum {
-  /// Confirmed within the last few seconds (Linux REACHABLE/DELAY,
-  /// Windows NlnsReachable/NlnsDelay): fresh proof the host is present.
+  /// Confirmed within the last few seconds (Linux REACHABLE, Windows
+  /// NlnsReachable): fresh proof the host is present.
   NS_NEIGH_REACHABLE = 1,
-  /// Resolved at some point but not confirmed lately (stale, probing,
-  /// permanent, or macOS, which keeps no such state): the host may have
-  /// left since, so it still needs a confirming ping.
+  /// Resolved at some point but not confirmed lately (delay, stale,
+  /// probing, permanent, or macOS, which keeps no such state): the host
+  /// may have left since, so it still needs a confirming ping.
   NS_NEIGH_STALE = 2,
 };
 
 /// One IPv4 neighbor-table entry. Dead entries (incomplete, failed,
-/// unreachable) and multicast/broadcast rows are never returned.
+/// unreachable) are never returned; multicast and broadcast rows are,
+/// and c_bindings.zig drops them.
 typedef struct {
   unsigned char ip[4];
   unsigned char mac[6];

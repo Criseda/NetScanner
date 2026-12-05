@@ -316,6 +316,21 @@ fn loopback(port: u16) std.posix.sockaddr.in {
     return .{ .port = std.mem.nativeToBig(u16, port), .addr = @bitCast([4]u8{ 127, 0, 0, 1 }) };
 }
 
+test "connectOnce maps a closed loopback port to refused" {
+    // Port 9 (discard) is effectively never listening, so loopback
+    // must answer with RST. Loopback can never genuinely filter, which
+    // makes the verdict deterministic within the timeout.
+    const outcome = connects.connectOnce(std.testing.io, .{ .ip = .{ 127, 0, 0, 1 }, .port = 9, .timeout_ms = 500 });
+    try std.testing.expectEqual(connects.Outcome.refused, outcome);
+}
+
+test "connectOnce maps an unroutable host to filtered" {
+    // TEST-NET-1 is never routed, so nothing out there can answer or
+    // refuse; the connect must time out instead of hanging.
+    const outcome = connects.connectOnce(std.testing.io, .{ .ip = .{ 192, 0, 2, 1 }, .port = 80, .timeout_ms = 500 });
+    try std.testing.expectEqual(connects.Outcome.filtered, outcome);
+}
+
 test "run with nothing to do returns at once" {
     var outcomes: [0]?connects.Outcome = .{};
     var recorder: Recorder = .{ .ports = &.{}, .outcomes = &outcomes };
