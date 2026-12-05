@@ -1,0 +1,143 @@
+# NetScanner releases: built, checked and published by CI.
+#
+# A release PR bumps `.version` in build.zig.zon and turns
+# `## Unreleased` in CHANGELOG.md into the version's section (see
+# "Releasing" in AGENTS.md). Merging it is the release: this workflow
+# sees the new version on main, and if no release has that tag yet it
+#   1. checks that the CHANGELOG has the version's section and the
+#      README badges name it,
+#   2. builds all five binaries on macOS, the one OS whose `codesign`
+#      can sign the macOS ones (ad-hoc: no Apple account or secret),
+#   3. runs the tests and scripts/macos_check.sh on what it built,
+#   4. publishes release vX.Y.Z at the merge commit: the version as
+#      its title, the CHANGELOG section as its notes, a zip per
+#      platform holding just the binary.
+# A push that changes no version, or one already released, does
+# nothing. "Run workflow" (on main) runs the same steps again, to
+# retry after a failure.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths: [build.zig.zon]
+  workflow_dispatch:
+
+permissions: {}
+
+# Two pushes in a row must not race to create the same release.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: release
+    runs-on: macos-latest
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: write # create the tag and the release
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v7
+
+      - name: Read the version
+        id: version
+        run: |
+          version=$(sed -nE 's/^[[:space:]]*\.version = "([^"]+)",.*/\1/p' build.zig.zon)
+          if [ -z "$version" ]; then
+            echo "::error file=build.zig.zon::no .version found"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+
+      - name: Skip a version already released
+        id: new
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1 ||
+             git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
+            echo "$TAG is already released: nothing to do."
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # The notes are the CHANGELOG's section for the version, word for
+      # word: everything between its heading and the next one.
+      - name: Take the release notes from the CHANGELOG
+        if: steps.new.outputs.release == 'true'
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          awk -v heading="## $TAG" '
+            $0 == heading { inside = 1; next }
+            inside && /^## / { exit }
+            inside { print }
+          ' CHANGELOG.md | sed -e '/./,$!d' > "$RUNNER_TEMP/notes.md"
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
+            echo "::error file=CHANGELOG.md::no '## $TAG' section with notes (was '## Unreleased' renamed?)"
+            exit 1
+          fi
+          for readme in README.md docs/README.md; do
+            if ! grep -q "badge/Version-$TAG-" "$readme"; then
+              echo "::error file=$readme::the version badge does not say $TAG"
+              exit 1
+            fi
+          done
+          cat "$RUNNER_TEMP/notes.md"
+
+      # Pinned to build.zig.zon's minimum_zig_version (0.17.0).
+      - name: Set up Zig 0.17.0
+        if: steps.new.outputs.release == 'true'
+        uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.0
+
+      - name: Run unit tests
+        if: steps.new.outputs.release == 'true'
+        run: zig build test --summary all
+
+      - name: Build the five release binaries
+        if: steps.new.outputs.release == 'true'
+        run: zig build release -Doptimize=ReleaseFast
+
+      # The arm64 binary runs here; the x86_64 one is checked for its
+      # signature only (the runner may have no Rosetta).
+      - name: Check the macOS binaries
+        if: steps.new.outputs.release == 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          sh scripts/macos_check.sh zig-out/releases/macos-arm64/ns "$VERSION"
+          codesign -dv zig-out/releases/macos-x86_64/ns 2>&1 |
+            grep -qx 'Identifier=io.github.criseda.netscanner'
+
+      # One zip per platform holding just the binary, as every release
+      # so far: linux-arm64.zip, ..., windows.zip (ns.exe, no .pdb).
+      - name: Zip the binaries
+        if: steps.new.outputs.release == 'true'
+        run: |
+          mkdir dist
+          for dir in zig-out/releases/*/; do
+            platform=$(basename "$dir")
+            binary=ns
+            [ -f "$dir/ns.exe" ] && binary=ns.exe
+            (cd "$dir" && zip -X -q "$GITHUB_WORKSPACE/dist/$platform.zip" "$binary")
+          done
+          ls -l dist
+          [ "$(ls dist/*.zip | wc -l)" -eq 5 ] || { echo "::error::expected 5 zips"; exit 1; }
+
+      - name: Publish the release
+        if: steps.new.outputs.release == 'true'
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          gh release create "$TAG" dist/*.zip \
+            --target "$GITHUB_SHA" \
+            --title "$TAG" \
+            --notes-file "$RUNNER_TEMP/notes.md"

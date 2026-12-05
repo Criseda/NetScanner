@@ -10,16 +10,26 @@ privileges does not belong here.
   green before any PR.
 - `zig build release -Doptimize=ReleaseFast` — all five release
   binaries. CI also builds and tests on Linux, macOS and Windows.
-  Build releases on a Mac: macOS binaries must be codesigned (see
-  `installExe` in `build.zig`) or macOS hides the ARP table.
+  macOS binaries must be codesigned (see `installExe` in `build.zig`)
+  or macOS hides the ARP table, and only a Mac can sign them; the
+  release workflow builds on one.
 
 ## Releasing
 
-Bump `.version` in `build.zig.zon` (`ns --version` reads it) and the
-version badges in `README.md` and `docs/README.md`, and turn
-`## Unreleased` in `CHANGELOG.md` into the version's section.
-Benchmark against the previous release on Linux, macOS and Windows,
-and record the differences in the CHANGELOG.
+A release is a PR: bump `.version` in `build.zig.zon` (`ns --version`
+reads it) and the version badges in `README.md` and `docs/README.md`,
+and turn `## Unreleased` in `CHANGELOG.md` into the version's section
+(`## vX.Y.Z`). Benchmark against the previous release on Linux, macOS
+and Windows, and record the differences in the CHANGELOG.
+
+Merging the PR publishes the release; nothing is written by hand.
+`.github/workflows/release.yml` sees the new version on main, checks
+the CHANGELOG section and the badges, builds and signs all five
+binaries on a macOS runner, runs the tests and
+`scripts/macos_check.sh` on them, and publishes `vX.Y.Z` at the merge
+commit with the CHANGELOG section as its notes and a zip per
+platform. If it fails, fix the cause on main and press "Run workflow"
+on the Release workflow (it skips a version already released).
 
 ## Changelog per change
 

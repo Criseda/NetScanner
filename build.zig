@@ -75,7 +75,8 @@ fn needsCodesign(b: *std.Build, target: std.Build.ResolvedTarget) bool {
 /// and only shown if signing fails, so a clean build prints nothing.
 ///
 /// Cross-building macOS releases on Linux or Windows leaves them
-/// unsigned (no `codesign` there); build releases on a Mac.
+/// unsigned (no `codesign` there), so the release workflow builds on a
+/// macOS runner (.github/workflows/release.yml).
 fn installExe(
     b: *std.Build,
     exe: *std.Build.Step.Compile,

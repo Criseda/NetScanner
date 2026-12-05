@@ -2,7 +2,8 @@
 # Part of the v1.0.0 milestone (issue #29). Guards every correctness
 # fix from steps 1-6, so keep it green before merging anything else.
 #
-# Deliberately minimal: `zig build` plus `zig build test`. Live network
+# Deliberately minimal: `zig build` plus `zig build test`, and on macOS
+# a check of the signed binary (scripts/macos_check.sh). Live network
 # scans are not CI-friendly, so the Docker lab in docker/ stays manual
 # (see docker/README.md).
 name: CI
@@ -53,3 +54,12 @@ jobs:
 
       - name: Run unit tests
         run: zig build test --summary all
+
+      # The unit tests cannot see the ARP table on macOS (their parent
+      # is Zig's build runner, not a shell): check the signed `ns` that
+      # `zig build` made, from this step's shell, as the release does.
+      - name: Check the signed binary (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          version=$(sed -nE 's/^[[:space:]]*\.version = "([^"]+)",.*/\1/p' build.zig.zon)
+          sh scripts/macos_check.sh zig-out/bin/ns "$version"
