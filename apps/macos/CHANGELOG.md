@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The released app no longer carries a debugging entitlement
+  (`get-task-allow`) that let other programs running as you attach to it.
+
 ## 0.2.0
 
 - Bundles NetScanner v1.8.0. Port scans find open ports that hosts which

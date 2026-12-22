@@ -230,10 +230,11 @@ Like the engine repo, every user-facing change gets an entry under
 - **Homebrew** (now): the `netscanner-app` cask in
   [Criseda/homebrew-tap](https://github.com/Criseda/homebrew-tap), next
   to the `netscanner` formula for the `ns` CLI. Pushing a `v<version>`
-  tag runs `.github/workflows/release.yml`, which checks the tag
-  against `MARKETING_VERSION` and a `## <version>` CHANGELOG section,
+  tag runs `.github/workflows/release.yml`, which checks that the tag
+  is on `main` and matches `MARKETING_VERSION` and a `## <version>` CHANGELOG section,
   builds with `Scripts/package-release.sh` and publishes
-  `NetScanner-<version>.zip`. Within a day the tap's daily Bump
+  `NetScanner-<version>.zip`. Published releases are immutable (a
+  repository setting): a mistake needs a new version. Within a day the tap's daily Bump
   workflow (`.github/workflows/bump.yml`) sees the release through
   livecheck and opens a PR with the cask's new `version` and `sha256`;
   review and merge it. The app is ad-hoc signed, not notarized (no paid developer
