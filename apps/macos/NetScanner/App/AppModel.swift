@@ -136,6 +136,9 @@ final class AppModel {
     /// not start when access is denied; the screen explains why.
     func startDiscovery(confirmed: Bool = false) {
         afterLocalNetworkCheck(skipIfDenied: true) { [self] in
+            // The Mac may have changed networks since the last look, and
+            // its old address may now be another device's.
+            refreshLocalNetworks()
             discovery.scan(with: engine, confirmed: confirmed) { [weak self] ip in
                 self?.portHistory[ip]
             }
