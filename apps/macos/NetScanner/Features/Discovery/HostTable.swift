@@ -19,7 +19,7 @@ struct HostTable: View {
                 HStack(spacing: 6) {
                     // As wide as the widest symbol, so the names line up.
                     DeviceIcon(host: host, isThisMac: isThisMac(host.ip))
-                        .frame(width: 20)
+                        .frame(width: 22)
                     OptionalText(host.hostname)
                 }
             }
