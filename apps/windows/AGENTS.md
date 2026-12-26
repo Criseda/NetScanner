@@ -16,3 +16,20 @@ layout, versions, release steps and Store notes.
   sorting and export free of `Microsoft.UI.*` and `Windows.*`.
 - **Build:** Visual Studio's MSBuild, not `dotnet build` (see README).
 - `Directory.Build.props` holds every version. Nothing else restates one.
+
+## UI and UX
+
+The app should look like Microsoft made it for Windows 11. What must
+match the macOS app, and what must not, is in
+[docs/features.md](../../docs/features.md).
+
+- WinUI controls first, with their own styles and `ThemeResource`
+  brushes, so light, dark and high contrast all work. A custom control or
+  a fixed color needs a reason. Look at how File Explorer, Task Manager
+  and Settings solve it.
+- Page commands go in the page's command area, options used now and then
+  in a flyout, and preferences in Settings. Titles use sentence case.
+- Every action works from the keyboard, including the row menus (Shift+F10
+  and the menu key), and has a name Narrator can read.
+- Sizes are in logical pixels. Check 100 % and 200 % scaling, a narrow
+  window, and Windows 10, which has no Mica.

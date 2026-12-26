@@ -391,11 +391,12 @@ speed-up and discovery fix in `ns` reaches them on their next release.
 
 | App | Platform | Install |
 | --- | --- | --- |
-| [NetScannerDesktop](https://github.com/Criseda/NetScannerDesktop) | Windows 10 1809+ and Windows 11 (WinUI 3) | Installer or portable zip from [Releases](https://github.com/Criseda/NetScannerDesktop/releases) |
-| [NetScanner for macOS](https://github.com/Criseda/NetScanner-MacOS) | macOS 26 and later (SwiftUI) | `brew install --cask criseda/tap/netscanner-app`, or the zip from [Releases](https://github.com/Criseda/NetScanner-MacOS/releases) |
+| [NetScanner for Windows](../apps/windows/README.md) | Windows 10 1809+ and Windows 11 (WinUI 3) | Installer or portable zip from Releases, tags `windows-v…` |
+| [NetScanner for macOS](../apps/macos/README.md) | macOS 26 and later (SwiftUI) | `brew install --cask criseda/tap/netscanner-app`, or the zip from Releases, tags `macos-v…` |
 
-Bugs in the apps belong in their own repositories; bugs in what `ns`
-finds or prints belong here.
+Bugs in all three are reported in this repository, with a label for the
+part they are in (`engine`, `macos`, `windows`). What the apps must have
+in common is in [features.md](features.md).
 
 ## Branches
 

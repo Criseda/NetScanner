@@ -24,8 +24,14 @@ privileges does not belong here.
   the Windows app a PC. Do your half, and record the other in
   [docs/features.md](docs/features.md). Never write that something works
   on a system you did not run it on.
-- **Each product has its own version, changelog and release.** Tags are
-  `v1.9.0` for the engine, `macos-v0.3.0` and `windows-v1.4.0`.
+- **The apps do the same, but look native.** What must match and what
+  must not is in [docs/features.md](docs/features.md).
+- **Each product has its own changelog and release**, but the first two
+  numbers of a version mean the same everywhere, from 2.0.0 on: 2.1 is
+  the same set of features on the engine, macOS and Windows. The last
+  number is that product's own fixes. A product that does not have the
+  2.1 features yet stays on 2.0.x, and may skip a number to catch up.
+  Tags are `v2.1.0` for the engine, `macos-v2.1.0` and `windows-v2.1.0`.
 
 The rest of this file is about the engine.
 

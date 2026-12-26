@@ -1,14 +1,16 @@
-# NetScannerDesktop
+# NetScanner for Windows
 
-WinUI 3 frontend for [NetScanner](https://github.com/Criseda/NetScanner)
-(the Zig LAN scanner). No scanning logic lives here — the app runs the
+WinUI 3 frontend for the [NetScanner](../../README.md) engine at the top
+of this repository. No scanning logic lives here — the app runs the
 `ns` engine and shows its results in a Windows 11 style UI: find live
 hosts (optionally with hostnames, MAC addresses and manufacturers), then
 scan any of them for open ports.
 
 ## Download
 
-Get the latest from [Releases](https://github.com/Criseda/NetScannerDesktop/releases/latest):
+Get the latest from [Releases](https://github.com/Criseda/NetScanner/releases),
+under tags that start with `windows-v` (1.3.0 and older are in the
+[old repository](https://github.com/Criseda/NetScannerDesktop/releases)):
 
 - **`NetScanner-Setup-<version>-x64.exe`** (recommended): installs for your
   user account only (no admin prompt), adds a Start menu entry, upgrades in

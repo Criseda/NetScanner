@@ -19,7 +19,7 @@
 
 #define AppName "NetScanner"
 #define AppExe "NetScannerDesktop.exe"
-#define AppUrl "https://github.com/Criseda/NetScannerDesktop"
+#define AppUrl "https://github.com/Criseda/NetScanner"
 
 [Setup]
 ; Never change AppId: it is how upgrades find the existing install.
