@@ -3,7 +3,36 @@
 No-root operation is the selling point: any change requiring
 privileges does not belong here.
 
+## One repository, three products
+
+| Part | Where | Read before changing it |
+| --- | --- | --- |
+| Engine: `ns`, the scanner (Zig, C) | `src/`, `tests/`, `scripts/`, `docker/` | this file |
+| macOS app (SwiftUI) | `apps/macos/` | [apps/macos/AGENTS.md](apps/macos/AGENTS.md) |
+| Windows app (WinUI 3) | `apps/windows/` | [apps/windows/AGENTS.md](apps/windows/AGENTS.md) |
+
+- **The engine is the source of truth.** What a scan finds, and what it
+  means, is worked out here. The apps choose words, icons and layout.
+- **Both apps bundle the engine of the same commit.** There is no
+  engine version to pin. After an engine change, rebuild the app to see
+  it: `make run-mac`, or any build of the Windows app.
+- **A change to `--json` output is one pull request:** the engine, its
+  description in `docs/README.md`, the example in `protocol/` that all
+  three test suites read, and each app that can be worked on now. Fields
+  and ids are only ever added, never renamed.
+- **One machine cannot test everything.** The macOS app needs a Mac and
+  the Windows app a PC. Do your half, and record the other in
+  [docs/features.md](docs/features.md). Never write that something works
+  on a system you did not run it on.
+- **Each product has its own version, changelog and release.** Tags are
+  `v1.9.0` for the engine, `macos-v0.3.0` and `windows-v1.4.0`.
+
+The rest of this file is about the engine.
+
 ## Commands
+
+- `make test`: the engine's and the macOS app's tests. `make mac` and
+  `make run-mac` build and open the macOS app with the current engine.
 
 - `zig build` — build the `ns` binary (`zig-out/bin/`).
 - `zig build test --summary all` — run the full test suite. Must be

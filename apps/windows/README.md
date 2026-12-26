@@ -28,22 +28,12 @@ To build a release yourself: `pwsh -File Scripts/build-release.ps1`
 
 ## Engine binary (not in git)
 
-`ns.exe` is downloaded at build time, never committed:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File Scripts/fetch-ns.ps1
-```
-
-This fetches the pinned release into `NetScannerDesktop/Assets/Tools/`,
-checksum-verified, and ships it as app Content so it also lands in the
-MSIX package. The build runs the script automatically.
-
-To use an engine that is built but not yet published (e.g. from a
-NetScanner PR), install its zip locally with its version and SHA-256:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File Scripts/fetch-ns.ps1 -ZipPath ..\NetScanner\zig-out\releases\windows.zip -Version v1.7.0 -Sha256 <hash> -Force
-```
+`ns.exe` is built from the engine at the top of this repository, from
+the same commit as the app, and never committed.
+`Scripts/build-engine.ps1` builds it into
+`NetScannerDesktop/Assets/Tools/` and ships it as app Content, so it also
+lands in the MSIX package. The build runs the script automatically and
+needs [Zig](https://ziglang.org) on the PATH.
 
 The app only ever runs the `ns.exe` it ships with. It never downloads
 code, so a new engine always reaches users as a new app release (which is
@@ -56,23 +46,17 @@ and nothing else restates them:
 
 - `Version`: the app. Stamped into the exe, the MSIX manifest (leave
   `Package.appxmanifest` at `0.0.0.0`), the installer and the file names.
-- `NetScannerVersion` + `NetScannerSha256`: the bundled engine and the
-  SHA-256 of its release `windows.zip`. The build refuses a mismatch.
 - The Windows App SDK, Windows SDK build tools and MVVM Toolkit versions
   shared by the app, package and test projects.
 
 How a release happens:
 
-1. **Engine update** (daily, or run it from the Actions tab) finds a new
-   NetScanner release and opens a PR that pins it and bumps `Version`
-   (engine patch → app patch, otherwise app minor). Locally:
-   `pwsh -File Scripts/update-engine.ps1`.
-2. Every push to master runs **Release**. While master's `Version` is not
-   published, it builds the installer and portable zip into a draft GitHub
-   release, and rebuilds that draft whenever master moves on, keeping the
-   "What's New" notes written so far. A published version is left alone.
-3. Write the notes in the draft and publish it (this creates the tag).
-4. Publishing runs **Store package**, which builds
+1. Bump `Version`. Merging that to main runs **Release Windows app**,
+   which builds the installer and portable zip and creates a draft GitHub
+   release.
+2. Write the notes in the draft and publish it (this creates the
+   `windows-v<version>` tag).
+3. Publishing runs **Store package**, which builds
    `NetScanner-<version>.msixupload` (x64 + ARM64) as a workflow artifact.
    Upload it to a new submission in Partner Center. Locally:
    `pwsh -File Scripts/build-store.ps1`.
@@ -100,7 +84,7 @@ falls back to reading the text output of v1.1–v1.2 engines.
 
 Open `NetScannerDesktop.sln` in Visual Studio (2022 17.13+ or newer, with
 the .NET and Windows App SDK workloads) and press F5 — that builds the
-app, fetches `ns.exe` if missing, and deploys the MSIX package.
+app, builds `ns.exe`, and deploys the MSIX package.
 
 Command line (Visual Studio's MSBuild, not plain `dotnet build`, which
 lacks the Appx packaging tasks):
@@ -124,11 +108,10 @@ so bump it deliberately.
 ## Layout
 
 - `Directory.Build.props` — app, engine and shared package versions
-- `Scripts/fetch-ns.ps1` — downloads the pinned `ns.exe`
-- `Scripts/update-engine.ps1` — pins the latest engine release
+- `Scripts/build-engine.ps1` — builds `ns.exe` from this repository
 - `Scripts/build-release.ps1` — installer and portable zip
 - `Scripts/build-store.ps1` — Microsoft Store upload (`.msixupload`)
-- `.github/workflows/` — CI, Engine update, Release, Store package
+- `../../.github/workflows/` — CI, Release Windows app, Store package
 - `NetScannerDesktop/Models/` — hosts, host details, ports, scan summaries
 - `NetScannerDesktop/Services/` — engine runner (`NetScannerService`), output
   parser (`EngineOutputParser` in `NetScannerParser.cs`), validation, settings/history storage, CSV export, `FilteredSortedView`

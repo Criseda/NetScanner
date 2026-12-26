@@ -48,7 +48,7 @@ The `ns` command-line scanner is in the same tap:
 Requires Xcode 26 or later.
 
 ```sh
-Scripts/fetch-engine.sh    # downloads the pinned ns engine, checksum-verified
+Scripts/build-engine.sh    # builds the ns engine from this repository; needs Zig
 open NetScanner.xcodeproj  # then Run
 ```
 

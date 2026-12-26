@@ -1,11 +1,13 @@
 # Working in this repo (notes for humans and agents)
 
-NetScanner for macOS is a native SwiftUI frontend for
-[NetScanner](https://github.com/Criseda/NetScanner), the Zig LAN
-scanner (`ns`). It is the macOS sibling of
-[NetScannerDesktop](https://github.com/Criseda/NetScannerDesktop) (WinUI 3
-on Windows): same engine, same features, but written to feel like an
-app Apple could have shipped.
+Read [the root AGENTS.md](../../AGENTS.md) first: it covers the whole
+repository, and how a change crosses the engine and the apps.
+
+NetScanner for macOS is a native SwiftUI frontend for the Zig LAN
+scanner (`ns`) at the top of this repository. It is the macOS sibling of
+the Windows app in `apps/windows`: same engine, same features, but
+written to feel like an app Apple could have shipped. Paths here are
+relative to `apps/macos/`.
 
 The goals, in order:
 
@@ -21,16 +23,16 @@ The goals, in order:
 
 No scanning logic lives here. The app runs the bundled `ns` binary with
 `--json`, reads its NDJSON event stream, and shows the results. If a
-feature needs new scanning behavior, it belongs in the NetScanner repo
-first (with its tests and CHANGELOG entry), and reaches this app as a
-new pinned engine version.
+feature needs new scanning behavior, it belongs in the engine (with its
+tests and CHANGELOG entry), in the same pull request.
 
-The event protocol is documented in NetScanner's `docs/README.md`
+The event protocol is documented in `docs/README.md` at the root
 ("Machine-readable output"). Key rules the parser must keep honoring:
 
 - One JSON object per line, each with a `type`: `start`, `host`,
   `host_detail`, `port`, `progress`, `summary`, `error`.
-- Unknown `type`s and unknown `host.source` / `port.category` values are
+- Unknown `type`s and unknown `host.source` / `host_detail.kind` /
+  `port.category` values are
   normal (the engine adds them over time): ignore unknown types, show
   unknown sources and categories by their own name. Never crash or drop
   the host.
@@ -49,7 +51,7 @@ to try an unreleased engine.
 ### macOS specifics that bite
 
 - **Code identity.** macOS hides the kernel ARP table from binaries
-  without a real code identity. `Scripts/fetch-engine.sh` ad-hoc signs
+  without a real code identity. `Scripts/build-engine.sh` ad-hoc signs
   `Engine/ns` with the identifier `io.github.criseda.netscanner` and the
   hardened runtime; the target's "Embed Scan Engine" Copy Files phase
   (Code Sign On Copy) re-signs it with the app's identity and preserves
@@ -105,7 +107,7 @@ to try an unreleased engine.
 - **Script sandboxing.** `ENABLE_USER_SCRIPT_SANDBOXING` is on. Build
   phases must declare their inputs and outputs, and tools that write
   temporary files next to outputs (codesign) fail inside it, which is
-  why the engine is signed by the fetch script rather than a build
+  why the engine is signed by its build script rather than a build
   phase.
 
 ## Layout
@@ -128,8 +130,8 @@ Packages/NetScannerKit/      Swift package: everything that is not UI
     Export/                  CSV and plain-text table formatting
   Tests/NetScannerKitTests/  Swift Testing suites
 Config/                      Info.plist (merged into the generated one), Version.xcconfig
-Engine/                      ns, installed by fetch-engine.sh (gitignored)
-Scripts/                     fetch-engine.sh
+Engine/                      ns, built by build-engine.sh (gitignored)
+Scripts/                     build-engine.sh, package-release.sh
 ```
 
 The split is deliberate: `NetScannerKit` has no SwiftUI or AppKit
@@ -139,17 +141,16 @@ and the app target stays thin views plus `@Observable` models.
 ## Commands
 
 ```sh
-Scripts/fetch-engine.sh                    # download the pinned ns (universal), checksum-verified
+Scripts/build-engine.sh                    # build ns (universal) from this repository; needs Zig
 swift test --package-path Packages/NetScannerKit
 xcodebuild -project NetScanner.xcodeproj -scheme NetScanner -configuration Debug build
 Scripts/package-release.sh                 # Release build zipped for GitHub Releases; prints its SHA-256
 ```
 
-`fetch-engine.sh --local ../NetScanner/zig-out/bin/ns` installs a locally
-built engine instead (build it with `zig build -Doptimize=ReleaseFast`
-in the NetScanner repo). The Xcode build does not download anything:
-run `fetch-engine.sh` once after cloning and after changing the pinned
-version, or the build stops with a missing-input error for `Engine/ns`.
+Xcode does not build the engine: run `build-engine.sh` once after
+cloning, or the build stops with a missing-input error for `Engine/ns`,
+and again after every engine change, or the app runs the old one.
+`make mac` at the root does both steps.
 
 Tests must be green and the app must build without warnings before any
 PR.
@@ -160,14 +161,12 @@ Every version lives in `Config/Version.xcconfig`, and nothing else
 restates them:
 
 - `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION`: the app.
-- `NETSCANNER_ENGINE_VERSION` plus `NETSCANNER_ENGINE_SHA256_ARM64` and
-  `NETSCANNER_ENGINE_SHA256_X86_64`: the bundled engine and the SHA-256
-  of its `macos-arm64.zip` / `macos-x86_64.zip` release assets. The
-  fetch script refuses a download that does not match.
+
+The engine has none here: the app bundles the one of the same commit.
 
 ## Changelog per change
 
-Like the engine repo, every user-facing change gets an entry under
+Like the engine, every user-facing change gets an entry under
 `## Unreleased` in `CHANGELOG.md` in the same commit or PR.
 
 ## Swift style
@@ -229,8 +228,8 @@ Like the engine repo, every user-facing change gets an entry under
 
 - **Homebrew** (now): the `netscanner-app` cask in
   [Criseda/homebrew-tap](https://github.com/Criseda/homebrew-tap), next
-  to the `netscanner` formula for the `ns` CLI. Pushing a `v<version>`
-  tag runs `.github/workflows/release.yml`, which checks that the tag
+  to the `netscanner` formula for the `ns` CLI. Pushing a
+  `macos-v<version>` tag runs `.github/workflows/release-macos.yml`, which checks that the tag
   is on `main` and matches `MARKETING_VERSION` and a `## <version>` CHANGELOG section,
   builds with `Scripts/package-release.sh` and publishes
   `NetScanner-<version>.zip`. Published releases are immutable (a

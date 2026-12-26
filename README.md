@@ -98,15 +98,15 @@ IP               HOSTNAME                  MAC                MANUFACTURER
 Prefer a window to a terminal? Two apps wrap the same `ns` engine, with
 no scanning logic of their own:
 
-- [NetScannerDesktop](https://github.com/Criseda/NetScannerDesktop) for
-  Windows (WinUI 3).
-- [NetScanner for macOS](https://github.com/Criseda/NetScanner-MacOS)
+- [NetScanner for Windows](apps/windows/README.md) (WinUI 3).
+- [NetScanner for macOS](apps/macos/README.md)
   (SwiftUI, macOS 26 and later).
 
 ## Docs
 
 - [docs/README.md](docs/README.md) has the full guide: install options, build and
   test commands, release builds and notes on each discovery mode.
+- [docs/features.md](docs/features.md) shows which app has what.
 - [docker/README.md](docker/README.md) describes the Linux test lab, a virtual LAN you
   can scan without owning a Linux box.
 - [docs/benchmarks.md](docs/benchmarks.md) compares `ns` with nmap:
