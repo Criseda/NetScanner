@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `ns -s --resolve --json` says what kind of device each host is
+  (`host_detail.kind`: `router`, `tv`, `printer`, ...), from the services
+  it announces, its name and its manufacturer, or `null` when it cannot
+  tell. No extra packets or waiting. macOS, Wi-Fi, a home /23 (5 runs
+  each, old and new in turn): 20 of 49 devices named, median 2.031s ->
+  2.032s. Not measured on Linux, Windows or other networks.
 - On macOS, a port scan opens with 256 connects in flight, as on Linux
   and Windows, instead of 128. A far host's scan takes a few round
   trips of the window, which doubles each one, so a 1-1024 scan of a

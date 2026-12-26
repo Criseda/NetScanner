@@ -169,7 +169,7 @@ always last:
 {"type":"start","mode":"subnet","cidr":"192.168.1.0/24","first":"192.168.1.0","last":"192.168.1.255"}
 {"type":"host","ip":"192.168.1.10","source":"tcp"}
 {"type":"host","ip":"192.168.1.25","source":"arp"}
-{"type":"host_detail","ip":"192.168.1.10","hostname":"nas-storage","mac":"00:11:32:11:22:33","vendor":"Synology Incorporated"}
+{"type":"host_detail","ip":"192.168.1.10","hostname":"nas-storage","mac":"00:11:32:11:22:33","vendor":"Synology Incorporated","kind":"nas"}
 {"type":"summary","hosts":2,"elapsed_ms":1843}
 ```
 
@@ -181,6 +181,13 @@ always last:
 - `host_detail` lines appear only with `--resolve`, `--hostname` or
   `--vendor`, one per host, after the sweep. Only requested fields are
   present; unresolved ones are `null`.
+- `host_detail.kind`, with `--resolve` only, is what kind of device the
+  host is: `router`, `computer`, `phone`, `tablet`, `tv`, `speaker`,
+  `console`, `camera`, `nas`, `printer` or `home` (smart home), and
+  `null` when `ns` cannot tell, which is common. It comes from the
+  services the host announces, then its name, then its manufacturer, and
+  costs no extra packets or time. More kinds may be added. Frontends
+  should pick their own words and icons.
 - Port scans stream one `port` event per open port, in the order they
   are found (the ports most often open are tried first), and end with
   `{"type":"summary","open_ports":[22,3389],"elapsed_ms":512}`, sorted:
@@ -377,7 +384,7 @@ containerized, so those are tested on real hosts directly.
 
 ## Desktop apps
 
-Two graphical apps, each in its own repository, run the `ns` engine
+Two graphical apps, in `apps/`, run the `ns` engine
 (through [`--json`](#machine-readable-output---json)) and show its
 results in a native window. They hold no scanning logic, so every scan
 speed-up and discovery fix in `ns` reaches them on their next release.

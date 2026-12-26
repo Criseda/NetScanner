@@ -4,6 +4,7 @@ import SwiftUI
 /// Details of the selected host, in the window's inspector.
 struct HostInspector: View {
     let hosts: [DiscoveredHost]
+    let isThisMac: (IPv4) -> Bool
     let scanPorts: (IPv4) -> Void
 
     var body: some View {
@@ -13,7 +14,7 @@ struct HostInspector: View {
                 "No Selection", systemImage: "cursorarrow.click",
                 description: Text("Select a host to see its details."))
         case 1:
-            HostDetails(host: hosts[0], scanPorts: scanPorts)
+            HostDetails(host: hosts[0], isThisMac: isThisMac(hosts[0].ip), scanPorts: scanPorts)
         default:
             ContentUnavailableView("\(hosts.count) Hosts Selected", systemImage: "square.stack.3d.up")
         }
@@ -22,15 +23,15 @@ struct HostInspector: View {
 
 private struct HostDetails: View {
     let host: DiscoveredHost
+    let isThisMac: Bool
     let scanPorts: (IPv4) -> Void
 
     var body: some View {
         Form {
             Section {
                 VStack(spacing: 6) {
-                    Image(systemName: "point.3.connected.trianglepath.dotted")
+                    DeviceIcon(host: host, isThisMac: isThisMac)
                         .font(.system(size: 36))
-                        .foregroundStyle(.tint)
                         .padding(.bottom, 4)
                     Text(host.displayName)
                         .font(.title3.bold())
@@ -48,6 +49,7 @@ private struct HostDetails: View {
             Section("Device") {
                 row("IP Address", host.ip.description)
                 row("Name", host.hostname)
+                row("Kind", isThisMac ? String(localized: "This Mac") : host.kind?.label)
                 row("Manufacturer", host.vendor)
                 row("MAC Address", host.macAddress)
                 row("Found Via", host.source.label)

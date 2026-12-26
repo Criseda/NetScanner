@@ -29,6 +29,7 @@ private struct RawEvent: Decodable {
     let hostname: String?
     let mac: String?
     let vendor: String?
+    let kind: String?
     let first: String?
     let last: String?
     let port: Int?
@@ -45,7 +46,7 @@ private struct RawEvent: Decodable {
     let message: String?
 
     enum CodingKeys: String, CodingKey {
-        case type, id, ip, source, hostname, mac, vendor, first, last, port, service, iana
+        case type, id, ip, source, hostname, mac, vendor, kind, first, last, port, service, iana
         case description, category, phase, done, total, hosts, message
         case openPorts = "open_ports"
         case elapsedMs = "elapsed_ms"
@@ -66,7 +67,9 @@ private struct RawEvent: Decodable {
         case "host_detail":
             guard let ip = ip.flatMap(IPv4.init) else { return nil }
             return .hostDetail(
-                HostDetail(ip: ip, hostname: hostname, macAddress: mac, vendor: vendor))
+                HostDetail(
+                    ip: ip, hostname: hostname, macAddress: mac, vendor: vendor,
+                    kind: DeviceKind(engineValue: kind)))
 
         case "port":
             guard let port = port.flatMap(Self.validPort) else { return nil }

@@ -18,6 +18,7 @@ const resolver = @import("resolver.zig");
 const progress = @import("progress.zig");
 const rtt = @import("rtt.zig");
 const multicast = @import("multicast.zig");
+const kind = @import("kind.zig");
 const connects = @import("connects.zig");
 const neighbor_table = @import("neighbor_table.zig");
 
@@ -638,11 +639,16 @@ const Findings = struct {
     macs_mutex: std.Io.Mutex = .init,
     /// Names multicast replies gave away, for `--hostname`.
     names: NameCache = .{},
+    /// What multicast replies say each host is. No lock:
+    /// only the listener's thread writes it, and it is read once that
+    /// thread has ended.
+    announced: std.AutoHashMapUnmanaged([4]u8, kind.Announced) = .empty,
 
     fn deinit(self: *Findings, allocator: std.mem.Allocator) void {
         self.hosts.deinit(allocator);
         self.macs.deinit(allocator);
         self.names.deinit(allocator);
+        self.announced.deinit(allocator);
     }
 };
 
@@ -820,8 +826,10 @@ fn printDetailRow(out: *std.Io.Writer, options: NetworkScanOptions, ip: []const 
 }
 
 /// One `host_detail` event: only the fields that were asked for
-/// appear, and an unresolved one is null.
-fn printJsonDetail(out: *std.Io.Writer, d: HostDetail, options: NetworkScanOptions) !void {
+/// appear, and an unresolved one is null. `kind` draws on both the name
+/// and the manufacturer, so it comes with `--resolve`, which asks for
+/// both. Public for tests/protocol_test.zig.
+pub fn printJsonDetail(out: *std.Io.Writer, d: HostDetail, options: NetworkScanOptions) !void {
     var ip_buf: [15]u8 = undefined;
     var buf: [770]u8 = undefined;
     try out.print("{{\"type\":\"host_detail\",\"ip\":\"{s}\"", .{utils.formatIp(&ip_buf, d.ip)});
@@ -832,6 +840,9 @@ fn printJsonDetail(out: *std.Io.Writer, d: HostDetail, options: NetworkScanOptio
         try out.print(",\"mac\":{s}", .{utils.jsonStringOrNull(&buf, mac)});
         try out.print(",\"vendor\":{s}", .{utils.jsonStringOrNull(&buf, d.vendor)});
     }
+    if (options.resolve_hostname and options.resolve_vendor) {
+        try out.print(",\"kind\":{s}", .{utils.jsonStringOrNull(&buf, if (d.kind) |k| @tagName(k) else null)});
+    }
     try out.writeAll("}\n");
 }
 
@@ -840,6 +851,7 @@ pub const HostDetail = struct {
     hostname: ?[]const u8 = null,
     mac: ?[6]u8 = null,
     vendor: ?[]const u8 = null,
+    kind: ?kind.Kind = null,
 };
 
 /// One HostDetail per found host (already sorted), with the MAC from
@@ -871,6 +883,9 @@ fn collectDetails(d: Discovery, options: NetworkScanOptions, oui_db: *oui.OuiDat
     }
 
     if (options.resolve_hostname) resolveHostnames(run, details, &d.findings.names);
+    for (details) |*detail| {
+        detail.kind = kind.of(d.findings.announced.get(detail.ip) orelse .{}, detail.hostname, detail.vendor);
+    }
     return details;
 }
 
@@ -1286,11 +1301,26 @@ const MulticastListener = struct {
                     if (multicast.hostName(datagram.data, datagram.from, &name_buf)) |name| {
                         self.discovery.findings.names.put(run, datagram.from, name);
                     }
+                    if (self.announced(datagram.from)) |host| {
+                        var services = multicast.ServiceTypes.init(datagram.data);
+                        while (services.next()) |service| host.heardService(service);
+                    }
                 },
-                .ssdp => self.discovery.reportHost(datagram.from, .ssdp),
+                .ssdp => {
+                    self.discovery.reportHost(datagram.from, .ssdp);
+                    if (self.announced(datagram.from)) |host| host.heardSsdp(datagram.data);
+                },
             }
             if (self.ask_names) self.askName(&asked, datagram.from);
         }
+    }
+
+    /// Where to note what `ip` says it is. Null when out of memory: its
+    /// kind then rests on its name and manufacturer.
+    fn announced(self: *MulticastListener, ip: [4]u8) ?*kind.Announced {
+        const entry = self.discovery.findings.announced.getOrPut(self.discovery.run.allocator, ip) catch return null;
+        if (!entry.found_existing) entry.value_ptr.* = .{};
+        return entry.value_ptr;
     }
 
     /// Send `ip` the unicast mDNS name query the per-host lookup would

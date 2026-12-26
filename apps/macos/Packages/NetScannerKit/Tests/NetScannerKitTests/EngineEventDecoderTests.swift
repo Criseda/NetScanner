@@ -35,6 +35,19 @@ struct EngineEventDecoderTests {
         #expect(decode(line) == .hostDetail(HostDetail(ip: IPv4(192, 168, 1, 10), hostname: "nas-storage", macAddress: nil, vendor: "Synology Incorporated")))
     }
 
+    @Test func keepsUnknownKindsAndDoesWithoutThem() {
+        func kind(_ field: String) -> DeviceKind? {
+            guard case .hostDetail(let detail) = decode(#"{"type":"host_detail","ip":"10.0.0.2"\#(field)}"#) else { return nil }
+            return detail.kind
+        }
+        #expect(kind(#","kind":"printer""#) == .printer)
+        #expect(kind(#","kind":"toaster""#) == .other("toaster"))
+        #expect(DeviceKind.other("toaster").label == "Toaster")
+        #expect(DeviceKind.other("toaster").symbolName == DeviceKind.unknownSymbolName)
+        #expect(kind(#","kind":null"#) == nil)
+        #expect(kind("") == nil)
+    }
+
     @Test func decodesPorts() {
         let line = #"{"type":"port","port":3389,"service":"RDP","iana":"ms-wbt-server","description":"Remote Desktop Protocol (Windows)","category":"remote"}"#
         #expect(decode(line) == .portFound(OpenPort(port: 3389, service: "RDP", iana: "ms-wbt-server", description: "Remote Desktop Protocol (Windows)", category: .remote)))

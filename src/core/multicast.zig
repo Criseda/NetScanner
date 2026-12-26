@@ -91,45 +91,91 @@ pub fn classify(data: []const u8) ?Kind {
 /// owner of an address record pointing at it ("name A from"). Null when
 /// the reply names nobody at that address, or is malformed.
 pub fn hostName(packet: []const u8, from: [4]u8, out: *[256]u8) ?[]const u8 {
-    if (packet.len < DNS_HEADER_LEN) return null;
-    const qdcount = readU16(packet, 4);
-    const records = @as(usize, readU16(packet, 6)) + readU16(packet, 8) + readU16(packet, 10);
-
     var reverse_buf: [32]u8 = undefined;
     const reverse = std.fmt.bufPrint(&reverse_buf, "{d}.{d}.{d}.{d}.in-addr.arpa", .{ from[3], from[2], from[1], from[0] }) catch unreachable;
 
-    var pos: usize = DNS_HEADER_LEN;
-    for (0..qdcount) |_| {
-        pos = skipName(packet, pos) orelse return null;
-        pos += 4; // QTYPE, QCLASS
-    }
-
+    var records = Records.init(packet) catch return null;
     var owner_buf: [256]u8 = undefined;
     var by_address: ?[]const u8 = null;
-    for (0..records) |_| {
-        if (pos > packet.len) return null;
-        const owner_pos = pos;
-        pos = skipName(packet, pos) orelse return null;
-        if (pos + 10 > packet.len) return null;
-        const rtype = readU16(packet, pos);
-        const rdlen = readU16(packet, pos + 8);
-        const rdata = pos + 10;
-        pos = rdata + rdlen;
-        if (pos > packet.len) return null;
-
-        if (rtype == DNS_TYPE_PTR) {
-            const owner = decodeName(packet, owner_pos, &owner_buf) orelse continue;
+    while (records.next() catch return null) |record| {
+        if (record.rtype == DNS_TYPE_PTR) {
+            const owner = decodeName(packet, record.owner, &owner_buf) orelse continue;
             if (!std.ascii.eqlIgnoreCase(owner, reverse)) continue;
-            return decodeName(packet, rdata, out);
+            return decodeName(packet, record.rdata, out);
         }
-        if (rtype == DNS_TYPE_A and rdlen == 4 and by_address == null and
-            std.mem.eql(u8, packet[rdata..][0..4], &from))
+        if (record.rtype == DNS_TYPE_A and record.rdlen == 4 and by_address == null and
+            std.mem.eql(u8, packet[record.rdata..][0..4], &from))
         {
-            by_address = decodeName(packet, owner_pos, out);
+            by_address = decodeName(packet, record.owner, out);
         }
     }
     return by_address;
 }
+
+/// The service types an mDNS reply lists in answer to `services_query`
+/// (e.g. "_ipp._tcp.local"), one by one. Ends early at a malformed
+/// record.
+pub const ServiceTypes = struct {
+    records: ?Records,
+    owner_buf: [256]u8 = undefined,
+    type_buf: [256]u8 = undefined,
+
+    pub fn init(packet: []const u8) ServiceTypes {
+        return .{ .records = Records.init(packet) catch null };
+    }
+
+    /// Valid until the next call.
+    pub fn next(self: *ServiceTypes) ?[]const u8 {
+        const records = if (self.records) |*r| r else return null;
+        while (records.next() catch null) |record| {
+            if (record.rtype != DNS_TYPE_PTR) continue;
+            const owner = decodeName(records.packet, record.owner, &self.owner_buf) orelse continue;
+            if (!std.ascii.eqlIgnoreCase(owner, "_services._dns-sd._udp.local")) continue;
+            return decodeName(records.packet, record.rdata, &self.type_buf) orelse continue;
+        }
+        return null;
+    }
+};
+
+/// One resource record, as offsets into its packet.
+const Record = struct {
+    owner: usize,
+    rtype: u16,
+    rdata: usize,
+    rdlen: u16,
+};
+
+/// Walks the records of a DNS reply, all sections in order, past its
+/// questions.
+const Records = struct {
+    packet: []const u8,
+    pos: usize,
+    left: usize,
+
+    fn init(packet: []const u8) error{Malformed}!Records {
+        if (packet.len < DNS_HEADER_LEN) return error.Malformed;
+        var pos: usize = DNS_HEADER_LEN;
+        for (0..readU16(packet, 4)) |_| {
+            pos = skipName(packet, pos) orelse return error.Malformed;
+            pos += 4; // QTYPE, QCLASS
+        }
+        const count = @as(usize, readU16(packet, 6)) + readU16(packet, 8) + readU16(packet, 10);
+        return .{ .packet = packet, .pos = pos, .left = count };
+    }
+
+    fn next(self: *Records) error{Malformed}!?Record {
+        if (self.left == 0) return null;
+        self.left -= 1;
+        const owner = self.pos;
+        const fixed = skipName(self.packet, owner) orelse return error.Malformed;
+        if (fixed + 10 > self.packet.len) return error.Malformed;
+        const rdlen = readU16(self.packet, fixed + 8);
+        const rdata = fixed + 10;
+        if (rdata + rdlen > self.packet.len) return error.Malformed;
+        self.pos = rdata + rdlen;
+        return .{ .owner = owner, .rtype = readU16(self.packet, fixed), .rdata = rdata, .rdlen = rdlen };
+    }
+};
 
 fn readU16(packet: []const u8, pos: usize) u16 {
     return std.mem.readInt(u16, packet[pos..][0..2], .big);

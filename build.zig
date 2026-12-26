@@ -31,6 +31,8 @@ pub fn build(b: *std.Build) void {
             .{ .name = "bindings", .module = libs.bindings },
         },
     });
+    // The example output the apps' tests read too (protocol/README.md).
+    test_module.addAnonymousImport("protocol_discovery", .{ .root_source_file = b.path("protocol/discovery.ndjson") });
     linkNativeDeps(b, test_module, target);
     const main_tests = b.addTest(.{ .root_module = test_module });
 

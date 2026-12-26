@@ -6,6 +6,7 @@ import SwiftUI
 struct HostTable: View {
     @Bindable var model: DiscoveryModel
     @Binding var columns: TableColumnCustomization<DiscoveredHost>
+    let isThisMac: (IPv4) -> Bool
     let scanPorts: (IPv4) -> Void
     let showDetails: () -> Void
 
@@ -15,7 +16,12 @@ struct HostTable: View {
             columnCustomization: $columns
         ) {
             TableColumn("Name", sortUsing: HostComparator(.name)) { host in
-                OptionalText(host.hostname)
+                HStack(spacing: 6) {
+                    // As wide as the widest symbol, so the names line up.
+                    DeviceIcon(host: host, isThisMac: isThisMac(host.ip))
+                        .frame(width: 20)
+                    OptionalText(host.hostname)
+                }
             }
             .width(min: 120, ideal: 180)
             .customizationID("name")

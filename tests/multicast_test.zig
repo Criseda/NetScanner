@@ -98,3 +98,24 @@ test "a discovery socket opens, times out quietly and closes" {
     var buf: [512]u8 = undefined;
     try std.testing.expect((try socket.recv(10, &buf)) == null);
 }
+
+test "ServiceTypes lists what a reply announces" {
+    const services = [_]u8{9} ++ "_services" ++ [_]u8{7} ++ "_dns-sd" ++ [_]u8{4} ++ "_udp" ++ [_]u8{5} ++ "local" ++ [_]u8{0};
+    const packet = header(0, 2, 1) ++
+        // _services._dns-sd._udp.local PTR _ipp._tcp.local (name at offset 12, "local" at 35)
+        services ++ [_]u8{ 0, 12, 0, 1, 0, 0, 0, 120, 0, 12 } ++ [_]u8{4} ++ "_ipp" ++ [_]u8{4} ++ "_tcp" ++ [_]u8{ 0xC0, 35 } ++
+        // The same owner, compressed, PTR _hap._tcp.local
+        [_]u8{ 0xC0, 12, 0, 12, 0, 1, 0, 0, 0, 120, 0, 12 } ++ [_]u8{4} ++ "_hap" ++ [_]u8{4} ++ "_tcp" ++ [_]u8{ 0xC0, 35 } ++
+        // Another owner's PTR record is no announcement.
+        [_]u8{2} ++ "tv" ++ [_]u8{ 0xC0, 35 } ++ [_]u8{ 0, 12, 0, 1, 0, 0, 0, 120, 0, 2, 0xC0, 12 };
+    var types = multicast.ServiceTypes.init(packet);
+    try std.testing.expectEqualStrings("_ipp._tcp.local", types.next().?);
+    try std.testing.expectEqualStrings("_hap._tcp.local", types.next().?);
+    try std.testing.expect(types.next() == null);
+
+    // Cut anywhere, it stops instead of reading past the end.
+    for (0..packet.len) |len| {
+        var cut = multicast.ServiceTypes.init(packet[0..len]);
+        while (cut.next()) |_| {}
+    }
+}

@@ -14,7 +14,7 @@ struct DiscoveryView: View {
         @Bindable var model = model
 
         HostTable(
-            model: model, columns: $columns,
+            model: model, columns: $columns, isThisMac: app.isThisMac,
             scanPorts: app.scanPorts(of:),
             showDetails: { showsInspector = true }
         )
@@ -29,7 +29,8 @@ struct DiscoveryView: View {
         .searchable(text: $model.searchText, prompt: "Search hosts")
         .toolbar { toolbar }
         .inspector(isPresented: $showsInspector) {
-            HostInspector(hosts: model.selectedHosts, scanPorts: app.scanPorts(of:))
+            HostInspector(
+                hosts: model.selectedHosts, isThisMac: app.isThisMac, scanPorts: app.scanPorts(of:))
                 .inspectorColumnWidth(min: 260, ideal: 300, max: 420)
         }
         .confirmationDialog(

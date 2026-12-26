@@ -85,6 +85,11 @@ final class AppModel {
         }
     }
 
+    /// Whether `ip` is one of this Mac's own addresses.
+    func isThisMac(_ ip: IPv4) -> Bool {
+        localNetworks.contains { $0.address == ip }
+    }
+
     func refreshLocalNetworks() {
         localNetworks = LocalNetworks.current()
     }
