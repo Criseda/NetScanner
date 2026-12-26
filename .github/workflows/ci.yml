@@ -17,9 +17,12 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request replaces its run. On main every commit
+# keeps its own: each is compared only with the one before it, so what a
+# cancelled run did not test, no later run would.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   changes:
@@ -34,6 +37,8 @@ jobs:
           fetch-depth: 0
       - name: Find the parts that changed
         id: parts
+        # Named, bash also gets pipefail: tee must not hide a failure.
+        shell: bash
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: scripts/changed_parts.sh "$BASE" | tee -a "$GITHUB_OUTPUT"
@@ -127,8 +132,15 @@ jobs:
       - name: Every part that ran must have passed
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
+          ENGINE: ${{ needs.changes.outputs.engine }}
+          MACOS: ${{ needs.changes.outputs.macos }}
+          WINDOWS: ${{ needs.changes.outputs.windows }}
         run: |
           echo "$RESULTS"
+          # A part may be skipped only because "changes" said so.
+          for changed in "$ENGINE" "$MACOS" "$WINDOWS"; do
+            [ "$changed" = true ] || [ "$changed" = false ] || exit 1
+          done
           for result in $RESULTS; do
             [ "$result" = success ] || [ "$result" = skipped ] || exit 1
           done

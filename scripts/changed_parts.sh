@@ -9,7 +9,8 @@
 base=$1
 engine=false macos=false windows=false
 
-if ! files=$(git diff --name-only "$base...HEAD" 2>/dev/null); then
+# --no-renames: a file that moves changes the part it leaves as well.
+if ! files=$(git diff --name-only --no-renames "$base...HEAD" 2>/dev/null); then
     printf 'engine=true\nmacos=true\nwindows=true\n'
     exit 0
 fi
