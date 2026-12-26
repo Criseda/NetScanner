@@ -64,7 +64,7 @@ binaries on a macOS runner, runs the tests and
 `scripts/macos_check.sh` on them, and publishes `vX.Y.Z` at the merge
 commit with the CHANGELOG section as its notes and a zip per
 platform. If it fails, fix the cause on main and press "Run workflow"
-on the Release workflow (it skips a version already released).
+on the Release engine workflow (it skips a version already released).
 
 ## Changelog per change
 
@@ -126,7 +126,5 @@ PR. Create the section if it is missing.
 
 - Human-readable first, compact never at clarity's expense. Doc
   comments explain *why*, not just *what*.
-- `zig fmt` the files you touch. Note: `zig fmt --check` fails
-  repo-wide on untouched files (CRLF line endings predate it); do
-  not reformat the world to chase that.
+- `zig fmt` the files you touch, and leave the others as they are.
 - Match the existing branch-per-change, PR-to-`main` workflow.
