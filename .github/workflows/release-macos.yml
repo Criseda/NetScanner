@@ -1,14 +1,14 @@
-# Publishes a GitHub release when a version tag (v0.1.0, ...) is pushed:
+# Publishes a GitHub release when a Mac app tag (macos-v0.1.0, ...) is pushed:
 # the ad-hoc signed app as NetScanner-<version>.zip, with that version's
 # CHANGELOG section as the notes. The Homebrew cask in
 # Criseda/homebrew-tap points at this zip. The tap's daily Bump workflow
 # notices the new release and opens a PR with the cask's new version and
 # sha256 within a day; review and merge it there.
-name: Release
+name: Release macOS app
 
 on:
   push:
-    tags: ["v*"]
+    tags: ["macos-v*"]
 
 permissions:
   contents: write
@@ -17,6 +17,9 @@ jobs:
   release:
     name: release
     runs-on: macos-26
+    defaults:
+      run:
+        working-directory: apps/macos
     steps:
       - name: Check out the repo
         uses: actions/checkout@v7
@@ -38,7 +41,7 @@ jobs:
         id: version
         run: |
           version="$(sed -n 's/^[[:space:]]*MARKETING_VERSION[[:space:]]*=[[:space:]]*\([^[:space:]]*\).*/\1/p' Config/Version.xcconfig)"
-          if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
+          if [[ "$GITHUB_REF_NAME" != "macos-v$version" ]]; then
             echo "::error::Tag $GITHUB_REF_NAME does not match MARKETING_VERSION $version"
             exit 1
           fi
@@ -56,8 +59,12 @@ jobs:
       - name: Run NetScannerKit tests
         run: swift test --package-path Packages/NetScannerKit
 
-      - name: Fetch the scan engine
-        run: Scripts/fetch-engine.sh
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.0
+
+      - name: Build the scan engine
+        run: Scripts/build-engine.sh
 
       - name: Build and package the app
         id: package
@@ -79,4 +86,5 @@ jobs:
           } >> release-notes.md
           gh release create "$GITHUB_REF_NAME" "$ZIP" \
             --title "NetScanner for macOS ${{ steps.version.outputs.version }}" \
+            --latest=false \
             --notes-file release-notes.md

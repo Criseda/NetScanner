@@ -12,10 +12,13 @@
 #   4. publishes release vX.Y.Z at the merge commit: the version as
 #      its title, the CHANGELOG section as its notes, a zip per
 #      platform holding just the binary.
+# Only engine releases are marked "latest": the Homebrew formula follows
+# that. The apps release on their own (release-macos.yml,
+# release-windows.yml).
 # A push that changes no version, or one already released, does
 # nothing. "Run workflow" (on main) runs the same steps again, to
 # retry after a failure.
-name: Release
+name: Release engine
 
 on:
   push:
@@ -140,4 +143,5 @@ jobs:
           gh release create "$TAG" dist/*.zip \
             --target "$GITHUB_SHA" \
             --title "$TAG" \
+            --latest \
             --notes-file "$RUNNER_TEMP/notes.md"
