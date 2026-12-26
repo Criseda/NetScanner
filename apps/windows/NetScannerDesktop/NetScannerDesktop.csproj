@@ -1,0 +1,96 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<OutputType>WinExe</OutputType>
+		<TargetFramework>net9.0-windows10.0.19041.0</TargetFramework>
+		<TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+		<RootNamespace>NetScannerDesktop</RootNamespace>
+		<ApplicationManifest>app.manifest</ApplicationManifest>
+		<ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
+		<Platforms>x86;x64;ARM64</Platforms>
+		<RuntimeIdentifiers>win-x86;win-x64;win-arm64</RuntimeIdentifiers>
+		<UseWinUI>true</UseWinUI>
+		<Nullable>enable</Nullable>
+		<!--
+			Lets the raw exe run unpackaged against the installed Windows App
+			Runtime (MddBootstrap). Never in a self-contained build (the release
+			installer): there it attaches the installed runtime on top of the
+			bundled one and the app fail-fasts in CoreMessagingXP.dll
+			(0xC0000602) before Main.
+		-->
+		<WindowsAppSdkBootstrapInitialize Condition="'$(WindowsAppSDKSelfContained)' != 'true'">true</WindowsAppSdkBootstrapInitialize>
+		<!--
+			Skip the bootstrapper when the app runs from its MSIX package (the
+			Store build): the package already declares the runtime, and the
+			bootstrapper fails there (0x80070032) and the app exits on launch.
+			Setting any option replaces the default, so keep its "runtime
+			missing" prompt for unpackaged runs.
+		-->
+		<WindowsAppSDKBootstrapAutoInitializeOptions_OnPackageIdentity_NoOp>true</WindowsAppSDKBootstrapAutoInitializeOptions_OnPackageIdentity_NoOp>
+		<WindowsAppSDKBootstrapAutoInitializeOptions_OnNoMatch_ShowUI>true</WindowsAppSDKBootstrapAutoInitializeOptions_OnNoMatch_ShowUI>
+		<NoWarn>$(NoWarn);MVVMTK0045</NoWarn>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<Manifest Include="$(ApplicationManifest)" />
+		<!-- Window/taskbar icon (AppWindow.SetIcon) and the exe's own icon. -->
+		<Content Include="Assets\AppIcon.ico">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+		</Content>
+	</ItemGroup>
+
+	<ItemGroup>
+		<PackageReference Include="CommunityToolkit.Mvvm" Version="$(CommunityToolkitMvvmVersion)" />
+		<PackageReference Include="CommunityToolkit.WinUI.Controls.SettingsControls" Version="8.2.251219" />
+		<PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="$(WindowsSdkBuildToolsVersion)" />
+		<PackageReference Include="Microsoft.WindowsAppSDK" Version="$(WindowsAppSdkVersion)" />
+	</ItemGroup>
+
+	<!--
+		The ns.exe engine is downloaded by Scripts/fetch-ns.ps1, not stored in git.
+		It is Content so it lands next to the app exe and flows into the MSIX
+		package. It is the only engine the app runs: a new engine ships as a
+		new app release (see Directory.Build.props).
+	-->
+	<ItemGroup>
+		<Content Include="Assets\Tools\ns.exe">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+		</Content>
+	</ItemGroup>
+
+	<!--
+		Refresh ns.exe before every build. Scripts/fetch-ns.ps1 fast-paths:
+		it does nothing when the pinned version is already present, and
+		downloads + checksum-verifies otherwise — so the bundled engine
+		can never silently go stale after a version bump.
+		CI with no network should pre-run Scripts/fetch-ns.ps1 instead.
+	-->
+	<Target Name="FetchNetScanner" BeforeTargets="BeforeBuild">
+		<Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\..\Scripts\fetch-ns.ps1&quot; -Version $(NetScannerVersion) -Sha256 $(NetScannerSha256)" />
+	</Target>
+
+	<!-- Publish Properties -->
+	<PropertyGroup>
+		<PublishReadyToRun Condition="'$(Configuration)' == 'Debug'">False</PublishReadyToRun>
+		<PublishReadyToRun Condition="'$(Configuration)' != 'Debug'">True</PublishReadyToRun>
+		<!--
+			No trimming: it strips the CsWinRT COM vtables for collections the
+			XAML binds to (e.g. ObservableCollection<HostResult>), and the
+			published app crashes on the first page even with TrimMode=partial.
+			Revisit together with a CsWinRT AOT-compatibility pass.
+		-->
+		<PublishTrimmed>False</PublishTrimmed>
+	</PropertyGroup>
+
+	<!--
+		Unpackaged publish (Properties/PublishProfiles) leaves out the compiled
+		XAML (.xbf) and the resource index (.pri), so the published exe dies
+		loading MainWindow. The MSIX package project collects them itself;
+		copy them for the plain publish folder too.
+	-->
+	<Target Name="PublishXamlResources" AfterTargets="Publish">
+		<ItemGroup>
+			<_XamlPublishResource Include="$(OutDir)*.pri;$(OutDir)**\*.xbf" />
+		</ItemGroup>
+		<Copy SourceFiles="@(_XamlPublishResource)" DestinationFiles="@(_XamlPublishResource->'$(PublishDir)%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+	</Target>
+</Project>
