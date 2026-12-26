@@ -22,8 +22,6 @@ __pycache__/
 *.suo
 *.ntvs_analysis.dat
 *.njsproj
-*.sln
-*.csproj
 
 # Mac-specific files
 *.DS_Store

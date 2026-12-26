@@ -6,7 +6,7 @@
 #
 # Both are self-contained (.NET runtime and Windows App SDK included), so
 # users need nothing else installed. The version comes from <Version> in
-# Directory.Build.props; the engine is the pinned ns.exe (fetch-ns.ps1).
+# Directory.Build.props; the engine is built from the same commit (build-engine.ps1).
 #
 # Requires Visual Studio 2022+ (MSBuild with the Windows App SDK workload)
 # and Inno Setup 6 (winget install JRSoftware.InnoSetup).

@@ -46,7 +46,7 @@
 	</ItemGroup>
 
 	<!--
-		The ns.exe engine is downloaded by Scripts/fetch-ns.ps1, not stored in git.
+		The ns.exe engine is built by Scripts/build-engine.ps1, not stored in git.
 		It is Content so it lands next to the app exe and flows into the MSIX
 		package. It is the only engine the app runs: a new engine ships as a
 		new app release (see Directory.Build.props).
@@ -58,14 +58,12 @@
 	</ItemGroup>
 
 	<!--
-		Refresh ns.exe before every build. Scripts/fetch-ns.ps1 fast-paths:
-		it does nothing when the pinned version is already present, and
-		downloads + checksum-verifies otherwise — so the bundled engine
-		can never silently go stale after a version bump.
-		CI with no network should pre-run Scripts/fetch-ns.ps1 instead.
+		Refresh ns.exe before every build, from this repository's own engine
+		source. Zig caches what did not change, so the bundled engine can
+		never silently go stale. Needs Zig on the PATH.
 	-->
-	<Target Name="FetchNetScanner" BeforeTargets="BeforeBuild">
-		<Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\..\Scripts\fetch-ns.ps1&quot; -Version $(NetScannerVersion) -Sha256 $(NetScannerSha256)" />
+	<Target Name="BuildEngine" BeforeTargets="BeforeBuild">
+		<Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\..\Scripts\build-engine.ps1&quot;" />
 	</Target>
 
 	<!-- Publish Properties -->

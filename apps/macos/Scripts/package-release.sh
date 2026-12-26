@@ -5,7 +5,7 @@
 # Usage:
 #   Scripts/package-release.sh            # writes build/release/NetScanner-<version>.zip
 #
-# Run Scripts/fetch-engine.sh first. The app is ad-hoc signed ("Sign to
+# Run Scripts/build-engine.sh first. The app is ad-hoc signed ("Sign to
 # Run Locally"), not Developer ID signed or notarized, so Gatekeeper
 # asks the user to allow it on first launch. The cask's caveats say how.
 #
@@ -24,7 +24,7 @@ build_dir="$repo_root/build/release"
 version="$(sed -n 's/^[[:space:]]*MARKETING_VERSION[[:space:]]*=[[:space:]]*\([^[:space:]]*\).*/\1/p' "$config")"
 [[ -n "$version" ]] || { echo "error: MARKETING_VERSION is not set in $config" >&2; exit 1; }
 
-[[ -x "$repo_root/Engine/ns" ]] || { echo "error: Engine/ns is missing; run Scripts/fetch-engine.sh" >&2; exit 1; }
+[[ -x "$repo_root/Engine/ns" ]] || { echo "error: Engine/ns is missing; run Scripts/build-engine.sh" >&2; exit 1; }
 
 rm -rf "$build_dir"
 xcodebuild archive \

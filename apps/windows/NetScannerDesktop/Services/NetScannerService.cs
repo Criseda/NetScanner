@@ -336,7 +336,7 @@ public sealed class NetScannerService : INetScannerService
         if (exePath != "ns" && !File.Exists(exePath))
         {
             throw new FileNotFoundException(
-                $"ns.exe not found at {exePath}. Run Scripts/fetch-ns.ps1 to download it, " +
+                $"ns.exe not found at {exePath}. Run Scripts/build-engine.ps1 to build it, " +
                 "or install ns on PATH.");
         }
 
@@ -393,7 +393,7 @@ public sealed class NetScannerService : INetScannerService
         catch (System.ComponentModel.Win32Exception ex)
         {
             throw new FileNotFoundException(
-                $"Could not launch '{exePath}'. Run Scripts/fetch-ns.ps1 to download ns.exe.", ex);
+                $"Could not launch '{exePath}'. Run Scripts/build-engine.ps1 to build ns.exe.", ex);
         }
 
         process.BeginOutputReadLine();

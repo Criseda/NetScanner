@@ -11,5 +11,5 @@ build/
 .build/
 .swiftpm/
 
-# The ns engine is downloaded by Scripts/fetch-engine.sh, never committed.
+# The ns engine is built by Scripts/build-engine.sh, never committed.
 /Engine/
