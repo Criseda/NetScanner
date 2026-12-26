@@ -185,8 +185,8 @@ always last:
   host is: `router`, `computer`, `phone`, `tablet`, `tv`, `speaker`,
   `console`, `camera`, `nas`, `printer` or `home` (smart home), and
   `null` when `ns` cannot tell, which is common. It comes from the
-  services the host announces, then its name, then its manufacturer, and
-  costs no extra packets or time. More kinds may be added. Frontends
+  host's SSDP reply, then its name, then the mDNS services it lists, then
+  its manufacturer, and costs no extra packets or time. More kinds may be added. Frontends
   should pick their own words and icons.
 - Port scans stream one `port` event per open port, in the order they
   are found (the ports most often open are tried first), and end with
