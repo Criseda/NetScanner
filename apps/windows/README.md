@@ -53,11 +53,18 @@ and nothing else restates them:
 
 How a release happens:
 
-1. Bump `Version`. Merging that to main runs **Release Windows app**,
+1. Bump `Version` and give it a section in [CHANGELOG.md](CHANGELOG.md).
+   Merging that to main runs **Release Windows app**,
    which builds the installer and portable zip and creates a draft GitHub
    release.
-2. Write the notes in the draft and publish it (this creates the
-   `windows-v<version>` tag).
+2. Write the notes in the draft, then publish it with the command below,
+   which creates the `windows-v<version>` tag. Do not use the web page's
+   button: it can mark the app as the repository's "latest" release, which
+   the engine's Homebrew formula follows.
+
+   ```sh
+   gh release edit windows-v<version> --draft=false --latest=false
+   ```
 3. Publishing runs **Store package**, which builds
    `NetScanner-<version>.msixupload` (x64 + ARM64) as a workflow artifact.
    Upload it to a new submission in Partner Center. Locally:

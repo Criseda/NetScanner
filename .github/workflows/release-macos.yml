@@ -1,7 +1,8 @@
 # Publishes a GitHub release when a Mac app tag (macos-v0.1.0, ...) is pushed:
 # the ad-hoc signed app as NetScanner-<version>.zip, with that version's
 # CHANGELOG section as the notes. The Homebrew cask in
-# Criseda/homebrew-tap points at this zip. The tap's daily Bump workflow
+# Criseda/homebrew-tap points at this zip, and must look for macos-v tags
+# (see "Distribution" in apps/macos/AGENTS.md). The tap's daily Bump workflow
 # notices the new release and opens a PR with the cask's new version and
 # sha256 within a day; review and merge it there.
 name: Release macOS app

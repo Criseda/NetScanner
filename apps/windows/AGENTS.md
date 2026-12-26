@@ -15,7 +15,10 @@ layout, versions, release steps and Store notes.
   the WinUI-free sources in directly, so keep parsing, validation,
   sorting and export free of `Microsoft.UI.*` and `Windows.*`.
 - **Build:** Visual Studio's MSBuild, not `dotnet build` (see README).
-- `Directory.Build.props` holds every version. Nothing else restates one.
+- `Directory.Build.props` holds every version. Only the headings in
+  `CHANGELOG.md` restate one.
+- Every user-facing change gets an entry in [CHANGELOG.md](CHANGELOG.md)
+  in the same pull request, under the version it will ship in.
 
 ## UI and UX
 

@@ -232,11 +232,23 @@ Like the engine, every user-facing change gets an entry under
   `macos-v<version>` tag runs `.github/workflows/release-macos.yml`, which checks that the tag
   is on `main` and matches `MARKETING_VERSION` and a `## <version>` CHANGELOG section,
   builds with `Scripts/package-release.sh` and publishes
-  `NetScanner-<version>.zip`. Published releases are immutable (a
-  repository setting): a mistake needs a new version. Within a day the tap's daily Bump
+  `NetScanner-<version>.zip`. Never replace a published release, since
+  the cask pins its checksum: a mistake needs a new version. Within a day the tap's daily Bump
   workflow (`.github/workflows/bump.yml`) sees the release through
   livecheck and opens a PR with the cask's new `version` and `sha256`;
-  review and merge it. The app is ad-hoc signed, not notarized (no paid developer
+  review and merge it. The "latest" release here is always the engine's,
+  so the cask must look for this app's tags instead of using
+  `:github_latest`:
+
+  ```ruby
+  livecheck do
+    url :url
+    regex(/^macos-v(\d+(?:\.\d+)+)$/i)
+    strategy :github_releases
+  end
+  ```
+
+  The app is ad-hoc signed, not notarized (no paid developer
   account yet), so the official `homebrew/cask` tap will not take it
   and users allow the first launch in Privacy & Security.
 - **Developer ID** (later, needs a paid developer account): sign,

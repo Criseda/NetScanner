@@ -1,7 +1,13 @@
 # Keeps a draft GitHub release in step with main whenever main carries
 # an app version (<Version> in Directory.Build.props) that is not published
-# yet. Write the notes in the draft, then publish it; publishing creates the
-# windows-v<Version> tag.
+# yet. Write the notes in the draft, then publish it, which creates the
+# windows-v<Version> tag:
+#
+#   gh release edit windows-v<Version> --draft=false --latest=false
+#
+# Not with the web page's button: a draft cannot remember that it must not
+# become the repository's "latest" release, and the Homebrew formula of the
+# engine follows that one.
 #
 # Every push to main runs this, not only version bumps: a draft built from
 # an older commit is rebuilt, so publishing it never ships an older engine or
@@ -46,8 +52,16 @@ jobs:
           $json = gh api "repos/$env:GITHUB_REPOSITORY/releases?per_page=100"
           if ($LASTEXITCODE -ne 0) { throw "Could not list releases." }
           $release = $json | ConvertFrom-Json | Where-Object { $_.tag_name -eq "windows-v$version" } | Select-Object -First 1
+
+          # A tag without a release is a version from before the app moved
+          # here. A release under it would name the old code, not this build.
+          $json = gh api "repos/$env:GITHUB_REPOSITORY/git/matching-refs/tags/windows-v$version"
+          if ($LASTEXITCODE -ne 0) { throw "Could not list tags." }
+          $tag = $json | ConvertFrom-Json | Where-Object { $_.ref -eq "refs/tags/windows-v$version" }
+
           $state =
-            if (-not $release) { 'none' }
+            if ($tag) { 'published' }
+            elseif (-not $release) { 'none' }
             elseif (-not $release.draft) { 'published' }
             elseif ($release.target_commitish -ne $env:GITHUB_SHA) { 'stale' }
             else { 'current' }
@@ -85,7 +99,11 @@ jobs:
         run: |
           $v = "${{ steps.version.outputs.app }}"
           $stale = "${{ steps.version.outputs.state }}" -eq 'stale'
-          $previous = gh release list --exclude-drafts --limit 100 --json tagName --jq '[.[].tagName | select(startswith("windows-v"))][0]'
+          $previous = gh release list --exclude-drafts --limit 100 --json tagName --jq '[.[].tagName | select(startswith("windows-v"))][0] // empty'
+          if ($LASTEXITCODE -ne 0) { throw "Could not list releases." }
+          # The first release from this repository has none to compare with.
+          $repo = "https://github.com/Criseda/NetScanner"
+          $changes = if ($previous) { "$repo/compare/$previous...windows-v$v" } else { "$repo/commits/windows-v$v/apps/windows" }
           $sums = Get-Content artifacts/SHA256SUMS.txt -Raw
 
           # A stale draft keeps its "What's New", up to the next heading.
@@ -117,7 +135,7 @@ jobs:
           $($sums.Trim())
           ``````
 
-          **Full changelog**: https://github.com/Criseda/NetScanner/compare/$previous...windows-v$v
+          **Full changelog**: $changes
           "@
           $assets = "artifacts/NetScanner-Setup-$v-x64.exe", "artifacts/NetScanner-$v-x64-portable.zip", "artifacts/SHA256SUMS.txt"
 
