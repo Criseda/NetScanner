@@ -1,6 +1,7 @@
 //! What kind of device a host is (`host_detail.kind`), worked out from
-//! what the scan hears anyway: the services it announces, its name and
-//! its manufacturer. No packet is sent and nothing is waited for.
+//! what the scan hears: the services it announces, the model it gives
+//! for them, its name and its manufacturer. Only the model is asked for
+//! (multicast.model_queries), and nothing is waited for.
 //!
 //! No answer is better than a wrong one, so a sign that fits several
 //! kinds is left out, however common it is. Everything here comes from
@@ -32,6 +33,15 @@ pub const Announced = struct {
     /// From the service types it listed. A list may not be its own:
     /// some TVs repeat every type they have heard on the network.
     services: std.EnumSet(Kind) = .empty,
+    /// From the model it gives for its own AirPlay.
+    airplay: ?Kind = null,
+    /// From what its own Google Cast can do, and whether its model is a
+    /// smart display.
+    cast: ?Kind = null,
+    display: bool = false,
+    /// Offers Spotify Connect, and Amazon's service for Fire TVs.
+    spotify: bool = false,
+    fire_tv: bool = false,
     /// What the host can be, given the media services it listed.
     possible: std.EnumSet(Kind) = .full,
 
@@ -41,9 +51,33 @@ pub const Announced = struct {
 
     pub fn heardService(self: *Announced, service: []const u8) void {
         if (fromServiceType(service)) |kind| self.services.insert(kind);
+        if (isType(service, "_spotify-connect")) self.spotify = true;
+        if (isType(service, "_amzn-wplay")) self.fire_tv = true;
         for (media_types) |media| {
             if (isType(service, media[0])) self.possible.setIntersection(.initMany(media[1]));
         }
+    }
+
+    /// An attribute of a service the host offers itself, from its TXT
+    /// record.
+    pub fn heardAttribute(self: *Announced, service: []const u8, key: []const u8, value: []const u8) void {
+        if (isType(service, "_airplay") and std.ascii.eqlIgnoreCase(key, "model")) {
+            if (self.airplay == null) self.airplay = fromAirPlayModel(value);
+        }
+        if (!isType(service, "_googlecast")) return;
+        if (std.ascii.eqlIgnoreCase(key, "ca")) {
+            if (self.cast == null) self.cast = fromCastAbilities(value);
+        } else if (std.ascii.eqlIgnoreCase(key, "md")) {
+            for (smart_displays) |name| {
+                if (std.ascii.findIgnoreCase(value, name) != null) self.display = true;
+            }
+        }
+    }
+
+    /// A smart display is a speaker with a screen, as an Echo Show is.
+    fn fromModel(self: Announced) ?Kind {
+        if (self.display) return .speaker;
+        return self.cast orelse self.airplay;
     }
 
     /// Service types that point to several kinds of device say nothing,
@@ -65,16 +99,63 @@ const Sign = struct { []const u8, Kind };
 /// An SSDP reply is surest. A name beats the service types, since a
 /// computer can offer what other devices are made for: a Mac that takes
 /// Time Machine backups is no NAS, and one that runs Homebridge is no
-/// smart home device. The manufacturer comes last, since most make many
-/// kinds of device.
+/// smart home device. It beats the model too, since a computer can run
+/// a receiver that calls itself an Apple TV. The manufacturer comes
+/// last, since most make many kinds of device.
 pub fn of(announced: Announced, hostname: ?[]const u8, vendor: ?[]const u8) ?Kind {
     if (announced.ssdp) |kind| return kind;
     if (hostname) |name| {
         if (fromHostname(name)) |kind| return kind;
     }
+    if (announced.fromModel()) |kind| return kind;
     if (announced.fromServices()) |kind| return kind;
-    return fromVendor(vendor orelse return null);
+    const maker = vendor orelse return null;
+    // Amazon makes many kinds of device. Those that offer Spotify Connect
+    // are Echo speakers, some with a screen, and maybe Fire TVs.
+    if (std.ascii.startsWithIgnoreCase(maker, "Amazon") and announced.spotify and !announced.fire_tv) return .speaker;
+    return fromVendor(maker);
 }
+
+/// Parts of the Google Cast models that are smart displays.
+const smart_displays = [_][]const u8{ "Nest Hub", "Home Hub", "Smart Display" };
+
+/// The kind the `ca` attribute of Google Cast stands for: a number whose
+/// bits say what the device can do. With a picture it is a TV, or a
+/// stick or box on one; with sound alone, a speaker. A group of speakers
+/// says nothing, since a TV can answer for one.
+fn fromCastAbilities(value: []const u8) ?Kind {
+    const video_out = 1;
+    const audio_out = 4;
+    const group = 32;
+    const abilities = std.fmt.parseInt(u32, value, 10) catch return null;
+    if (abilities & group != 0) return null;
+    if (abilities & video_out != 0) return .tv;
+    return if (abilities & audio_out != 0) .speaker else null;
+}
+
+/// The kind an AirPlay model such as "AppleTV14,1" stands for. Other
+/// makers' models are not listed: they put any text there.
+fn fromAirPlayModel(model: []const u8) ?Kind {
+    for (apple_models) |sign| {
+        if (!std.mem.startsWith(u8, model, sign[0])) continue;
+        const rest = model[sign[0].len..];
+        // Or a "Mackie" speaker would be a "Mac".
+        if (rest.len > 0 and std.ascii.isDigit(rest[0])) return sign[1];
+    }
+    return null;
+}
+
+const apple_models = [_]Sign{
+    .{ "AppleTV", .tv },
+    .{ "AudioAccessory", .speaker }, // HomePod
+    .{ "Mac", .computer },
+    .{ "MacBookPro", .computer },
+    .{ "MacBookAir", .computer },
+    .{ "MacBook", .computer },
+    .{ "Macmini", .computer },
+    .{ "MacPro", .computer },
+    .{ "iMac", .computer },
+};
 
 /// mDNS service types only one kind of device announces. Left out on
 /// purpose: `_ipp` (a Mac sharing its printer announces it too),
@@ -232,6 +313,15 @@ const vendors = [_]Sign{
     .{ "Axis Communications", .camera },
     .{ "Hangzhou Hikvision", .camera },
     .{ "Reolink", .camera },
+    .{ "Swann communications", .camera },
+    .{ "Zhejiang Dahua", .camera },
+    .{ "Amcrest", .camera },
+    .{ "Arlo Technology", .camera },
+    .{ "Ring LLC", .camera },
+    .{ "Blink by Amazon", .camera },
+    .{ "D&M Holdings", .speaker }, // Denon and Marantz
+    .{ "Bose Corporation", .speaker },
+    .{ "eero", .router },
     .{ "Synology", .nas },
     .{ "QNAP", .nas },
     .{ "Raspberry Pi", .computer },
@@ -240,6 +330,18 @@ const vendors = [_]Sign{
     .{ "Lexmark", .printer },
     .{ "Seiko Epson", .printer },
     .{ "Espressif", .home },
+    .{ "Bouffalo Lab", .home }, // Wi-Fi chips, as Espressif
+    .{ "Hong Kong Bouffalo Lab", .home },
+    .{ "Nest Labs", .home },
+    .{ "Chengdu Meross", .home },
+    .{ "Lumi United", .home }, // Aqara
+    .{ "Lifi Labs", .home }, // LIFX
+    .{ "Nanoleaf", .home },
+    .{ "Lutron", .home },
+    .{ "ecobee", .home },
+    .{ "tado", .home },
+    .{ "iRobot", .home },
+    .{ "Beijing Roborock", .home },
     .{ "Philips Lighting", .home },
     .{ "Shelly", .home },
     .{ "Signify", .home },

@@ -19,6 +19,13 @@ pub const SSDP_PORT: u16 = 1900;
 /// 6762 section 6.7), so the answers come straight back to that port.
 pub const services_query = dnsQuery(0x4E53, &.{ "_services", "_dns-sd", "_udp", "local" }, DNS_TYPE_PTR);
 
+/// Who casts, and who takes AirPlay? The answers carry the device's
+/// model, which the list of service types does not (see kind.zig).
+pub const model_queries = [_][]const u8{
+    dnsQuery(0x4E55, &.{ "_googlecast", "_tcp", "local" }, DNS_TYPE_PTR),
+    dnsQuery(0x4E56, &.{ "_airplay", "_tcp", "local" }, DNS_TYPE_PTR),
+};
+
 /// SSDP search for everything (UPnP Device Architecture 1.1, 1.3.2).
 /// MX 1 lets devices spread their answers over at most a second, which
 /// a /24 sweep covers.
@@ -32,6 +39,7 @@ pub const ssdp_search =
 
 const DNS_TYPE_A: u16 = 1;
 const DNS_TYPE_PTR: u16 = 12;
+const DNS_TYPE_TXT: u16 = 16;
 const DNS_CLASS_IN: u16 = 1;
 const DNS_HEADER_LEN = 12;
 
@@ -137,6 +145,50 @@ pub const ServiceTypes = struct {
     }
 };
 
+/// The attributes a reply gives for its services, such as "md" =
+/// "Chromecast" of a "_googlecast._tcp.local", one by one (RFC 6763
+/// section 6). Ends early at a malformed record.
+pub const Attributes = struct {
+    records: ?Records,
+    service_buf: [256]u8 = undefined,
+    service: []const u8 = "",
+    /// What is left of the current TXT record.
+    text: []const u8 = "",
+
+    /// Straight from the network: the value can hold any bytes, so
+    /// compare it, never print it.
+    pub const Attribute = struct { service: []const u8, key: []const u8, value: []const u8 };
+
+    pub fn init(packet: []const u8) Attributes {
+        return .{ .records = Records.init(packet) catch null };
+    }
+
+    /// `service` is valid until the next call.
+    pub fn next(self: *Attributes) ?Attribute {
+        const records = if (self.records) |*r| r else return null;
+        while (true) {
+            while (self.text.len > 0) {
+                const len = self.text[0];
+                if (1 + @as(usize, len) > self.text.len) {
+                    self.text = "";
+                    break;
+                }
+                const string = self.text[1..][0..len];
+                self.text = self.text[1 + @as(usize, len) ..];
+                const equals = std.mem.findScalar(u8, string, '=') orelse continue;
+                return .{ .service = self.service, .key = string[0..equals], .value = string[equals + 1 ..] };
+            }
+            const record = (records.next() catch null) orelse return null;
+            if (record.rtype != DNS_TYPE_TXT) continue;
+            // The first label is the name people gave the device, often
+            // not ASCII ("Anna’s MacBook"). The type is what follows it.
+            const service = afterFirstLabel(records.packet, record.owner) orelse continue;
+            self.service = decodeName(records.packet, service, &self.service_buf) orelse continue;
+            self.text = records.packet[record.rdata..][0..record.rdlen];
+        }
+    }
+};
+
 /// One resource record, as offsets into its packet.
 const Record = struct {
     owner: usize,
@@ -191,6 +243,23 @@ fn skipName(packet: []const u8, start: usize) ?usize {
         if (len & 0xC0 == 0xC0) return if (pos + 2 <= packet.len) pos + 2 else null;
         if (len & 0xC0 != 0) return null;
         pos += 1 + len;
+    }
+    return null;
+}
+
+/// Where the second label of the name at `start` is, or null when the
+/// name is empty or malformed.
+fn afterFirstLabel(packet: []const u8, start: usize) ?usize {
+    var pos = start;
+    for (0..MAX_JUMPS) |_| {
+        if (pos >= packet.len) return null;
+        const len = packet[pos];
+        if (len & 0xC0 == 0xC0) {
+            if (pos + 1 >= packet.len) return null;
+            pos = (@as(usize, len & 0x3F) << 8) | packet[pos + 1];
+            continue;
+        }
+        return if (len == 0 or len & 0xC0 != 0) null else pos + 1 + len;
     }
     return null;
 }

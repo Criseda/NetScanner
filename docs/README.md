@@ -42,7 +42,9 @@ ns --version                              # Display version
   drop TCP but answer these. Replies come back to `ns`'s own
   ephemeral port, so the system's mDNS service is never disturbed,
   and the listener stops with the sweep, so it adds no time. Routed
-  ranges skip it (multicast does not cross routers). With
+  ranges skip it (multicast does not cross routers). `--resolve`
+  sends two more mDNS queries (`_googlecast._tcp.local` and
+  `_airplay._tcp.local`), whose answers carry the device's model. With
   `--hostname`/`--resolve`, a name an mDNS reply already gave is
   used as is, without the per-host lookups.
 - `--resolve`: Automatically resolves both hostnames (mDNS port 5353 + NetBIOS port 137 + Reverse DNS PTR) and hardware manufacturers (MAC extraction + OUI database lookup).
@@ -185,9 +187,11 @@ always last:
   host is: `router`, `computer`, `phone`, `tablet`, `tv`, `speaker`,
   `console`, `camera`, `nas`, `printer` or `home` (smart home), and
   `null` when `ns` cannot tell, which is common. It comes from the
-  host's SSDP reply, then its name, then the mDNS services it lists, then
-  its manufacturer, and costs no extra packets or time. More kinds may be added. Frontends
-  should pick their own words and icons.
+  host's SSDP reply, then its name, then the model it gives for Google
+  Cast or AirPlay, then the mDNS services it lists, then its
+  manufacturer. A speaker with a screen, such as a Nest Hub, is a
+  `speaker`. It costs two multicast queries and no waiting. More kinds
+  may be added. Frontends should pick their own words and icons.
 - Port scans stream one `port` event per open port, in the order they
   are found (the ports most often open are tried first), and end with
   `{"type":"summary","open_ports":[22,3389],"elapsed_ms":512}`, sorted:

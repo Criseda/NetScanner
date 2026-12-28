@@ -28,6 +28,56 @@ test "service types only one kind of device announces" {
     try expectServices(null, &.{ "_matter._tcp.local", "_spotify-connect._tcp.local" });
 }
 
+const Attribute = struct { []const u8, []const u8, []const u8 };
+
+fn expectAttributes(expected: ?Kind, hostname: ?[]const u8, attributes: []const Attribute) !void {
+    var announced: kind.Announced = .{};
+    for (attributes) |attribute| announced.heardAttribute(attribute[0], attribute[1], attribute[2]);
+    try std.testing.expectEqual(expected, kind.of(announced, hostname, null));
+}
+
+test "what a Google Cast device can do" {
+    const cast = "_googlecast._tcp.local";
+    try expectAttributes(.tv, null, &.{ .{ cast, "md", "Google TV Streamer" }, .{ cast, "ca", "464901" } });
+    try expectAttributes(.speaker, null, &.{.{ cast, "ca", "199172" }});
+    // A smart display, whichever attribute comes first.
+    try expectAttributes(.speaker, null, &.{ .{ cast, "md", "Google Nest Hub" }, .{ cast, "ca", "231941" } });
+    try expectAttributes(.speaker, null, &.{ .{ cast, "ca", "231941" }, .{ cast, "md", "Google Nest Hub" } });
+    // A group of speakers that a TV answers for, beside the TV itself.
+    try expectAttributes(null, null, &.{.{ cast, "ca", "36" }});
+    try expectAttributes(.tv, null, &.{ .{ cast, "ca", "36" }, .{ cast, "ca", "5" } });
+    for ([_][]const u8{ "", "0", "-1", "tv", "99999999999" }) |value| {
+        try expectAttributes(null, null, &.{.{ cast, "ca", value }});
+    }
+    // The same key of another service means something else.
+    try expectAttributes(null, null, &.{.{ "_tidalconnect._tcp.local", "ca", "1" }});
+}
+
+test "AirPlay models" {
+    const airplay = "_airplay._tcp.local";
+    for ([_][]const u8{ "Mac16,12", "MacBookPro18,3", "Macmini9,1", "iMac21,1" }) |model| {
+        try expectAttributes(.computer, null, &.{.{ airplay, "model", model }});
+    }
+    try expectAttributes(.tv, null, &.{.{ airplay, "model", "AppleTV14,1" }});
+    try expectAttributes(.speaker, null, &.{.{ airplay, "model", "AudioAccessory5,1" }});
+    for ([_][]const u8{ "Mackie 5", "Mac", "", "SR6014" }) |model| {
+        try expectAttributes(null, null, &.{.{ airplay, "model", model }});
+    }
+    // A Mac running a receiver that calls itself an Apple TV.
+    try expectAttributes(.computer, "Annas-MacBook", &.{.{ airplay, "model", "AppleTV3,2" }});
+}
+
+test "Amazon's speakers are told from its other devices by Spotify" {
+    var echo: kind.Announced = .{};
+    echo.heardService("_matter._tcp.local");
+    try std.testing.expectEqual(null, kind.of(echo, null, "Amazon Technologies Inc."));
+    echo.heardService("_spotify-connect._tcp.local");
+    try std.testing.expectEqual(Kind.speaker, kind.of(echo, null, "Amazon Technologies Inc.").?);
+    try std.testing.expectEqual(null, kind.of(echo, null, "Example Networks"));
+    echo.heardService("_amzn-wplay._tcp.local");
+    try std.testing.expectEqual(null, kind.of(echo, null, "Amazon.com, LLC"));
+}
+
 test "a list that points to several kinds is not the host's own" {
     try expectServices(null, &.{ "_androidtvremote2._tcp.local", "_adisk._tcp.local", "_hap._tcp.local" });
     // A TV that is a HomeKit accessory as well is one device.
@@ -85,6 +135,10 @@ test "SSDP beats names, names beat service types, and those beat manufacturers" 
     try std.testing.expectEqual(Kind.home, kind.of(bridge, "attic", "Raspberry Pi Trading Ltd").?);
     try expectNamed(.computer, "office-imac", "Espressif Inc.");
     try expectNamed(.nas, "attic", "Synology Incorporated");
+    try expectNamed(.home, null, "Nest Labs Inc.");
+    try expectNamed(.camera, null, "Swann communications Pty Ltd");
+    // Makers of many kinds of device.
     try expectNamed(null, "attic", "Apple, Inc.");
+    try expectNamed(null, null, "TP-Link Systems Inc");
     try expectNamed(null, null, null);
 }

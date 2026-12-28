@@ -119,3 +119,44 @@ test "ServiceTypes lists what a reply announces" {
         while (cut.next()) |_| {}
     }
 }
+
+test "Attributes reads what a reply says of its services" {
+    const packet = header(0, 1, 1) ++
+        // _airplay._tcp.local PTR Anna’s Mac._airplay._tcp.local (type at offset 12, instance at 43)
+        [_]u8{8} ++ "_airplay" ++ [_]u8{4} ++ "_tcp" ++ [_]u8{5} ++ "local" ++ [_]u8{0} ++
+        [_]u8{ 0, 12, 0, 1, 0, 0, 0, 120, 0, 15 } ++ [_]u8{12} ++ "Anna’s Mac" ++ [_]u8{ 0xC0, 12 } ++
+        // Its TXT record: a string without "=", then two attributes.
+        [_]u8{ 0xC0, 43, 0, 16, 0, 1, 0, 0, 0, 120, 0, 21 } ++
+        [_]u8{4} ++ "flag" ++ [_]u8{11} ++ "model=Mac16" ++ [_]u8{3} ++ "a==";
+    var attributes = multicast.Attributes.init(packet);
+    const model = attributes.next().?;
+    // The name before the type need not be ASCII.
+    try std.testing.expectEqualStrings("_airplay._tcp.local", model.service);
+    try std.testing.expectEqualStrings("model", model.key);
+    try std.testing.expectEqualStrings("Mac16", model.value);
+    const other = attributes.next().?;
+    try std.testing.expectEqualStrings("a", other.key);
+    try std.testing.expectEqualStrings("=", other.value);
+    try std.testing.expect(attributes.next() == null);
+
+    // Cut anywhere, or with any byte changed, it stops instead of
+    // reading past the end or looping.
+    var damaged = packet[0..packet.len].*;
+    for (0..packet.len) |i| {
+        var cut = multicast.Attributes.init(packet[0..i]);
+        while (cut.next()) |_| {}
+        for ([_]u8{ 0, 0x3F, 0xC0, 0xFF }) |byte| {
+            damaged[i] = byte;
+            var changed = multicast.Attributes.init(&damaged);
+            while (changed.next()) |_| {}
+        }
+        damaged[i] = packet[i];
+    }
+}
+
+test "model_queries ask who casts and who takes AirPlay" {
+    for (multicast.model_queries, [_][]const u8{ "_googlecast", "_airplay" }) |query, service| {
+        try std.testing.expect(std.mem.indexOf(u8, query, service) != null);
+        try std.testing.expect(std.mem.endsWith(u8, query, "\x05local\x00\x00\x0c\x00\x01"));
+    }
+}

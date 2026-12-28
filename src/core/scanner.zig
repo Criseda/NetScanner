@@ -1085,7 +1085,7 @@ pub fn scanNetwork(
     if (options.ping) {
         try pingHosts(discovery, targets.items);
     } else {
-        sweepAndHarvest(discovery, targets.items, hosts, options.resolve_hostname);
+        sweepAndHarvest(discovery, targets.items, hosts, options);
     }
     reportResults(discovery, options, started);
 }
@@ -1093,10 +1093,10 @@ pub fn scanNetwork(
 /// The default discovery (see scanNetwork). The multicast listener
 /// lasts until this returns: replies stop counting before the results
 /// are sorted and printed, so nothing adds to them any more.
-fn sweepAndHarvest(discovery: Discovery, targets: []const [4]u8, hosts: utils.IpRange, ask_names: bool) void {
+fn sweepAndHarvest(discovery: Discovery, targets: []const [4]u8, hosts: utils.IpRange, options: NetworkScanOptions) void {
     const run = discovery.run;
     var listener: MulticastListener = undefined;
-    const listening = listener.start(discovery, hosts.start, hosts.end, ask_names);
+    const listening = listener.start(discovery, hosts.start, hosts.end, options);
     defer if (listening) listener.finish();
 
     // Read quietly: harvestArp reads it again and says why it can't.
@@ -1184,6 +1184,9 @@ const MulticastListener = struct {
     last: [4]u8,
     /// Ask each responder for its name too (`--hostname`/`--resolve`).
     ask_names: bool,
+    /// Ask for models too, which say what kind of device each host is
+    /// (`--resolve`).
+    ask_models: bool,
     stop: std.atomic.Value(bool),
     thread: ?Thread,
 
@@ -1197,7 +1200,7 @@ const MulticastListener = struct {
     /// Open the socket and start listening. False, with nothing to
     /// clean up, when the range is not on an attached subnet (multicast
     /// does not cross routers) or the socket or thread cannot be had.
-    fn start(self: *MulticastListener, d: Discovery, first: [4]u8, last: [4]u8, ask_names: bool) bool {
+    fn start(self: *MulticastListener, d: Discovery, first: [4]u8, last: [4]u8, options: NetworkScanOptions) bool {
         if (utils.ipToU32(first) > utils.ipToU32(last)) return false;
         const local = c_bindings.MulticastSocket.localAddress(first, last) orelse return false;
         const socket = c_bindings.MulticastSocket.open(local) orelse return false;
@@ -1206,7 +1209,8 @@ const MulticastListener = struct {
             .socket = socket,
             .first = first,
             .last = last,
-            .ask_names = ask_names,
+            .ask_names = options.resolve_hostname,
+            .ask_models = options.resolve_hostname and options.resolve_vendor,
             .stop = .init(false),
             .thread = null,
         };
@@ -1232,6 +1236,10 @@ const MulticastListener = struct {
     fn sendQueries(self: *MulticastListener) void {
         _ = self.socket.send(multicast.MDNS_GROUP, multicast.MDNS_PORT, multicast.services_query);
         _ = self.socket.send(multicast.SSDP_GROUP, multicast.SSDP_PORT, multicast.ssdp_search);
+        if (!self.ask_models) return;
+        for (multicast.model_queries) |query| {
+            _ = self.socket.send(multicast.MDNS_GROUP, multicast.MDNS_PORT, query);
+        }
     }
 
     fn listen(self: *MulticastListener) void {
@@ -1256,14 +1264,22 @@ const MulticastListener = struct {
             switch (multicast.classify(datagram.data) orelse continue) {
                 .mdns => {
                     self.discovery.reportHost(datagram.from, .mdns);
-                    var name_buf: [256]u8 = undefined;
-                    if (multicast.hostName(datagram.data, datagram.from, &name_buf)) |name| {
-                        self.discovery.findings.names.put(run, datagram.from, name);
-                    }
+                    var casts = false;
                     if (self.announced(datagram.from)) |host| {
                         var services = multicast.ServiceTypes.init(datagram.data);
                         while (services.next()) |service| host.heardService(service);
+                        var attributes = multicast.Attributes.init(datagram.data);
+                        while (attributes.next()) |attribute| {
+                            if (std.ascii.startsWithIgnoreCase(attribute.service, "_googlecast.")) casts = true;
+                            host.heardAttribute(attribute.service, attribute.key, attribute.value);
+                        }
                     }
+                    // A Google Cast device's own address record there is
+                    // named after a random id, which is no name to show.
+                    var name_buf: [256]u8 = undefined;
+                    if (!casts) if (multicast.hostName(datagram.data, datagram.from, &name_buf)) |name| {
+                        self.discovery.findings.names.put(run, datagram.from, name);
+                    };
                 },
                 .ssdp => {
                     self.discovery.reportHost(datagram.from, .ssdp);
