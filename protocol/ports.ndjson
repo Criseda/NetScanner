@@ -1,0 +1,5 @@
+{"type":"port","port":22,"service":"SSH","iana":"ssh","description":"The Secure Shell (SSH) Protocol","category":"remote"}
+{"type":"progress","phase":"ports","done":512,"total":1024}
+{"type":"port","port":4,"service":null,"iana":null,"description":null,"category":null}
+{"type":"progress","phase":"ports","done":1024,"total":1024}
+{"type":"summary","open_ports":[4,22],"elapsed_ms":512}

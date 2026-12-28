@@ -19,6 +19,7 @@ const progress = @import("progress.zig");
 const rtt = @import("rtt.zig");
 const multicast = @import("multicast.zig");
 const kind = @import("kind.zig");
+const events = @import("events.zig");
 const connects = @import("connects.zig");
 const neighbor_table = @import("neighbor_table.zig");
 
@@ -148,12 +149,7 @@ const Run = struct {
         defer self.stdout_mutex.unlock(self.io);
         const done = self.tracker.claim() orelse return;
         const phase = self.tracker.phase orelse return;
-        var buf: [128]u8 = undefined;
-        var writer = utils.stdoutWriter(self.io, &buf);
-        writer.interface.print("{{\"type\":\"progress\",\"phase\":\"{s}\",\"done\":{d},\"total\":{d}}}\n", .{
-            @tagName(phase), done, self.tracker.total,
-        }) catch return;
-        writer.interface.flush() catch {};
+        events.Event.printLocked(.{ .progress = .{ .phase = phase, .done = done, .total = self.tracker.total } }, self.io);
     }
 
     /// The display may draw from now on: the scan's header is out.
@@ -586,19 +582,11 @@ const PortScan = struct {
 };
 
 /// One streamed port-scan hit, in text or JSON form, named from the
-/// embedded port table. JSON always carries all four service fields
-/// (null when unknown) so consumers need no presence checks.
+/// embedded port table.
 fn printOpenPort(io: std.Io, stdout_mutex: *std.Io.Mutex, port: u16, json: bool) void {
     const service = ports.lookup(port);
     if (json) {
-        var bufs: [4][768]u8 = undefined;
-        utils.printStdout(io, stdout_mutex, "{{\"type\":\"port\",\"port\":{d},\"service\":{s},\"iana\":{s},\"description\":{s},\"category\":{s}}}\n", .{
-            port,
-            utils.jsonStringOrNull(&bufs[0], if (service) |s| s.name else null),
-            utils.jsonStringOrNull(&bufs[1], if (service) |s| s.iana else null),
-            utils.jsonStringOrNull(&bufs[2], if (service) |s| s.description else null),
-            utils.jsonStringOrNull(&bufs[3], if (service) |s| s.category else null),
-        });
+        events.Event.print(.{ .port = .{ .port = port, .service = service } }, io, stdout_mutex);
     } else if (service) |s| {
         utils.printStdout(io, stdout_mutex, "Open port: {d} ({s})\n", .{ port, s.name });
     } else {
@@ -687,19 +675,19 @@ const Discovery = struct {
     }
 };
 
-/// How a host was found. Text output tags the hosts the sweep's own
-/// probe did not find (" (arp)", " (mdns)", " (ssdp)"); JSON output
-/// always names the source.
-const HostSource = enum { tcp, arp, ping, mdns, ssdp };
+const HostSource = events.HostSource;
+const HostDetail = events.HostDetail;
 
 /// One streamed discovery hit, e.g. `Host 192.168.1.10 is online (arp)`
-/// or `{"type":"host","ip":"192.168.1.10","source":"arp"}`.
+/// or `{"type":"host","ip":"192.168.1.10","source":"arp"}`. Text tags
+/// the hosts the sweep's own probe did not find; JSON always names the
+/// source.
 fn printHost(io: std.Io, stdout_mutex: *std.Io.Mutex, ip: [4]u8, comptime source: HostSource, json: bool) void {
-    var ip_buf: [15]u8 = undefined;
-    const ip_text = utils.formatIp(&ip_buf, ip);
     if (json) {
-        utils.printStdout(io, stdout_mutex, "{{\"type\":\"host\",\"ip\":\"{s}\",\"source\":\"" ++ @tagName(source) ++ "\"}}\n", .{ip_text});
+        events.Event.print(.{ .host = .{ .ip = ip, .source = source } }, io, stdout_mutex);
     } else {
+        var ip_buf: [15]u8 = undefined;
+        const ip_text = utils.formatIp(&ip_buf, ip);
         const suffix = switch (source) {
             .tcp, .ping => "",
             .arp, .mdns, .ssdp => " (" ++ @tagName(source) ++ ")",
@@ -790,11 +778,14 @@ fn printResults(run: Run, hosts: []const [4]u8, details: ?[]const HostDetail, op
 fn printResultsTo(out: *std.Io.Writer, run: Run, hosts: []const [4]u8, details: ?[]const HostDetail, options: NetworkScanOptions, elapsed_ns: i96) !void {
     if (run.json) {
         if (details) |list| {
-            for (list) |detail| try printJsonDetail(out, detail, options);
+            for (list) |detail| try events.Event.write(.{ .host_detail = .{
+                .detail = detail,
+                .hostname = options.resolve_hostname,
+                .vendor = options.resolve_vendor,
+            } }, out);
         }
         const elapsed_ms: i64 = @intCast(@divTrunc(elapsed_ns, std.time.ns_per_ms));
-        try out.print("{{\"type\":\"summary\",\"hosts\":{d},\"elapsed_ms\":{d}}}\n", .{ hosts.len, elapsed_ms });
-        return;
+        return events.Event.write(.{ .summary = .{ .found = .{ .hosts = hosts.len }, .elapsed_ms = elapsed_ms } }, out);
     }
     if (details) |list| {
         if (list.len > 0) try printDetailRow(out, options, "IP", "HOSTNAME", "MAC", "MANUFACTURER");
@@ -824,35 +815,6 @@ fn printDetailRow(out: *std.Io.Writer, options: NetworkScanOptions, ip: []const 
     if (options.resolve_hostname) try out.print("{s: <26}", .{hostname});
     try out.print("{s: <19}{s}\n", .{ mac, vendor });
 }
-
-/// One `host_detail` event: only the fields that were asked for
-/// appear, and an unresolved one is null. `kind` draws on both the name
-/// and the manufacturer, so it comes with `--resolve`, which asks for
-/// both. Public for tests/protocol_test.zig.
-pub fn printJsonDetail(out: *std.Io.Writer, d: HostDetail, options: NetworkScanOptions) !void {
-    var ip_buf: [15]u8 = undefined;
-    var buf: [770]u8 = undefined;
-    try out.print("{{\"type\":\"host_detail\",\"ip\":\"{s}\"", .{utils.formatIp(&ip_buf, d.ip)});
-    if (options.resolve_hostname) try out.print(",\"hostname\":{s}", .{utils.jsonStringOrNull(&buf, d.hostname)});
-    if (options.resolve_vendor) {
-        var mac_buf: [17]u8 = undefined;
-        const mac = if (d.mac) |m| utils.formatMac(&mac_buf, m) else null;
-        try out.print(",\"mac\":{s}", .{utils.jsonStringOrNull(&buf, mac)});
-        try out.print(",\"vendor\":{s}", .{utils.jsonStringOrNull(&buf, d.vendor)});
-    }
-    if (options.resolve_hostname and options.resolve_vendor) {
-        try out.print(",\"kind\":{s}", .{utils.jsonStringOrNull(&buf, if (d.kind) |k| @tagName(k) else null)});
-    }
-    try out.writeAll("}\n");
-}
-
-pub const HostDetail = struct {
-    ip: [4]u8,
-    hostname: ?[]const u8 = null,
-    mac: ?[6]u8 = null,
-    vendor: ?[]const u8 = null,
-    kind: ?kind.Kind = null,
-};
 
 /// One HostDetail per found host (already sorted), with the MAC from
 /// the ARP table, the manufacturer from the OUI database, and the
@@ -916,17 +878,14 @@ fn ipLessThan(_: void, a: [4]u8, b: [4]u8) bool {
 
 /// Print the one-line header every network scan starts with.
 fn printScanHeader(run: Run, cidr: []const u8, range: utils.IpRange) void {
-    var first_buf: [15]u8 = undefined;
-    var last_buf: [15]u8 = undefined;
-    const first = utils.formatIp(&first_buf, range.start);
-    const last = utils.formatIp(&last_buf, range.end);
     if (run.json) {
-        var cidr_buf: [128]u8 = undefined;
-        utils.printStdout(run.io, run.stdout_mutex, "{{\"type\":\"start\",\"mode\":\"subnet\",\"cidr\":\"{s}\",\"first\":\"{s}\",\"last\":\"{s}\"}}\n", .{
-            utils.jsonEscape(&cidr_buf, cidr), first, last,
-        });
+        events.Event.print(.{ .start = .{ .cidr = cidr, .first = range.start, .last = range.end } }, run.io, run.stdout_mutex);
     } else {
-        utils.printStdout(run.io, run.stdout_mutex, "Scanning network: {s} (Range: {s} - {s})\n", .{ cidr, first, last });
+        var first_buf: [15]u8 = undefined;
+        var last_buf: [15]u8 = undefined;
+        utils.printStdout(run.io, run.stdout_mutex, "Scanning network: {s} (Range: {s} - {s})\n", .{
+            cidr, utils.formatIp(&first_buf, range.start), utils.formatIp(&last_buf, range.end),
+        });
     }
 }
 

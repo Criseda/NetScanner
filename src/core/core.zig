@@ -9,4 +9,5 @@ pub const connects = @import("connects.zig");
 pub const live = @import("live.zig");
 pub const multicast = @import("multicast.zig");
 pub const kind = @import("kind.zig");
+pub const events = @import("events.zig");
 pub const neighbor_table = @import("neighbor_table.zig");

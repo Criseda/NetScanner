@@ -21,6 +21,7 @@
 const std = @import("std");
 const builtin = @import("builtin");
 const utils = @import("utils.zig");
+const events = @import("events.zig");
 const Neighbor = @import("bindings").Neighbor;
 
 /// How long to wait for each answer before reading the table locally.
@@ -57,7 +58,7 @@ pub const Parent = struct {
         if (self.gave_up) return null;
         const id = self.next_id;
         self.next_id += 1;
-        utils.printStdout(io, stdout_mutex, "{{\"type\":\"neighbors_request\",\"id\":{d}}}\n", .{id});
+        events.Event.print(.{ .neighbors_request = .{ .id = id } }, io, stdout_mutex);
         return self.awaitReply(allocator, io, id);
     }
 
