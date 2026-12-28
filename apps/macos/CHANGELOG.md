@@ -11,6 +11,8 @@
   or printer, in the list and in the inspector, and this Mac is marked.
   A device NetScanner cannot place has a neutral icon. Search finds kinds
   too.
+- New app icon, the same on macOS and Windows: a network inside a scan
+  frame, with the device just found in yellow.
 - The released app no longer carries a debugging entitlement
   (`get-task-allow`) that let other programs running as you attach to it.
 

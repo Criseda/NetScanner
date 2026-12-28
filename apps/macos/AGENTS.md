@@ -121,7 +121,8 @@ NetScanner/                  The app target: SwiftUI only
   Features/PortScan/         Port scan (ns -p)
   Features/Settings/         Settings scene (⌘,) and About
   Shared/                    Small reusable views and view helpers
-  Resources/                 Asset catalog
+  Resources/                 Asset catalog, and AppIcon.icon: the layers
+                             of docs/assets/icon.svg
 Packages/NetScannerKit/      Swift package: everything that is not UI
   Sources/NetScannerKit/
     Engine/                  Process runner, NDJSON line splitter, parser
