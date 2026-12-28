@@ -232,7 +232,7 @@ Like the engine, every user-facing change gets an entry under
   [Criseda/homebrew-tap](https://github.com/Criseda/homebrew-tap), next
   to the `netscanner` formula for the `ns` CLI. Pushing a
   `macos-v<version>` tag runs `.github/workflows/release-macos.yml`, which
-  checks that the tag is on `main` and matches `MARKETING_VERSION` and a
+  checks that the tag is on `main` (or a `release/` branch) and matches `MARKETING_VERSION` and a
   `## <version>` CHANGELOG section, and that the engine is released,
   builds with `Scripts/package-release.sh` and publishes
   `NetScanner-<version>.zip`. Never replace a published release, since

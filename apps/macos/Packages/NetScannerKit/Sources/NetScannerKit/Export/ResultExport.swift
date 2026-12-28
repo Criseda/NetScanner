@@ -69,11 +69,20 @@ public enum ResultExport {
             .joined(separator: "\r\n") + "\r\n"
     }
 
-    private static func csvField(_ field: String) -> String {
+    private static func csvField(_ text: String) -> String {
+        let field = withoutFormula(text)
         guard field.contains(where: { $0 == "," || $0 == "\"" || $0.isNewline }) else {
             return field
         }
         return "\"" + field.replacingOccurrences(of: "\"", with: "\"\"") + "\""
+    }
+
+    /// Devices choose their own names, and a spreadsheet runs a cell that
+    /// starts with one of these as a formula. A `'` in front makes it text,
+    /// as in the Windows app (`Csv.cs`).
+    private static func withoutFormula(_ field: String) -> String {
+        guard let first = field.first, "=+-@".contains(first) else { return field }
+        return "'" + field
     }
 
     static func tabSeparated(headers: [String], rows: [[String]]) -> String {
@@ -83,6 +92,6 @@ public enum ResultExport {
     }
 
     private static func tsvField(_ field: String) -> String {
-        String(field.map { $0 == "\t" || $0.isNewline ? " " : $0 })
+        String(withoutFormula(field).map { $0 == "\t" || $0.isNewline ? " " : $0 })
     }
 }

@@ -4,6 +4,9 @@
 
 - The engine, the Windows app and this app now share a version number:
   the same first two numbers mean the same set of features in all three.
+- A device's name can no longer run as a formula when exported or copied
+  rows are opened in a spreadsheet: one that starts with `=`, `+`, `-` or
+  `@` gets a `'` in front, as in the Windows app.
 - Devices have an icon for what they are, such as a router, TV, computer
   or printer, in the list and in the inspector, and this Mac is marked.
   A device NetScanner cannot place has a neutral icon. Search finds kinds

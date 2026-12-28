@@ -76,6 +76,16 @@ struct ExportTests {
         #expect(csv == "A,B\r\n\"x,y\",\"say \"\"hi\"\"\"\r\nplain,\r\n")
     }
 
+    @Test func keepsDeviceNamesFromRunningAsFormulas() {
+        let rows = [["=HYPERLINK(\"x\")", "a=b"], ["+cmd", "-1"], ["@SUM(A1)", ""]]
+        #expect(
+            ResultExport.csv(headers: ["A", "B"], rows: rows)
+                == "A,B\r\n\"'=HYPERLINK(\"\"x\"\")\",a=b\r\n'+cmd,'-1\r\n'@SUM(A1),\r\n")
+        #expect(
+            ResultExport.tabSeparated(headers: ["A", "B"], rows: rows)
+                == "A\tB\n'=HYPERLINK(\"x\")\ta=b\n'+cmd\t'-1\n'@SUM(A1)\t\n")
+    }
+
     @Test func flattensTabsInTSV() {
         #expect(ResultExport.tabSeparated(headers: ["A"], rows: [["a\tb\nc"]]) == "A\na b c\n")
     }
