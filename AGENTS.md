@@ -39,6 +39,9 @@ privileges does not belong here.
   released engine, and its release workflow refuses any other
   (`scripts/engine_version.sh --released`). So the order is: engine,
   then the apps from a commit where the engine has not changed since.
+  An app fix that cannot wait for main's next engine gets a branch
+  `release/<app version>` from the last engine release's tag: bring the
+  fix there by pull request, after main has it, and release from there.
 
 The rest of this file is about the engine.
 

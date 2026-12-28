@@ -133,6 +133,20 @@ jobs:
       # Also builds the engine (Scripts/build-engine.ps1).
       - name: Build the app
         run: msbuild NetScannerDesktop/NetScannerDesktop.csproj /restore /m /nologo /v:m /p:Configuration=Release /p:Platform=x64
+      # As after checking out another commit: a different engine of the same
+      # size, and newer than the one Zig has in its cache.
+      - name: Another commit's engine is replaced
+        shell: powershell
+        run: |
+          $engine = (Resolve-Path NetScannerDesktop/Assets/Tools/ns.exe).Path
+          $right = (Get-FileHash $engine).Hash
+          $bytes = [System.IO.File]::ReadAllBytes($engine)
+          $bytes[$bytes.Length - 1] = $bytes[$bytes.Length - 1] -bxor 1
+          [System.IO.File]::WriteAllBytes($engine, $bytes)
+          $planted = (Get-Item $engine).LastWriteTimeUtc
+          & Scripts/build-engine.ps1
+          if ((Get-FileHash $engine).Hash -ne $right) { throw "The other engine is still there." }
+          if ((Get-Item $engine).LastWriteTimeUtc -le $planted) { throw "MSBuild would not pass the engine on: its date is not newer." }
 
   ci:
     needs: [changes, version, engine, macos, windows]

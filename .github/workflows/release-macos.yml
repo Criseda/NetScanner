@@ -28,11 +28,12 @@ jobs:
           fetch-depth: 0
 
       # The ruleset on main does not cover tags, so a tag could name a
-      # commit that never went through a pull request.
-      - name: Check that the tag is on main
+      # commit that never went through a pull request. A release/ branch is
+      # for a fix that cannot wait for the engine (see the root AGENTS.md).
+      - name: Check that the tag is on main or a release branch
         run: |
-          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
-            echo "::error::$GITHUB_REF_NAME is not on main"
+          if [ -z "$(git branch --remotes --contains "$GITHUB_SHA" --list origin/main 'origin/release/*')" ]; then
+            echo "::error::$GITHUB_REF_NAME is neither on main nor on a release/ branch"
             exit 1
           fi
 

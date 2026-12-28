@@ -31,10 +31,22 @@ try {
 New-Item -ItemType Directory -Force -Path $tools | Out-Null
 $built = Join-Path $prefix "bin\ns.exe"
 $target = Join-Path $tools "ns.exe"
-# Copy only a changed engine: MSBuild then has nothing to redo.
-if (-not (Test-Path $target) -or
-    [System.IO.File]::ReadAllBytes($built).Length -ne (Get-Item $target).Length -or
-    (Get-Item $built).LastWriteTimeUtc -gt (Get-Item $target).LastWriteTimeUtc) {
+
+# Plain .NET instead of Get-FileHash: when MSBuild runs from a PowerShell 7
+# terminal, the Windows PowerShell that runs this script inherits pwsh's
+# PSModulePath and cannot load that cmdlet's module.
+function Get-Sha256([string]$path) {
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try { return [System.BitConverter]::ToString($sha.ComputeHash([System.IO.File]::ReadAllBytes($path))) }
+    finally { $sha.Dispose() }
+}
+
+# Copy only a changed engine: MSBuild then has nothing to redo. Compared by
+# content, since Zig keeps the old date of an engine it takes from its cache,
+# as after checking out an older commit. The copy gets today's date for the
+# same reason: MSBuild passes on only a file newer than the last one.
+if (-not (Test-Path $target) -or (Get-Sha256 $built) -ne (Get-Sha256 $target)) {
     Copy-Item -Path $built -Destination $target -Force
+    [System.IO.File]::SetLastWriteTimeUtc($target, [System.DateTime]::UtcNow)
 }
 Write-Host "Engine: $target"
