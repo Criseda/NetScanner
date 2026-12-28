@@ -297,6 +297,9 @@ zig build            # Build the project
 ./zig-out/bin/ns --help
 ```
 
+Between releases, `ns --version` names the next version and the commit
+it was built from, e.g. `v2.1.0-dev+1a2b3c4`.
+
 ## Testing
 
 ```sh

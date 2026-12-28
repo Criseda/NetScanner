@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- The next version is 2.0.0, a common starting point with the macOS and
+  Windows apps, which moved into this repository: from here on, the same
+  first two numbers mean the same set of features in all three. No
+  option or output is removed.
+- Between releases, `ns --version` names the next version and the commit
+  it was built from (`v2.0.0-dev+1a2b3c4`), so a report about a build
+  from source, or about an app built from one, says which engine it is.
 - `ns -s --resolve --json` says what kind of device each host is
   (`host_detail.kind`: `router`, `tv`, `printer`, ...), from the services
   it announces, its name and its manufacturer, or `null` when it cannot

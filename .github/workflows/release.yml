@@ -16,7 +16,8 @@
 # that. The apps release on their own (release-macos.yml,
 # release-windows.yml).
 # A push that changes no version, or one already released, does
-# nothing. "Run workflow" (on main) runs the same steps again, to
+# nothing, and nor does a "-dev" version, which the engine has between
+# releases. "Run workflow" (on main) runs the same steps again, to
 # retry after a failure.
 name: Release engine
 
@@ -57,12 +58,15 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "tag=v$version" >> "$GITHUB_OUTPUT"
 
-      - name: Skip a version already released
+      - name: Skip a development version, or one already released
         id: new
         env:
           TAG: ${{ steps.version.outputs.tag }}
         run: |
-          if gh release view "$TAG" >/dev/null 2>&1 ||
+          if [ "${TAG%-dev}" != "$TAG" ]; then
+            echo "$TAG is a development version: nothing to release."
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          elif gh release view "$TAG" >/dev/null 2>&1 ||
              git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
             echo "$TAG is already released: nothing to do."
             echo "release=false" >> "$GITHUB_OUTPUT"

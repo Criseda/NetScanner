@@ -57,6 +57,10 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
+      # Users only get engines that went through the engine's own release.
+      - name: Check that the engine is released
+        run: ../../scripts/engine_version.sh --released
+
       - name: Run NetScannerKit tests
         run: swift test --package-path Packages/NetScannerKit
 

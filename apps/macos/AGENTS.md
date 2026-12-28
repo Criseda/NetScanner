@@ -162,7 +162,9 @@ restates them:
 
 - `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION`: the app.
 
-The engine has none here: the app bundles the one of the same commit.
+Raise `CURRENT_PROJECT_VERSION` by one with every release. The engine
+has no version here: the app bundles the one of the same commit, and a
+release needs that engine to be released first (see the root AGENTS.md).
 
 ## Changelog per change
 
@@ -229,8 +231,9 @@ Like the engine, every user-facing change gets an entry under
 - **Homebrew** (now): the `netscanner-app` cask in
   [Criseda/homebrew-tap](https://github.com/Criseda/homebrew-tap), next
   to the `netscanner` formula for the `ns` CLI. Pushing a
-  `macos-v<version>` tag runs `.github/workflows/release-macos.yml`, which checks that the tag
-  is on `main` and matches `MARKETING_VERSION` and a `## <version>` CHANGELOG section,
+  `macos-v<version>` tag runs `.github/workflows/release-macos.yml`, which
+  checks that the tag is on `main` and matches `MARKETING_VERSION` and a
+  `## <version>` CHANGELOG section, and that the engine is released,
   builds with `Scripts/package-release.sh` and publishes
   `NetScanner-<version>.zip`. Never replace a published release, since
   the cask pins its checksum: a mistake needs a new version. Within a day the tap's daily Bump

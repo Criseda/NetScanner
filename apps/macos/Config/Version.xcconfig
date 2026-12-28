@@ -4,5 +4,5 @@
 // one built from the same commit (Scripts/build-engine.sh).
 
 // The app release (CFBundleShortVersionString / CFBundleVersion).
-MARKETING_VERSION = 0.2.0
-CURRENT_PROJECT_VERSION = 2
+MARKETING_VERSION = 2.0.0
+CURRENT_PROJECT_VERSION = 3

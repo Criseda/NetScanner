@@ -22,6 +22,8 @@ while IFS= read -r file; do
         *.md | docs/* | LICENSE | apps/*/LICENSE*) ;;
         apps/macos/*) macos=true ;;
         apps/windows/*) windows=true ;;
+        # Tests and benchmarks of the engine: no app is built from them.
+        tests/* | docker/* | .dockerignore | scripts/bench.py | scripts/macos_check.sh) engine=true ;;
         # The engine, the shared example output, CI itself, and anything
         # new: both apps are built from the engine.
         *) engine=true macos=true windows=true ;;

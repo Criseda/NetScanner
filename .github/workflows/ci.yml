@@ -43,6 +43,16 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: scripts/changed_parts.sh "$BASE" | tee -a "$GITHUB_OUTPUT"
 
+  version:
+    name: engine version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the tags, too
+      - name: An engine that changed since its release must not carry its version
+        run: scripts/engine_version.sh
+
   engine:
     name: engine (${{ matrix.os }})
     needs: changes
@@ -125,7 +135,7 @@ jobs:
         run: msbuild NetScannerDesktop/NetScannerDesktop.csproj /restore /m /nologo /v:m /p:Configuration=Release /p:Platform=x64
 
   ci:
-    needs: [changes, engine, macos, windows]
+    needs: [changes, version, engine, macos, windows]
     if: always()
     runs-on: ubuntu-latest
     steps:

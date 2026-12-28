@@ -16,10 +16,11 @@ privileges does not belong here.
 - **Both apps bundle the engine of the same commit.** There is no
   engine version to pin. After an engine change, rebuild the app to see
   it: `make run-mac`, or any build of the Windows app.
-- **A change to `--json` output is one pull request:** the engine, its
-  description in `docs/README.md`, the example in `protocol/` that all
-  three test suites read, and each app that can be worked on now. Fields
-  and ids are only ever added, never renamed.
+- **A change to `--json` output is one pull request:** the engine
+  (every event is in `src/core/events.zig`), its description in
+  `docs/README.md`, the examples in `protocol/` that all three test
+  suites read, and each app that can be worked on now. Fields and ids
+  are only ever added, never renamed.
 - **One machine cannot test everything.** The macOS app needs a Mac and
   the Windows app a PC. Do your half, and record the other in
   [docs/features.md](docs/features.md). Never write that something works
@@ -32,6 +33,12 @@ privileges does not belong here.
   number is that product's own fixes. A product that does not have the
   2.1 features yet stays on 2.0.x, and may skip a number to catch up.
   Tags are `v2.1.0` for the engine, `macos-v2.1.0` and `windows-v2.1.0`.
+  2.0.0 is where all three start: the features each had when the apps
+  moved in here.
+- **The engine is released first.** An app is only released with a
+  released engine, and its release workflow refuses any other
+  (`scripts/engine_version.sh --released`). So the order is: engine,
+  then the apps from a commit where the engine has not changed since.
 
 The rest of this file is about the engine.
 
@@ -51,8 +58,14 @@ The rest of this file is about the engine.
 
 ## Releasing
 
-A release is a PR: bump `.version` in `build.zig.zon` (`ns --version`
-reads it) and the version badges in `README.md` and `docs/README.md`,
+Between releases, `.version` in `build.zig.zon` is the next version
+with `-dev` (`2.1.0-dev`), and `ns --version` adds the commit
+(`v2.1.0-dev+1a2b3c4`). The first change to the engine after a release
+moves it there; CI fails until it does, or two different engines would
+share a version.
+
+A release is a PR: take `-dev` off `.version` in `build.zig.zon`, set the
+version badges in `README.md` and `docs/README.md`,
 and turn `## Unreleased` in `CHANGELOG.md` into the version's section
 (`## vX.Y.Z`). Benchmark against the previous release on Linux, macOS
 and Windows, and record the differences in the CHANGELOG.
@@ -63,7 +76,7 @@ the CHANGELOG section and the badges, builds and signs all five
 binaries on a macOS runner, runs the tests and
 `scripts/macos_check.sh` on them, and publishes `vX.Y.Z` at the merge
 commit with the CHANGELOG section as its notes and a zip per
-platform. If it fails, fix the cause on main and press "Run workflow"
+platform. A `-dev` version is never released. If it fails, fix the cause on main and press "Run workflow"
 on the Release engine workflow (it skips a version already released).
 
 ## Changelog per change

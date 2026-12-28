@@ -13,6 +13,8 @@ like Microsoft did.
 - **Words.** A thing has one name in both apps, apart from the spelling
   of titles (Title Case on macOS, sentence case on Windows).
 - **Exported data:** the same columns, in the same order.
+- **Version numbers:** the first two numbers mean the same set of
+  features on the engine, macOS and Windows. All three start at 2.0.0.
 - **What a scan means.** That comes from the engine and is never worked
   out in an app.
 
