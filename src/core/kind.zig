@@ -272,7 +272,11 @@ fn fromHostname(hostname: []const u8) ?Kind {
     const name = hostname[0..end];
     // Whole words, or "philipadams" would be an iPad.
     var words = std.mem.tokenizeAny(u8, name, "-_ ");
-    while (words.next()) |word| {
+    var first = true;
+    while (words.next()) |word| : (first = false) {
+        // "Annas-Mac-mini", but not "mac-001122", a name some routers
+        // make up from a MAC address.
+        if (!first and std.ascii.eqlIgnoreCase(word, "Mac")) return .computer;
         for (name_words) |sign| {
             if (std.ascii.eqlIgnoreCase(word, sign[0])) return sign[1];
         }

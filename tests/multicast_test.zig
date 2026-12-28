@@ -71,6 +71,14 @@ test "hostName reads the owner of the sender's address record" {
     try std.testing.expect(multicast.hostName(packet, .{ 192, 168, 1, 21 }, &out) == null);
 }
 
+test "hostName takes no address for a name" {
+    // "10-0-0-1.local A 10.0.0.1", as some smart TVs' software answers.
+    const packet = header(0, 1, 0) ++ [_]u8{8} ++ "10-0-0-1" ++ [_]u8{5} ++ "local" ++ [_]u8{0} ++
+        [_]u8{ 0, 1, 0, 1, 0, 0, 0, 120, 0, 4, 10, 0, 0, 1 };
+    var out: [256]u8 = undefined;
+    try std.testing.expect(multicast.hostName(packet, .{ 10, 0, 0, 1 }, &out) == null);
+}
+
 test "hostName rejects malformed and hostile names" {
     var out: [256]u8 = undefined;
     const from = [4]u8{ 10, 0, 0, 1 };
@@ -156,7 +164,8 @@ test "Attributes reads what a reply says of its services" {
 
 test "model_queries ask who casts and who takes AirPlay" {
     for (multicast.model_queries, [_][]const u8{ "_googlecast", "_airplay" }) |query, service| {
-        try std.testing.expect(std.mem.indexOf(u8, query, service) != null);
-        try std.testing.expect(std.mem.endsWith(u8, query, "\x05local\x00\x00\x0c\x00\x01"));
+        try std.testing.expect(std.mem.startsWith(u8, query.service, service));
+        try std.testing.expect(std.mem.indexOf(u8, query.packet, service) != null);
+        try std.testing.expect(std.mem.endsWith(u8, query.packet, "\x05local\x00\x00\x0c\x00\x01"));
     }
 }

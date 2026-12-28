@@ -108,6 +108,8 @@ test "SSDP replies" {
 test "hostnames" {
     try expectNamed(.phone, "Annas-iPhone.local", null);
     try expectNamed(.computer, "DESKTOP-4F2K9QX", null);
+    try expectNamed(.computer, "Annas-Mac-mini", null);
+    try expectNamed(null, "mac-001122", null);
     for ([_][]const u8{ "BRW0123456789AB", "brn0123456789ab.lan", "NPI1A2B3C", "EPSON1A2B3C" }) |name| {
         try expectNamed(.printer, name, null);
     }

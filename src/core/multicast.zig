@@ -21,10 +21,11 @@ pub const services_query = dnsQuery(0x4E53, &.{ "_services", "_dns-sd", "_udp", 
 
 /// Who casts, and who takes AirPlay? The answers carry the device's
 /// model, which the list of service types does not (see kind.zig).
-pub const model_queries = [_][]const u8{
-    dnsQuery(0x4E55, &.{ "_googlecast", "_tcp", "local" }, DNS_TYPE_PTR),
-    dnsQuery(0x4E56, &.{ "_airplay", "_tcp", "local" }, DNS_TYPE_PTR),
+pub const model_queries = [_]ModelQuery{
+    .{ .service = "_googlecast._tcp.local", .packet = dnsQuery(0x4E55, &.{ "_googlecast", "_tcp", "local" }, DNS_TYPE_PTR) },
+    .{ .service = "_airplay._tcp.local", .packet = dnsQuery(0x4E56, &.{ "_airplay", "_tcp", "local" }, DNS_TYPE_PTR) },
 };
+const ModelQuery = struct { service: []const u8, packet: []const u8 };
 
 /// SSDP search for everything (UPnP Device Architecture 1.1, 1.3.2).
 /// MX 1 lets devices spread their answers over at most a second, which
@@ -97,7 +98,8 @@ pub fn classify(data: []const u8) ?Kind {
 /// `out` (e.g. "printer.local"): the answer to a reverse query for it
 /// ("d.c.b.a.in-addr.arpa PTR name") if there is one, otherwise the
 /// owner of an address record pointing at it ("name A from"). Null when
-/// the reply names nobody at that address, or is malformed.
+/// the reply names nobody at that address, or is malformed. The address
+/// itself written as a name ("192-168-1-10.local") is no name either.
 pub fn hostName(packet: []const u8, from: [4]u8, out: *[256]u8) ?[]const u8 {
     var reverse_buf: [32]u8 = undefined;
     const reverse = std.fmt.bufPrint(&reverse_buf, "{d}.{d}.{d}.{d}.in-addr.arpa", .{ from[3], from[2], from[1], from[0] }) catch unreachable;
@@ -109,7 +111,8 @@ pub fn hostName(packet: []const u8, from: [4]u8, out: *[256]u8) ?[]const u8 {
         if (record.rtype == DNS_TYPE_PTR) {
             const owner = decodeName(packet, record.owner, &owner_buf) orelse continue;
             if (!std.ascii.eqlIgnoreCase(owner, reverse)) continue;
-            return decodeName(packet, record.rdata, out);
+            const name = decodeName(packet, record.rdata, out) orelse return null;
+            return if (isAddressName(name, from)) null else name;
         }
         if (record.rtype == DNS_TYPE_A and record.rdlen == 4 and by_address == null and
             std.mem.eql(u8, packet[record.rdata..][0..4], &from))
@@ -117,7 +120,15 @@ pub fn hostName(packet: []const u8, from: [4]u8, out: *[256]u8) ?[]const u8 {
             by_address = decodeName(packet, record.owner, out);
         }
     }
-    return by_address;
+    const name = by_address orelse return null;
+    return if (isAddressName(name, from)) null else name;
+}
+
+fn isAddressName(name: []const u8, ip: [4]u8) bool {
+    var buf: [15]u8 = undefined;
+    const dashed = std.fmt.bufPrint(&buf, "{d}-{d}-{d}-{d}", .{ ip[0], ip[1], ip[2], ip[3] }) catch unreachable;
+    const end = std.mem.findScalar(u8, name, '.') orelse name.len;
+    return std.mem.eql(u8, name[0..end], dashed);
 }
 
 /// The service types an mDNS reply lists in answer to `services_query`
