@@ -12,7 +12,9 @@
 - `ns -s --resolve --json` says what kind of device each host is
   (`host_detail.kind`: `router`, `tv`, `printer`, ...), from the services
   it announces, its name, its manufacturer and the model it gives for
-  Google Cast or AirPlay, or `null` when it cannot tell. Asking for the
+  Google Cast or AirPlay, or `null` when it cannot tell. A model a host
+  answers with for another, as a Bonjour Sleep Proxy does for a sleeping
+  Mac, does not count for it. Asking for the
   model takes two more multicast queries with `--resolve`, and no
   waiting. macOS, Wi-Fi, a home /23, against the same engine without the
   model and with fewer manufacturers (12 runs each, random order): 37 of
