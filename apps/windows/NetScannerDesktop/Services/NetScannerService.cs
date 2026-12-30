@@ -199,7 +199,7 @@ public sealed class NetScannerService : INetScannerService
             arguments,
             line => HandleStdout(line, stdoutParser, rawLog, logLine, Handle),
             // Diagnostics only; errors are still recognised by their prefix.
-            line => { rawLog.AppendLine(line); logLine?.Report(line); Handle(stderrParser.Parse(line) as EngineErrorEvent); },
+            line => { Append(rawLog, line); logLine?.Report(line); Handle(stderrParser.Parse(line) as EngineErrorEvent); },
             cancellationToken);
 
         if (engineError is not null)
@@ -287,7 +287,7 @@ public sealed class NetScannerService : INetScannerService
             exePath,
             arguments,
             line => HandleStdout(line, stdoutParser, rawLog, logLine, Handle),
-            line => { rawLog.AppendLine(line); logLine?.Report(line); Handle(stderrParser.Parse(line) as EngineErrorEvent); },
+            line => { Append(rawLog, line); logLine?.Report(line); Handle(stderrParser.Parse(line) as EngineErrorEvent); },
             cancellationToken);
 
         if (engineError is not null)
@@ -314,11 +314,20 @@ public sealed class NetScannerService : INetScannerService
         EngineEvent? e = parser.Parse(line);
         if (e is not ProgressEvent)
         {
-            rawLog.AppendLine(line);
+            Append(rawLog, line);
             logLine?.Report(line);
         }
 
         handle(e);
+    }
+
+    /// <summary>Adds a line to the log, which stdout and stderr write from their own threads.</summary>
+    private static void Append(StringBuilder log, string line)
+    {
+        lock (log)
+        {
+            log.AppendLine(line);
+        }
     }
 
     /// <summary>

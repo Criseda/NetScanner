@@ -62,8 +62,10 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [InstallDelete]
 ; Upgrades replace the whole app folder, so files dropped by a newer
-; build never linger next to the new ones.
-Type: filesandordirs; Name: "{app}\*"
+; build never linger next to the new ones. Only in NetScanner's own
+; folder: the user chooses where to install, and may choose one that holds
+; other files.
+Type: filesandordirs; Name: "{app}\*"; Check: IsNetScannerFolder
 ; Engines self-installed by app versions before 1.2. The app now only runs
 ; the ns.exe it ships with.
 Type: filesandordirs; Name: "{localappdata}\NetScanner\Tools"
@@ -80,3 +82,12 @@ Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags
 
 ; Settings and scan history live in
 ; %LOCALAPPDATA%\NetScanner and are kept on uninstall, like most apps.
+
+[Code]
+// True when the folder holds an earlier NetScanner and is named for it, so
+// emptying it cannot take anything else along.
+function IsNetScannerFolder: Boolean;
+begin
+  Result := (CompareText(ExtractFileName(RemoveBackslashUnlessRoot(ExpandConstant('{app}'))), '{#AppName}') = 0)
+    and FileExists(ExpandConstant('{app}\{#AppExe}'));
+end;

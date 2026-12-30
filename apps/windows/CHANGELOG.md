@@ -14,6 +14,10 @@
   the menu key).
 - Screen readers name a row by its host or port instead of reading out
   the app's internal data.
+- The installer no longer deletes other files in the folder it installs
+  into: it only empties NetScanner's own folder before an upgrade.
+- A CSV export that cannot be written shows an error instead of closing
+  the app.
 
 Notes for 1.3.0 and older are in the
 [old repository](https://github.com/Criseda/NetScannerDesktop/releases).

@@ -19,7 +19,8 @@ under tags that start with `windows-v` (1.3.0 and older are in the
   `NetScanner\NetScannerDesktop.exe`.
 
 Both include everything they need (no .NET or Windows App Runtime install)
-and run on Windows 10 1809+ and Windows 11, x64 or ARM64 (via emulation).
+and run on x64 with Windows 10 1809+ or Windows 11, and on ARM64 with
+Windows 11 (through its x64 emulation).
 The downloads are not code-signed yet, so Windows SmartScreen may show
 "Windows protected your PC": choose **More info > Run anyway**. Checksums
 are in `SHA256SUMS.txt` on each release.

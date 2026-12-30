@@ -23,5 +23,6 @@
 		<WindowsAppSdkVersion>1.8.260804001</WindowsAppSdkVersion>
 		<WindowsSdkBuildToolsVersion>10.0.26100.9169</WindowsSdkBuildToolsVersion>
 		<CommunityToolkitMvvmVersion>8.4.2</CommunityToolkitMvvmVersion>
+		<CommunityToolkitSettingsControlsVersion>8.2.251219</CommunityToolkitSettingsControlsVersion>
 	</PropertyGroup>
 </Project>

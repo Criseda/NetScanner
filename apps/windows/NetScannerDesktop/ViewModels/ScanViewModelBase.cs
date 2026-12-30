@@ -294,9 +294,19 @@ public abstract partial class ScanViewModelBase : ObservableObject
     /// <summary>Saves via the view's picker, falling back to Documents\NetScanner.</summary>
     protected async Task SaveCsvAsync(string name, string csv, string what)
     {
-        string? path = SaveFileAsync is not null
-            ? await SaveFileAsync(name, ".csv", csv)
-            : await ResultExporter.SaveTextAsync(name, ".csv", csv);
+        string? path;
+        try
+        {
+            path = SaveFileAsync is not null
+                ? await SaveFileAsync(name, ".csv", csv)
+                : await ResultExporter.SaveTextAsync(name, ".csv", csv);
+        }
+        catch (Exception ex)
+        {
+            // The fallback folder can be read-only or protected too.
+            ShowNotice($"Couldn’t save the export: {ex.Message}", InfoBarSeverity.Error);
+            return;
+        }
 
         StatusText = path is null ? "Export cancelled." : $"Saved {what} to {path}.";
     }

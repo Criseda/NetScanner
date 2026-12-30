@@ -33,6 +33,14 @@ jobs:
         with:
           # A release builds what was released.
           ref: ${{ github.event.release.tag_name || github.ref }}
+          fetch-depth: 0 # the tags, too
+
+      - name: Check that the engine is released
+        # An upload for the Store releases the app, so it takes only a
+        # released engine. A pull request just checks that it still packages.
+        if: github.event_name != 'pull_request'
+        shell: bash
+        run: ../../scripts/engine_version.sh --released
 
       - uses: actions/setup-dotnet@v4
         with:
