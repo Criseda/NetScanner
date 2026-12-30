@@ -15,6 +15,10 @@ layout, versions, release steps and Store notes.
   the WinUI-free sources in directly, so keep parsing, validation,
   sorting and export free of `Microsoft.UI.*` and `Windows.*`.
 - **Build:** Visual Studio's MSBuild, not `dotnet build` (see README).
+- **Icon:** `docs/assets/icon.svg` is the one icon of all three products,
+  and `icon-small.svg` its drawing for the smallest sizes. After changing
+  them, run `Scripts/make-images.swift` on a Mac for `AppIcon.ico` and the
+  Store images, and change the Mac app's `AppIcon.icon` to match.
 - `Directory.Build.props` holds every version. Only the headings in
   `CHANGELOG.md` restate one.
 - Every user-facing change gets an entry in [CHANGELOG.md](CHANGELOG.md)

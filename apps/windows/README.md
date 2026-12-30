@@ -1,3 +1,5 @@
+<img src="../../docs/assets/icon.svg" width="96" alt="">
+
 # NetScanner for Windows
 
 WinUI 3 frontend for the [NetScanner](../../README.md) engine at the top

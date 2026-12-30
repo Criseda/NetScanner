@@ -1,8 +1,8 @@
 {
   "fill" : {
     "linear-gradient" : [
-      "display-p3:0.16000,0.56000,1.00000,1.00000",
-      "display-p3:0.04000,0.22000,0.70000,1.00000"
+      "srgb:0.16471,0.58431,1.00000,1.00000",
+      "srgb:0.03922,0.24706,0.75294,1.00000"
     ]
   },
   "groups" : [
@@ -10,13 +10,40 @@
       "layers" : [
         {
           "glass" : true,
-          "image-name" : "nodes.svg",
-          "name" : "nodes"
+          "image-name" : "found.svg",
+          "name" : "found"
         },
         {
           "glass" : true,
-          "image-name" : "rings.svg",
-          "name" : "rings"
+          "image-name" : "network.svg",
+          "name" : "network",
+          "fill-specializations" : [
+            {
+              "appearance" : "dark",
+              "value" : {
+                "linear-gradient" : [
+                  "srgb:0.45098,0.74118,1.00000,1.00000",
+                  "srgb:0.16471,0.50196,1.00000,1.00000"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "glass" : true,
+          "image-name" : "frame.svg",
+          "name" : "frame",
+          "fill-specializations" : [
+            {
+              "appearance" : "dark",
+              "value" : {
+                "linear-gradient" : [
+                  "srgb:0.45098,0.74118,1.00000,1.00000",
+                  "srgb:0.16471,0.50196,1.00000,1.00000"
+                ]
+              }
+            }
+          ]
         }
       ],
       "shadow" : {
@@ -24,7 +51,7 @@
         "opacity" : 0.5
       },
       "translucency" : {
-        "enabled" : true,
+        "enabled" : false,
         "value" : 0.4
       }
     }
