@@ -32,7 +32,11 @@
   (0.714s); a home /23 (24 each) 45.2 -> 45.1 hosts a run, 1.938s
   (1.961s) -> 1.956s (1.984s), and the slow phone's name in 2 -> 24 of
   the runs. Over all 50 pairs on the /23 the hosts found do not differ
-  beyond chance. Not measured on Linux, Windows or far networks.
+  beyond chance. Windows 11 (wired), a home /24, about 115 runs each in
+  random order: 0.757s -> 0.762s, with about one run in 15 a second
+  slower on both sides, when Windows' neighbor entries expire; 12 hosts
+  and 7 names either way, and 7 -> 8 kinds (36 runs each). Not measured
+  on Linux, far networks, or a routed range from Windows.
 - On macOS, a port scan opens with 256 connects in flight, as on Linux
   and Windows, instead of 128. A far host's scan takes a few round
   trips of the window, which doubles each one, so a 1-1024 scan of a
