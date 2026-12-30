@@ -104,8 +104,8 @@
   0.819s (1.573s), 12 hosts every run, the p90s one slow run each way.
   Same hosts, names, MACs and vendors in every output mode.
 - The whole release against v1.8.0, ReleaseFast, interleaved in random
-  order, medians (p90). Every run found every port and the same hosts.
-  Windows 11 (wired), 10 each: loopback 1-65535 2.397s (2.464s) ->
+  order, medians (p90). Windows and Linux found every port and the same hosts in
+  every run. Windows 11 (wired), 10 each: loopback 1-65535 2.397s (2.464s) ->
   2.397s (2.436s), the router 1-1024 0.716s (0.731s) -> 0.710s (0.724s),
   `-s --resolve` of a home /24 0.818s (1.564s) -> 0.826s (1.463s), with
   7 named hosts instead of 6. Linux (Docker lab, x86_64), 12 each: every
@@ -115,6 +115,17 @@
   `--resolve`, scans 6 s apart, 0.667s -> 0.625s (9 each). Scans 0.3 s
   apart are up to 0.1 s slower, probably because Linux hosts limit how
   often they refuse a name query, and the lookup then waits it out.
+  M3 Pro (macOS 27.3, Wi-Fi), signed: loopback 1-65535 0.383s (0.460s)
+  -> 0.377s (0.486s) and the router 1-1024 0.687s (0.873s) -> 0.664s
+  (0.709s), 12 each, every port in every run; `-s` of a home /23 1.531s
+  (1.534s) -> 1.530s (1.538s) and with `--resolve` 1.984s (2.165s) ->
+  1.982s (2.033s), 16 each, about 46 hosts a run on both sides, with 9
+  named instead of 8 and 36 kinds; `-s --resolve` of a /24 behind a
+  router 0.730s (0.804s) -> 0.729s (0.754s), 12 each, the same 10 hosts
+  every run, with 6 names instead of 5 and 5 kinds. A 1-1024 scan of an
+  internet address that answered nothing took 2.029s (2.030s) -> 1.530s
+  (1.532s), 12 each. A far host with open ports was not measured this
+  time: scanme.nmap.org did not answer.
 
 ## v1.8.0
 
