@@ -7,6 +7,13 @@
 - Port scans cover all 65,535 ports by default, and a wide range no
   longer asks first. With a fixed timeout per port, the app asks when the
   scan could take more than a minute.
+- A cancelled or failed scan no longer says that nothing was found. After
+  a cancelled port scan, the page could claim that every port of the host
+  scanned before it was closed, and Copy and Export named that host.
+- The menu of a row in either table opens from the keyboard (Shift+F10 or
+  the menu key).
+- Screen readers name a row by its host or port instead of reading out
+  the app's internal data.
 
 Notes for 1.3.0 and older are in the
 [old repository](https://github.com/Criseda/NetScannerDesktop/releases).

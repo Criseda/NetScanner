@@ -97,6 +97,12 @@ public sealed partial class HostResult : ObservableObject
 
     private string PortsSummaryForTable => OpenPorts is null ? string.Empty : OpenPorts.Count > 0 ? PortsDetail : "None open";
 
+    /// <summary>
+    /// The row's name for screen readers: a ListView names a row after its
+    /// item, which would otherwise read out the class name.
+    /// </summary>
+    public override string ToString() => DisplayName;
+
     public HostResult(string ipAddress, string source, DateTime foundAt)
     {
         IpAddress = ipAddress;

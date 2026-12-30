@@ -373,6 +373,7 @@
                             SelectionMode="Single"
                             DoubleTapped="HostsList_DoubleTapped"
                             KeyDown="HostsList_KeyDown"
+                            ContextRequested="Rows_ContextRequested"
                             AutomationProperties.Name="Discovered hosts">
                             <ListView.ItemTemplate>
                                 <DataTemplate x:DataType="models:HostResult">

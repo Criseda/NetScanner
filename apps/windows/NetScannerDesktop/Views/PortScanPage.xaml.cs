@@ -127,6 +127,9 @@ public sealed partial class PortScanPage : Page, IResponsivePage
         }
     }
 
+    private void Rows_ContextRequested(UIElement sender, ContextRequestedEventArgs e) =>
+        PageHelpers.OpenRowMenu(e);
+
     private void PortsList_KeyDown(object sender, KeyRoutedEventArgs e)
     {
         if (PageHelpers.IsCopyShortcut(e) && PortsList.SelectedItem is PortResult port)

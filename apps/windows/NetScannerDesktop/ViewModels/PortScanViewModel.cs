@@ -141,8 +141,14 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
 
     // Empty state ------------------------------------------------------------
 
-    /// <summary>The host the shown results belong to (a finished scan or history); null before any.</summary>
+    /// <summary>
+    /// The host the listed ports belong to, from the moment its scan starts
+    /// (or its history is loaded); null before any.
+    /// </summary>
     private string? resultTarget;
+
+    /// <summary>How the scan of <see cref="resultTarget"/> ended; null while it runs.</summary>
+    private ScanOutcome? resultOutcome;
 
     public bool ShowEmptyState => !IsScanning && VisiblePorts.Count == 0;
 
@@ -152,13 +158,23 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
 
     public string EmptyStateTitle => IsFilteredOut ? "No matching ports"
         : resultTarget is null ? "Ready to scan ports"
-        : "No open ports found";
+        : resultOutcome switch
+        {
+            ScanOutcome.Cancelled => "Scan cancelled",
+            ScanOutcome.Failed => "Scan failed",
+            _ => "No open ports found",
+        };
 
     public string EmptyStateMessage => IsFilteredOut
         ? $"None of the {PortCountTitle} match “{FilterText.Trim()}”."
         : resultTarget is null
             ? "Enter a host, or pick one from Discovery, to probe it for open TCP services."
-            : $"Every port scanned on {resultTarget} was closed or filtered. Try a wider range, or a longer timeout on slow links.";
+            : resultOutcome switch
+            {
+                ScanOutcome.Cancelled => $"The scan of {resultTarget} stopped before it found an open port. Press Scan to run it again.",
+                ScanOutcome.Failed => $"The scan of {resultTarget} could not finish. Press Scan to try again.",
+                _ => $"Every port scanned on {resultTarget} was closed or filtered. Try a wider range, or a longer timeout on slow links.",
+            };
 
     private void NotifyEmptyStateChanged()
     {
@@ -242,6 +258,8 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
 
         ClearPorts();
         string target = IpAddress.Trim();
+        resultTarget = target;
+        resultOutcome = null;
         string range = $"{start}-{end}";
         AppSettings.SetString(AppSettings.PortIp, target);
         AppSettings.SetString(AppSettings.PortRange, range);
@@ -255,7 +273,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
             RefreshProgress();
         });
 
-        await RunScanAsync(
+        resultOutcome = await RunScanAsync(
             elapsed => CurrentProgress is null
                 ? $"Scanning {target} • {FormatElapsed(elapsed)} • {PortCountTitle}…"
                 : $"Scanning {target} • {ProgressStatusPart(withRemaining: true)} • {FormatElapsed(elapsed)} • {PortCountTitle}…",
@@ -265,7 +283,6 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
                     target, start, end, portProgress, new Progress<string>(AppendLogLine), token, timeout,
                     new Progress<ScanProgress>(ReportScanProgress));
 
-                resultTarget = target;
                 string total = FormatElapsed(stopwatch.Elapsed);
                 StatusText = result.OpenPorts.Count == 0
                     ? $"No open ports on {target} ({range}, {total})."
@@ -366,6 +383,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
             }
 
             resultTarget = cleanIp;
+            resultOutcome = ScanOutcome.Finished;
             StatusText = $"Showing the scan from {history.ScannedAt:g}. Press Scan to refresh.";
         }
         else

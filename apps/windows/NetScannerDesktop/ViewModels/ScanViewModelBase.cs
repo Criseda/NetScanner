@@ -141,7 +141,7 @@ public abstract partial class ScanViewModelBase : ObservableObject
     /// <see cref="RefreshProgress"/>), and turns cancellation and failures
     /// into a status line / error notice.
     /// </summary>
-    protected async Task RunScanAsync(
+    protected async Task<ScanOutcome> RunScanAsync(
         Func<TimeSpan, string> progressStatus,
         Func<CancellationToken, Stopwatch, Task> scan,
         Func<TimeSpan, string> cancelledStatus)
@@ -166,16 +166,19 @@ public abstract partial class ScanViewModelBase : ObservableObject
         try
         {
             await scan(cts.Token, stopwatch);
+            return ScanOutcome.Finished;
         }
         catch (OperationCanceledException)
         {
             // CurrentProgress still holds where it stopped.
             StatusText = cancelledStatus(stopwatch.Elapsed);
+            return ScanOutcome.Cancelled;
         }
         catch (Exception ex)
         {
             ShowNotice(ex.Message, InfoBarSeverity.Error);
             StatusText = "Scan failed.";
+            return ScanOutcome.Failed;
         }
         finally
         {

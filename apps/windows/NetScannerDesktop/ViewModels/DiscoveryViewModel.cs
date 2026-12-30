@@ -23,8 +23,8 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
     private readonly Dictionary<string, HostResult> hostsByIp = new();
     private readonly FilteredSortedView<HostResult> hostView = new(ByIp);
 
-    /// <summary>True once a scan has finished (or been cancelled) this session.</summary>
-    private bool hasScanned;
+    /// <summary>How the last scan of this session ended; null before any.</summary>
+    private ScanOutcome? lastScan;
 
     /// <summary>Above this many hosts the UI asks for confirmation.</summary>
     public const long LargeScanConfirmThreshold = 4096;
@@ -227,17 +227,25 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
 
     private bool IsFilteredOut => HostCount > 0;
 
-    public string EmptyStateGlyph => IsFilteredOut ? "" : hasScanned ? "" : "";
+    public string EmptyStateGlyph => IsFilteredOut ? "" : lastScan is null ? "" : "";
 
-    public string EmptyStateTitle => IsFilteredOut ? "No matching hosts"
-        : hasScanned ? "No hosts found"
-        : "Ready to discover hosts";
+    public string EmptyStateTitle => IsFilteredOut ? "No matching hosts" : lastScan switch
+    {
+        null => "Ready to discover hosts",
+        ScanOutcome.Cancelled => "Scan cancelled",
+        ScanOutcome.Failed => "Scan failed",
+        _ => "No hosts found",
+    };
 
     public string EmptyStateMessage => IsFilteredOut
         ? $"None of the {HostCountTitle} match “{FilterText.Trim()}”."
-        : hasScanned
-            ? "Nothing answered on this subnet. Check the subnet, or try the ICMP ping method."
-            : "Pick or enter a subnet and press Scan to find live devices on your network.";
+        : lastScan switch
+        {
+            null => "Pick or enter a subnet and press Scan to find live devices on your network.",
+            ScanOutcome.Cancelled => "It stopped before any host was found. Press Scan to run it again.",
+            ScanOutcome.Failed => "It could not finish. Press Scan to try again.",
+            _ => "Nothing answered on this subnet. Check the subnet, or try the ICMP ping method.",
+        };
 
     private void NotifyEmptyStateChanged()
     {
@@ -287,7 +295,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         OnPropertyChanged(nameof(HostEstimateText));
         OnPropertyChanged(nameof(SubnetErrorText));
         OnPropertyChanged(nameof(HasSubnetError));
-        if (!IsScanning && !hasScanned)
+        if (!IsScanning && lastScan is null)
         {
             StatusText = IdleStatus();
         }
@@ -412,6 +420,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         }
 
         ClearHosts();
+        lastScan = null;
         AppSettings.SetString(AppSettings.DiscoverySubnet, target);
         AppSettings.PushRecent(AppSettings.DiscoveryRecent, target);
         UpdateSuggestions(string.Empty);
@@ -432,7 +441,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
             }
         });
 
-        await RunScanAsync(
+        lastScan = await RunScanAsync(
             elapsed => ScanningStatus(target, elapsed),
             async (token, stopwatch) =>
             {
@@ -448,8 +457,6 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
             elapsed => CurrentProgress is { } at
                 ? $"Cancelled after {FormatElapsed(elapsed)}, {PhaseName(at.Phase)} at {at.Text} — {HostCountTitle} found."
                 : $"Cancelled after {FormatElapsed(elapsed)} — {HostCountTitle} found.");
-
-        hasScanned = true;
 
         // Names arrive after the sweep; filter and "Sort by name" need them.
         hostView.Refresh();

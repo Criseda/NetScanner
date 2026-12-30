@@ -329,6 +329,7 @@
                             SelectionMode="Single"
                             DoubleTapped="PortsList_DoubleTapped"
                             KeyDown="PortsList_KeyDown"
+                            ContextRequested="Rows_ContextRequested"
                             AutomationProperties.Name="Open ports">
                             <ListView.ItemTemplate>
                                 <DataTemplate x:DataType="models:PortResult">

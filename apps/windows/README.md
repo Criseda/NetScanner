@@ -93,7 +93,8 @@ falls back to reading the text output of v1.1–v1.2 engines.
 ## Develop
 
 Open `NetScannerDesktop.sln` in Visual Studio (2022 17.13+ or newer, with
-the .NET and Windows App SDK workloads) and press F5 — that builds the
+the .NET and Windows App SDK workloads), with [Zig](https://ziglang.org)
+0.17 on the PATH, and press F5 — that builds the
 app, builds `ns.exe`, and deploys the MSIX package.
 
 Command line (Visual Studio's MSBuild, not plain `dotnet build`, which
@@ -117,7 +118,7 @@ so bump it deliberately.
 
 ## Layout
 
-- `Directory.Build.props` — app, engine and shared package versions
+- `Directory.Build.props` — app and shared package versions
 - `Scripts/build-engine.ps1` — builds `ns.exe` from this repository
 - `Scripts/build-release.ps1` — installer and portable zip
 - `Scripts/build-store.ps1` — Microsoft Store upload (`.msixupload`)

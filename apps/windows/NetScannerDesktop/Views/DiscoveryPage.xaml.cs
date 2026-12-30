@@ -111,6 +111,9 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
         }
     }
 
+    private void Rows_ContextRequested(UIElement sender, ContextRequestedEventArgs e) =>
+        PageHelpers.OpenRowMenu(e);
+
     private void HostsList_KeyDown(object sender, KeyRoutedEventArgs e)
     {
         if (PageHelpers.IsCopyShortcut(e) && HostsList.SelectedItem is HostResult host)

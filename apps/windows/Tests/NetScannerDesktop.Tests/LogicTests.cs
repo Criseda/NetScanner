@@ -434,3 +434,24 @@ public class TableSortTests
         Assert.Equal("", TableSort.Glyph("name", "ip", descending: false));
     }
 }
+
+/// <summary>A ListView names each row after its item, for screen readers.</summary>
+public class RowNameTests
+{
+    [Fact]
+    public void A_host_row_is_named_by_its_name_or_address()
+    {
+        var host = new HostResult("192.168.1.10", "TCP", DateTime.Now);
+        Assert.Equal("192.168.1.10", host.ToString());
+
+        host.Hostname = "nas-storage";
+        Assert.Equal("nas-storage", host.ToString());
+    }
+
+    [Fact]
+    public void A_port_row_is_named_by_its_number_and_service()
+    {
+        Assert.Equal("22 — SSH", new PortResult(22, "SSH").ToString());
+        Assert.Equal("4", new PortResult(4).ToString());
+    }
+}
