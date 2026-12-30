@@ -9,7 +9,7 @@
 # Directory.Build.props; the engine is built from the same commit (build-engine.ps1).
 #
 # Requires Visual Studio 2022+ (MSBuild with the Windows App SDK workload)
-# and Inno Setup 6 (winget install JRSoftware.InnoSetup).
+# and Inno Setup 6.6 or later (winget install JRSoftware.InnoSetup).
 #
 # Usage:
 #   pwsh -File Scripts/build-release.ps1

@@ -13,8 +13,8 @@ under tags that start with `windows-v` (1.3.0 and older are in the
 [old repository](https://github.com/Criseda/NetScannerDesktop/releases)):
 
 - **`NetScanner-Setup-<version>-x64.exe`** (recommended): installs for your
-  user account only (no admin prompt), adds a Start menu entry, upgrades in
-  place, and uninstalls from Settings > Apps.
+  user account only (no admin prompt) in one step, adds a Start menu entry,
+  upgrades in place, and uninstalls from Settings > Apps.
 - **`NetScanner-<version>-x64-portable.zip`**: extract anywhere and run
   `NetScanner\NetScannerDesktop.exe`.
 
@@ -27,7 +27,7 @@ are in `SHA256SUMS.txt` on each release.
 
 To build a release yourself: `pwsh -File Scripts/build-release.ps1`
 (needs Visual Studio with the Windows App SDK workload and
-[Inno Setup 6](https://jrsoftware.org/isinfo.php)).
+[Inno Setup](https://jrsoftware.org/isinfo.php) 6.6 or later).
 
 ## Engine binary (not in git)
 
