@@ -42,7 +42,9 @@ ns --version                              # Display version
   drop TCP but answer these. Replies come back to `ns`'s own
   ephemeral port, so the system's mDNS service is never disturbed,
   and the listener stops with the sweep, so it adds no time. Routed
-  ranges skip it (multicast does not cross routers). With
+  ranges skip it (multicast does not cross routers). `--resolve`
+  sends two more mDNS queries (`_googlecast._tcp.local` and
+  `_airplay._tcp.local`), whose answers carry the device's model. With
   `--hostname`/`--resolve`, a name an mDNS reply already gave is
   used as is, without the per-host lookups.
 - `--resolve`: Automatically resolves both hostnames (mDNS port 5353 + NetBIOS port 137 + Reverse DNS PTR) and hardware manufacturers (MAC extraction + OUI database lookup).
@@ -169,7 +171,7 @@ always last:
 {"type":"start","mode":"subnet","cidr":"192.168.1.0/24","first":"192.168.1.0","last":"192.168.1.255"}
 {"type":"host","ip":"192.168.1.10","source":"tcp"}
 {"type":"host","ip":"192.168.1.25","source":"arp"}
-{"type":"host_detail","ip":"192.168.1.10","hostname":"nas-storage","mac":"00:11:32:11:22:33","vendor":"Synology Incorporated"}
+{"type":"host_detail","ip":"192.168.1.10","hostname":"nas-storage","mac":"00:11:32:11:22:33","vendor":"Synology Incorporated","kind":"nas"}
 {"type":"summary","hosts":2,"elapsed_ms":1843}
 ```
 
@@ -181,6 +183,15 @@ always last:
 - `host_detail` lines appear only with `--resolve`, `--hostname` or
   `--vendor`, one per host, after the sweep. Only requested fields are
   present; unresolved ones are `null`.
+- `host_detail.kind`, with `--resolve` only, is what kind of device the
+  host is: `router`, `computer`, `phone`, `tablet`, `tv`, `speaker`,
+  `console`, `camera`, `nas`, `printer` or `home` (smart home), and
+  `null` when `ns` cannot tell, which is common. It comes from the
+  host's SSDP reply, then its name, then the model it gives for Google
+  Cast or AirPlay, then the mDNS services it lists, then its
+  manufacturer. A speaker with a screen, such as a Nest Hub, is a
+  `speaker`. It costs two multicast queries and no waiting. More kinds
+  may be added. Frontends should pick their own words and icons.
 - Port scans stream one `port` event per open port, in the order they
   are found (the ports most often open are tried first), and end with
   `{"type":"summary","open_ports":[22,3389],"elapsed_ms":512}`, sorted:
@@ -290,6 +301,9 @@ zig build            # Build the project
 ./zig-out/bin/ns --help
 ```
 
+Between releases, `ns --version` names the next version and the commit
+it was built from, e.g. `v2.1.0-dev+1a2b3c4`.
+
 ## Testing
 
 ```sh
@@ -377,18 +391,19 @@ containerized, so those are tested on real hosts directly.
 
 ## Desktop apps
 
-Two graphical apps, each in its own repository, run the `ns` engine
+Two graphical apps, in `apps/`, run the `ns` engine
 (through [`--json`](#machine-readable-output---json)) and show its
 results in a native window. They hold no scanning logic, so every scan
 speed-up and discovery fix in `ns` reaches them on their next release.
 
 | App | Platform | Install |
 | --- | --- | --- |
-| [NetScannerDesktop](https://github.com/Criseda/NetScannerDesktop) | Windows 10 1809+ and Windows 11 (WinUI 3) | Installer or portable zip from [Releases](https://github.com/Criseda/NetScannerDesktop/releases) |
-| [NetScanner for macOS](https://github.com/Criseda/NetScanner-MacOS) | macOS 26 and later (SwiftUI) | `brew install --cask criseda/tap/netscanner-app`, or the zip from [Releases](https://github.com/Criseda/NetScanner-MacOS/releases) |
+| [NetScanner for Windows](../apps/windows/README.md) | Windows 10 1809+ and Windows 11 (WinUI 3) | Installer or portable zip from Releases, tags `windows-v…` |
+| [NetScanner for macOS](../apps/macos/README.md) | macOS 26 and later (SwiftUI) | `brew install --cask criseda/tap/netscanner-app`, or the zip from Releases, tags `macos-v…` |
 
-Bugs in the apps belong in their own repositories; bugs in what `ns`
-finds or prints belong here.
+Bugs in all three are reported in this repository, with a label for the
+part they are in (`engine`, `macos`, `windows`). What the apps must have
+in common is in [features.md](features.md).
 
 ## Branches
 

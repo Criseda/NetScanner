@@ -1,0 +1,8 @@
+// The Mac app's version, in one place. Xcode reads this file as the
+// project's base configuration, so nothing else may restate these
+// values. The engine has no version here: the app always bundles the
+// one built from the same commit (Scripts/build-engine.sh).
+
+// The app release (CFBundleShortVersionString / CFBundleVersion).
+MARKETING_VERSION = 2.0.0
+CURRENT_PROJECT_VERSION = 3

@@ -1,0 +1,10 @@
+{"type":"start","mode":"subnet","cidr":"192.168.1.0/24","first":"192.168.1.0","last":"192.168.1.255"}
+{"type":"progress","phase":"sweep","done":120,"total":254}
+{"type":"host","ip":"192.168.1.1","source":"ssdp"}
+{"type":"host","ip":"192.168.1.10","source":"tcp"}
+{"type":"host","ip":"192.168.1.25","source":"arp"}
+{"type":"progress","phase":"identify","done":3,"total":3}
+{"type":"host_detail","ip":"192.168.1.1","hostname":"gateway","mac":"00:50:56:a1:b2:c3","vendor":"Example Networks","kind":"router"}
+{"type":"host_detail","ip":"192.168.1.10","hostname":"nas-storage","mac":"00:11:32:11:22:33","vendor":"Synology Incorporated","kind":"nas"}
+{"type":"host_detail","ip":"192.168.1.25","hostname":null,"mac":null,"vendor":null,"kind":null}
+{"type":"summary","hosts":3,"elapsed_ms":1843}

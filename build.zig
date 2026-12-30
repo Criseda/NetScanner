@@ -31,6 +31,12 @@ pub fn build(b: *std.Build) void {
             .{ .name = "bindings", .module = libs.bindings },
         },
     });
+    // The example output the apps' tests read too (protocol/README.md).
+    for ([_][]const u8{ "discovery", "ports", "error", "neighbors" }) |name| {
+        test_module.addAnonymousImport(b.fmt("protocol_{s}", .{name}), .{
+            .root_source_file = b.path(b.fmt("protocol/{s}.ndjson", .{name})),
+        });
+    }
     linkNativeDeps(b, test_module, target);
     const main_tests = b.addTest(.{ .root_module = test_module });
 
@@ -145,9 +151,26 @@ fn buildLibraries(
     // nothing from core).
     core_module.addImport("bindings", bindings_module);
     const build_options = b.addOptions();
-    build_options.addOption([]const u8, "version", manifest.version);
+    build_options.addOption([]const u8, "version", engineVersion(b));
     core_module.addOptions("build_options", build_options);
     return .{ .core = core_module, .bindings = bindings_module, .build_options = build_options };
+}
+
+/// The version `ns --version` reports: the manifest's, and between
+/// releases ("2.1.0-dev") the commit too ("2.1.0-dev+1a2b3c4"). The apps
+/// bundle whatever engine their commit has, so without it a bug report
+/// could not say which one it is about. Without git, or outside a clone
+/// (the Docker lab), the commit is left out.
+fn engineVersion(b: *std.Build) []const u8 {
+    const version = manifest.version;
+    if (!std.mem.endsWith(u8, version, "-dev")) return version;
+    // Zig would reuse this answer after the next commit otherwise.
+    b.graph.poisonCache();
+    const git = [_][]const u8{ "git", "rev-parse", "--short=7", "HEAD" };
+    return switch (b.runFallible(&git, .{ .stderr_behavior = .ignore })) {
+        .success => |commit| b.fmt("{s}+{s}", .{ version, std.mem.trim(u8, commit, "\r\n") }),
+        else => version,
+    };
 }
 
 /// Build the `ns` executable for one target.

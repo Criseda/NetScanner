@@ -1,0 +1,28 @@
+<Project>
+	<!--
+		Every version in the repo, in one place. MSBuild imports this file into
+		all projects (app, MSIX package, tests), and the scripts read it, so
+		nothing else may restate these values:
+
+		- Version: the app release. The csproj stamps it into the exe, the
+		  package project into Package.appxmanifest (as Version.0), and
+		  Scripts/build-release.ps1 into the installer and artifact names.
+		- Package versions shared by the app and the package project.
+
+		The engine has no version here: the app always bundles the one built
+		from the same commit (Scripts/build-engine.ps1).
+	-->
+	<PropertyGroup>
+		<Version>2.0.0</Version>
+
+		<!--
+			Pinned to the release that matches the widely installed 1.8 runtime
+			(8000.946). Newer 1.8 builds refuse to start unpackaged on machines
+			that only have that runtime, so bump it deliberately.
+		-->
+		<WindowsAppSdkVersion>1.8.260804001</WindowsAppSdkVersion>
+		<WindowsSdkBuildToolsVersion>10.0.26100.9169</WindowsSdkBuildToolsVersion>
+		<CommunityToolkitMvvmVersion>8.4.2</CommunityToolkitMvvmVersion>
+		<CommunityToolkitSettingsControlsVersion>8.2.251219</CommunityToolkitSettingsControlsVersion>
+	</PropertyGroup>
+</Project>

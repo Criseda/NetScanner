@@ -4,6 +4,7 @@ const utils = @import("utils.zig");
 const scanner = @import("scanner.zig");
 const connects = @import("connects.zig");
 const ports = @import("ports.zig");
+const events = @import("events.zig");
 const progress = @import("progress.zig");
 const interrupt = @import("interrupt.zig");
 const neighbor_table = @import("neighbor_table.zig");
@@ -86,9 +87,8 @@ fn fail(io: std.Io, json: bool, comptime fmt: []const u8, args: anytype) noretur
     var msg_buf: [256]u8 = undefined;
     const msg = std.mem.print(&msg_buf, fmt, args) catch fmt;
     if (json) {
-        var esc_buf: [512]u8 = undefined;
         var stdout_mutex: std.Io.Mutex = .init;
-        utils.printStdout(io, &stdout_mutex, "{{\"type\":\"error\",\"message\":\"{s}\"}}\n", .{utils.jsonEscape(&esc_buf, msg)});
+        events.Event.print(.{ .@"error" = .{ .message = msg } }, io, &stdout_mutex);
     } else {
         std.debug.print("NetScanner: {s}\n", .{msg});
     }
@@ -173,12 +173,7 @@ fn runPortScan(allocator: std.mem.Allocator, io: std.Io, env: *const std.process
     var stdout_mutex: std.Io.Mutex = .init;
     if (json) {
         const elapsed_ms: i64 = @intCast(@divTrunc(elapsed_ns, std.time.ns_per_ms));
-        utils.printStdout(io, &stdout_mutex, "{{\"type\":\"summary\",\"open_ports\":[", .{});
-        for (open_ports.items, 0..) |port, i| {
-            if (i > 0) utils.printStdout(io, &stdout_mutex, ",", .{});
-            utils.printStdout(io, &stdout_mutex, "{d}", .{port});
-        }
-        utils.printStdout(io, &stdout_mutex, "],\"elapsed_ms\":{d}}}\n", .{elapsed_ms});
+        events.Event.print(.{ .summary = .{ .found = .{ .open_ports = open_ports.items }, .elapsed_ms = elapsed_ms } }, io, &stdout_mutex);
     } else if (open_ports.items.len == 0) {
         // Same closing line as the table's and the subnet scans': the
         // time, and whether the scan was stopped early.

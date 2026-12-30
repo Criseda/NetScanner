@@ -1,0 +1,56 @@
+# Two apps, one product
+
+The macOS and Windows apps do the same things. They do not look the
+same: the macOS app should look like Apple made it, and the Windows app
+like Microsoft did.
+
+## The same in both
+
+- **Features**, and what they do when used: what a scan starts, stops,
+  keeps and warns about.
+- **Defaults and limits**, such as the port range and the size of subnet
+  that needs a confirmation.
+- **Words.** A thing has one name in both apps, apart from the spelling
+  of titles (Title Case on macOS, sentence case on Windows).
+- **Exported data:** the same columns, in the same order.
+- **Version numbers:** the first two numbers mean the same set of
+  features on the engine, macOS and Windows. All three start at 2.0.0.
+- **What a scan means.** That comes from the engine and is never worked
+  out in an app.
+
+## Each app's own
+
+- **Layout, controls, icons, colors, menus and shortcuts.** Use the
+  system's own parts, and look at how the system's own apps do it:
+  Finder, Activity Monitor and System Settings on macOS; File Explorer,
+  Task Manager and Settings on Windows.
+- **What only one system has**, such as the menu bar and Local Network
+  access on macOS, or the app theme setting on Windows.
+
+Do not copy a layout from one app to the other. Take the feature, then
+ask how that system's own apps would show it.
+
+## Who has what
+
+One row per feature, so that work done on one machine shows what the
+other still needs. Update it in the pull request that changes it.
+
+"To do" means wanted but not built. "Check" means built, but nobody has
+yet tried it on a real machine of that kind. "–" means it does not apply.
+
+| Feature | Engine | macOS | Windows |
+| --- | :---: | :---: | :---: |
+| Discovery: TCP, mDNS, SSDP, ARP, ping | ✓ | ✓ | ✓ |
+| Names, MAC addresses, manufacturers | ✓ | ✓ | ✓ |
+| Port scans with service names | ✓ | ✓ | ✓ |
+| Kind of device (`host_detail.kind`), as an icon | ✓ | ✓ | To do |
+| Details of the selected device | – | ✓ | To do |
+| Selecting several rows | – | ✓ | To do |
+| Resizing, moving and hiding columns | – | ✓ | To do |
+| Scan Ports starts the scan at once | – | ✓ | To do |
+| Copy as text, CSV export | – | ✓ | ✓ |
+| Port results kept between launches | – | To do | ✓ |
+| Recently used subnets and hosts | – | To do | ✓ |
+| Timeout for one port scan, and a warning when it makes it slow | ✓ | To do | ✓ |
+| Time left during a port scan | – | To do | ✓ |
+| Engine output, for a bug report | – | To do | ✓ |

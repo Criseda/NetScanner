@@ -11,7 +11,8 @@
 # check this.
 #
 # usage: scripts/macos_check.sh <ns binary> [version]
-#   version: also check that `ns --version` reports it (e.g. 1.8.0).
+#   version: also check that `ns --version` reports it (e.g. 1.8.0). One
+#   between releases (2.1.0-dev) is followed by its commit.
 set -eu
 
 NS=$1
@@ -44,8 +45,11 @@ pass "signed as $IDENTIFIER"
 # 2. The version it reports.
 if [ $# -ge 2 ]; then
   reported=$("$NS" --version)
-  [ "$reported" = "v$2" ] || fail "ns --version says '$reported', not 'v$2'"
-  pass "reports v$2"
+  case "$reported" in
+    "v$2" | "v$2+"*) ;;
+    *) fail "ns --version says '$reported', not 'v$2'" ;;
+  esac
+  pass "reports $reported"
 fi
 
 # 3. A port scan finds a port this script listens on (on a port the

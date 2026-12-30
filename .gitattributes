@@ -1,3 +1,7 @@
 # Shell scripts run inside Linux containers: a CRLF checkout on Windows
 # would break them (sh reads the carriage return as part of each line).
 *.sh text eol=lf
+
+# The tests compare it with what ns prints, which ends lines with LF on
+# every system.
+protocol/*.ndjson text eol=lf

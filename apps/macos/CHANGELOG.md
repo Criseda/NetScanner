@@ -1,0 +1,51 @@
+# Changelog
+
+## 2.0.0
+
+- The engine, the Windows app and this app now share a version number:
+  the same first two numbers mean the same set of features in all three.
+- A device's name can no longer run as a formula when exported or copied
+  rows are opened in a spreadsheet: one that starts with `=`, `+`, `-` or
+  `@` gets a `'` in front, as in the Windows app.
+- Devices have an icon for what they are, such as a router, TV, computer
+  or printer, in the list and in the inspector, and this Mac is marked.
+  A device NetScanner cannot place has a neutral icon. Search finds kinds
+  too.
+- New app icon, the same on macOS and Windows: a network inside a scan
+  frame, with the device just found in yellow.
+- The released app no longer carries a debugging entitlement
+  (`get-task-allow`) that let other programs running as you attach to it.
+
+## 0.2.0
+
+- Bundles NetScanner v1.8.0. Port scans find open ports that hosts which
+  drop or rate-limit probes used to hide (a router's DNS port, for
+  example), and no longer report ports nobody listens on when scanning
+  this Mac itself. Discovery with device names finishes in about half
+  the time, and 102 more ports show a service name.
+
+## 0.1.0
+
+First version of the native macOS app:
+
+- Discovery (`ns -s`) of a subnet with TCP, multicast and ARP, or ICMP
+  ping, optionally identifying devices; this Mac's networks are offered
+  as targets, and sweeps above 4,096 hosts ask first.
+- Port scans (`ns -p`) with service names, categories and IANA names;
+  web ports open in the browser.
+- Sortable, searchable tables with customizable columns, a host
+  inspector, copy as text and CSV export.
+- Scan menu with shortcuts, a Settings window for port scan defaults,
+  and an About tab showing the bundled engine version.
+- Asks for Local Network access at launch, so the first scan no longer
+  finds only this Mac while the permission prompt is pending. Scans wait
+  for the answer, and if access is denied, Discovery explains how to
+  turn it on.
+- Shows MAC addresses, manufacturers and quiet hosts found in the ARP
+  table however the app is signed: macOS 27 hides that table from the
+  engine but not from the app, so the app reads it and hands it to the
+  engine (`--neighbor-table=parent`).
+- Bundles NetScanner v1.7.0 as a universal binary.
+- Released as `NetScanner-<version>.zip` on GitHub and as the
+  `netscanner-app` cask in `criseda/tap` for Homebrew. Not notarized
+  yet, so macOS asks to allow the first launch.

@@ -1,0 +1,2 @@
+{"type":"neighbors_request","id":1}
+{"type":"neighbors","id":1,"entries":[{"ip":"192.168.1.1","mac":"00:50:56:a1:b2:c3","state":"stale"}]}

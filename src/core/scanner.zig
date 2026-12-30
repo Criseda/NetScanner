@@ -18,6 +18,8 @@ const resolver = @import("resolver.zig");
 const progress = @import("progress.zig");
 const rtt = @import("rtt.zig");
 const multicast = @import("multicast.zig");
+const kind = @import("kind.zig");
+const events = @import("events.zig");
 const connects = @import("connects.zig");
 const neighbor_table = @import("neighbor_table.zig");
 
@@ -147,12 +149,7 @@ const Run = struct {
         defer self.stdout_mutex.unlock(self.io);
         const done = self.tracker.claim() orelse return;
         const phase = self.tracker.phase orelse return;
-        var buf: [128]u8 = undefined;
-        var writer = utils.stdoutWriter(self.io, &buf);
-        writer.interface.print("{{\"type\":\"progress\",\"phase\":\"{s}\",\"done\":{d},\"total\":{d}}}\n", .{
-            @tagName(phase), done, self.tracker.total,
-        }) catch return;
-        writer.interface.flush() catch {};
+        events.Event.printLocked(.{ .progress = .{ .phase = phase, .done = done, .total = self.tracker.total } }, self.io);
     }
 
     /// The display may draw from now on: the scan's header is out.
@@ -585,19 +582,11 @@ const PortScan = struct {
 };
 
 /// One streamed port-scan hit, in text or JSON form, named from the
-/// embedded port table. JSON always carries all four service fields
-/// (null when unknown) so consumers need no presence checks.
+/// embedded port table.
 fn printOpenPort(io: std.Io, stdout_mutex: *std.Io.Mutex, port: u16, json: bool) void {
     const service = ports.lookup(port);
     if (json) {
-        var bufs: [4][768]u8 = undefined;
-        utils.printStdout(io, stdout_mutex, "{{\"type\":\"port\",\"port\":{d},\"service\":{s},\"iana\":{s},\"description\":{s},\"category\":{s}}}\n", .{
-            port,
-            utils.jsonStringOrNull(&bufs[0], if (service) |s| s.name else null),
-            utils.jsonStringOrNull(&bufs[1], if (service) |s| s.iana else null),
-            utils.jsonStringOrNull(&bufs[2], if (service) |s| s.description else null),
-            utils.jsonStringOrNull(&bufs[3], if (service) |s| s.category else null),
-        });
+        events.Event.print(.{ .port = .{ .port = port, .service = service } }, io, stdout_mutex);
     } else if (service) |s| {
         utils.printStdout(io, stdout_mutex, "Open port: {d} ({s})\n", .{ port, s.name });
     } else {
@@ -638,11 +627,16 @@ const Findings = struct {
     macs_mutex: std.Io.Mutex = .init,
     /// Names multicast replies gave away, for `--hostname`.
     names: NameCache = .{},
+    /// What multicast replies say each host is. No lock:
+    /// only the listener's thread writes it, and it is read once that
+    /// thread has ended.
+    announced: std.AutoHashMapUnmanaged([4]u8, kind.Announced) = .empty,
 
     fn deinit(self: *Findings, allocator: std.mem.Allocator) void {
         self.hosts.deinit(allocator);
         self.macs.deinit(allocator);
         self.names.deinit(allocator);
+        self.announced.deinit(allocator);
     }
 };
 
@@ -681,19 +675,19 @@ const Discovery = struct {
     }
 };
 
-/// How a host was found. Text output tags the hosts the sweep's own
-/// probe did not find (" (arp)", " (mdns)", " (ssdp)"); JSON output
-/// always names the source.
-const HostSource = enum { tcp, arp, ping, mdns, ssdp };
+const HostSource = events.HostSource;
+const HostDetail = events.HostDetail;
 
 /// One streamed discovery hit, e.g. `Host 192.168.1.10 is online (arp)`
-/// or `{"type":"host","ip":"192.168.1.10","source":"arp"}`.
+/// or `{"type":"host","ip":"192.168.1.10","source":"arp"}`. Text tags
+/// the hosts the sweep's own probe did not find; JSON always names the
+/// source.
 fn printHost(io: std.Io, stdout_mutex: *std.Io.Mutex, ip: [4]u8, comptime source: HostSource, json: bool) void {
-    var ip_buf: [15]u8 = undefined;
-    const ip_text = utils.formatIp(&ip_buf, ip);
     if (json) {
-        utils.printStdout(io, stdout_mutex, "{{\"type\":\"host\",\"ip\":\"{s}\",\"source\":\"" ++ @tagName(source) ++ "\"}}\n", .{ip_text});
+        events.Event.print(.{ .host = .{ .ip = ip, .source = source } }, io, stdout_mutex);
     } else {
+        var ip_buf: [15]u8 = undefined;
+        const ip_text = utils.formatIp(&ip_buf, ip);
         const suffix = switch (source) {
             .tcp, .ping => "",
             .arp, .mdns, .ssdp => " (" ++ @tagName(source) ++ ")",
@@ -784,11 +778,14 @@ fn printResults(run: Run, hosts: []const [4]u8, details: ?[]const HostDetail, op
 fn printResultsTo(out: *std.Io.Writer, run: Run, hosts: []const [4]u8, details: ?[]const HostDetail, options: NetworkScanOptions, elapsed_ns: i96) !void {
     if (run.json) {
         if (details) |list| {
-            for (list) |detail| try printJsonDetail(out, detail, options);
+            for (list) |detail| try events.Event.write(.{ .host_detail = .{
+                .detail = detail,
+                .hostname = options.resolve_hostname,
+                .vendor = options.resolve_vendor,
+            } }, out);
         }
         const elapsed_ms: i64 = @intCast(@divTrunc(elapsed_ns, std.time.ns_per_ms));
-        try out.print("{{\"type\":\"summary\",\"hosts\":{d},\"elapsed_ms\":{d}}}\n", .{ hosts.len, elapsed_ms });
-        return;
+        return events.Event.write(.{ .summary = .{ .found = .{ .hosts = hosts.len }, .elapsed_ms = elapsed_ms } }, out);
     }
     if (details) |list| {
         if (list.len > 0) try printDetailRow(out, options, "IP", "HOSTNAME", "MAC", "MANUFACTURER");
@@ -819,29 +816,6 @@ fn printDetailRow(out: *std.Io.Writer, options: NetworkScanOptions, ip: []const 
     try out.print("{s: <19}{s}\n", .{ mac, vendor });
 }
 
-/// One `host_detail` event: only the fields that were asked for
-/// appear, and an unresolved one is null.
-fn printJsonDetail(out: *std.Io.Writer, d: HostDetail, options: NetworkScanOptions) !void {
-    var ip_buf: [15]u8 = undefined;
-    var buf: [770]u8 = undefined;
-    try out.print("{{\"type\":\"host_detail\",\"ip\":\"{s}\"", .{utils.formatIp(&ip_buf, d.ip)});
-    if (options.resolve_hostname) try out.print(",\"hostname\":{s}", .{utils.jsonStringOrNull(&buf, d.hostname)});
-    if (options.resolve_vendor) {
-        var mac_buf: [17]u8 = undefined;
-        const mac = if (d.mac) |m| utils.formatMac(&mac_buf, m) else null;
-        try out.print(",\"mac\":{s}", .{utils.jsonStringOrNull(&buf, mac)});
-        try out.print(",\"vendor\":{s}", .{utils.jsonStringOrNull(&buf, d.vendor)});
-    }
-    try out.writeAll("}\n");
-}
-
-pub const HostDetail = struct {
-    ip: [4]u8,
-    hostname: ?[]const u8 = null,
-    mac: ?[6]u8 = null,
-    vendor: ?[]const u8 = null,
-};
-
 /// One HostDetail per found host (already sorted), with the MAC from
 /// the ARP table, the manufacturer from the OUI database, and the
 /// hostname, as asked for. Name lookups are the slow part (seconds
@@ -871,6 +845,9 @@ fn collectDetails(d: Discovery, options: NetworkScanOptions, oui_db: *oui.OuiDat
     }
 
     if (options.resolve_hostname) resolveHostnames(run, details, &d.findings.names);
+    for (details) |*detail| {
+        detail.kind = kind.of(d.findings.announced.get(detail.ip) orelse .{}, detail.hostname, detail.vendor);
+    }
     return details;
 }
 
@@ -901,17 +878,14 @@ fn ipLessThan(_: void, a: [4]u8, b: [4]u8) bool {
 
 /// Print the one-line header every network scan starts with.
 fn printScanHeader(run: Run, cidr: []const u8, range: utils.IpRange) void {
-    var first_buf: [15]u8 = undefined;
-    var last_buf: [15]u8 = undefined;
-    const first = utils.formatIp(&first_buf, range.start);
-    const last = utils.formatIp(&last_buf, range.end);
     if (run.json) {
-        var cidr_buf: [128]u8 = undefined;
-        utils.printStdout(run.io, run.stdout_mutex, "{{\"type\":\"start\",\"mode\":\"subnet\",\"cidr\":\"{s}\",\"first\":\"{s}\",\"last\":\"{s}\"}}\n", .{
-            utils.jsonEscape(&cidr_buf, cidr), first, last,
-        });
+        events.Event.print(.{ .start = .{ .cidr = cidr, .first = range.start, .last = range.end } }, run.io, run.stdout_mutex);
     } else {
-        utils.printStdout(run.io, run.stdout_mutex, "Scanning network: {s} (Range: {s} - {s})\n", .{ cidr, first, last });
+        var first_buf: [15]u8 = undefined;
+        var last_buf: [15]u8 = undefined;
+        utils.printStdout(run.io, run.stdout_mutex, "Scanning network: {s} (Range: {s} - {s})\n", .{
+            cidr, utils.formatIp(&first_buf, range.start), utils.formatIp(&last_buf, range.end),
+        });
     }
 }
 
@@ -1111,7 +1085,7 @@ pub fn scanNetwork(
     if (options.ping) {
         try pingHosts(discovery, targets.items);
     } else {
-        sweepAndHarvest(discovery, targets.items, hosts, options.resolve_hostname);
+        sweepAndHarvest(discovery, targets.items, hosts, options);
     }
     reportResults(discovery, options, started);
 }
@@ -1119,10 +1093,10 @@ pub fn scanNetwork(
 /// The default discovery (see scanNetwork). The multicast listener
 /// lasts until this returns: replies stop counting before the results
 /// are sorted and printed, so nothing adds to them any more.
-fn sweepAndHarvest(discovery: Discovery, targets: []const [4]u8, hosts: utils.IpRange, ask_names: bool) void {
+fn sweepAndHarvest(discovery: Discovery, targets: []const [4]u8, hosts: utils.IpRange, options: NetworkScanOptions) void {
     const run = discovery.run;
     var listener: MulticastListener = undefined;
-    const listening = listener.start(discovery, hosts.start, hosts.end, ask_names);
+    const listening = listener.start(discovery, hosts.start, hosts.end, options);
     defer if (listening) listener.finish();
 
     // Read quietly: harvestArp reads it again and says why it can't.
@@ -1210,6 +1184,9 @@ const MulticastListener = struct {
     last: [4]u8,
     /// Ask each responder for its name too (`--hostname`/`--resolve`).
     ask_names: bool,
+    /// Ask for models too, which say what kind of device each host is
+    /// (`--resolve`).
+    ask_models: bool,
     stop: std.atomic.Value(bool),
     thread: ?Thread,
 
@@ -1223,7 +1200,7 @@ const MulticastListener = struct {
     /// Open the socket and start listening. False, with nothing to
     /// clean up, when the range is not on an attached subnet (multicast
     /// does not cross routers) or the socket or thread cannot be had.
-    fn start(self: *MulticastListener, d: Discovery, first: [4]u8, last: [4]u8, ask_names: bool) bool {
+    fn start(self: *MulticastListener, d: Discovery, first: [4]u8, last: [4]u8, options: NetworkScanOptions) bool {
         if (utils.ipToU32(first) > utils.ipToU32(last)) return false;
         const local = c_bindings.MulticastSocket.localAddress(first, last) orelse return false;
         const socket = c_bindings.MulticastSocket.open(local) orelse return false;
@@ -1232,7 +1209,8 @@ const MulticastListener = struct {
             .socket = socket,
             .first = first,
             .last = last,
-            .ask_names = ask_names,
+            .ask_names = options.resolve_hostname,
+            .ask_models = options.resolve_hostname and options.resolve_vendor,
             .stop = .init(false),
             .thread = null,
         };
@@ -1258,6 +1236,10 @@ const MulticastListener = struct {
     fn sendQueries(self: *MulticastListener) void {
         _ = self.socket.send(multicast.MDNS_GROUP, multicast.MDNS_PORT, multicast.services_query);
         _ = self.socket.send(multicast.SSDP_GROUP, multicast.SSDP_PORT, multicast.ssdp_search);
+        if (!self.ask_models) return;
+        for (multicast.model_queries) |query| {
+            _ = self.socket.send(multicast.MDNS_GROUP, multicast.MDNS_PORT, query);
+        }
     }
 
     fn listen(self: *MulticastListener) void {
@@ -1282,15 +1264,38 @@ const MulticastListener = struct {
             switch (multicast.classify(datagram.data) orelse continue) {
                 .mdns => {
                     self.discovery.reportHost(datagram.from, .mdns);
-                    var name_buf: [256]u8 = undefined;
-                    if (multicast.hostName(datagram.data, datagram.from, &name_buf)) |name| {
-                        self.discovery.findings.names.put(run, datagram.from, name);
+                    var casts = false;
+                    if (self.announced(datagram.from)) |host| {
+                        var services = multicast.ServiceTypes.init(datagram.data);
+                        while (services.next()) |service| host.heardService(service);
+                        var attributes = multicast.Attributes.init(datagram.data, datagram.from);
+                        while (attributes.next()) |attribute| {
+                            if (std.ascii.startsWithIgnoreCase(attribute.service, "_googlecast.")) casts = true;
+                            host.heardAttribute(attribute.service, attribute.key, attribute.value);
+                        }
                     }
+                    // A Google Cast device's own address record there is
+                    // named after a random id, which is no name to show.
+                    var name_buf: [256]u8 = undefined;
+                    if (!casts) if (multicast.hostName(datagram.data, datagram.from, &name_buf)) |name| {
+                        self.discovery.findings.names.put(run, datagram.from, name);
+                    };
                 },
-                .ssdp => self.discovery.reportHost(datagram.from, .ssdp),
+                .ssdp => {
+                    self.discovery.reportHost(datagram.from, .ssdp);
+                    if (self.announced(datagram.from)) |host| host.heardSsdp(datagram.data);
+                },
             }
             if (self.ask_names) self.askName(&asked, datagram.from);
         }
+    }
+
+    /// Where to note what `ip` says it is. Null when out of memory: its
+    /// kind then rests on its name and manufacturer.
+    fn announced(self: *MulticastListener, ip: [4]u8) ?*kind.Announced {
+        const entry = self.discovery.findings.announced.getOrPut(self.discovery.run.allocator, ip) catch return null;
+        if (!entry.found_existing) entry.value_ptr.* = .{};
+        return entry.value_ptr;
     }
 
     /// Send `ip` the unicast mDNS name query the per-host lookup would

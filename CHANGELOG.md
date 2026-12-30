@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- The next version is 2.0.0, a common starting point with the macOS and
+  Windows apps, which moved into this repository: from here on, the same
+  first two numbers mean the same set of features in all three. No
+  option or output is removed.
+- Between releases, `ns --version` names the next version and the commit
+  it was built from (`v2.0.0-dev+1a2b3c4`), so a report about a build
+  from source, or about an app built from one, says which engine it is.
+- `ns -s --resolve --json` says what kind of device each host is
+  (`host_detail.kind`: `router`, `tv`, `printer`, ...), from the services
+  it announces, its name, its manufacturer and the model it gives for
+  Google Cast or AirPlay, or `null` when it cannot tell. A model a host
+  answers with for another, as a Bonjour Sleep Proxy does for a sleeping
+  Mac, does not count for it. Asking for the
+  model takes two more multicast queries with `--resolve`, and no
+  waiting. macOS, Wi-Fi, a home /23, against the same engine without the
+  model and with fewer manufacturers (12 runs each, random order): 37 of
+  47 devices have a kind, up from 19, median (p90) 2.079s (2.116s) ->
+  2.052s (2.080s). Not measured on Linux, Windows or other networks.
 - On macOS, a port scan opens with 256 connects in flight, as on Linux
   and Windows, instead of 128. A far host's scan takes a few round
   trips of the window, which doubles each one, so a 1-1024 scan of a

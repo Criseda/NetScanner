@@ -98,3 +98,101 @@ test "a discovery socket opens, times out quietly and closes" {
     var buf: [512]u8 = undefined;
     try std.testing.expect((try socket.recv(10, &buf)) == null);
 }
+
+test "ServiceTypes lists what a reply announces" {
+    const services = [_]u8{9} ++ "_services" ++ [_]u8{7} ++ "_dns-sd" ++ [_]u8{4} ++ "_udp" ++ [_]u8{5} ++ "local" ++ [_]u8{0};
+    const packet = header(0, 2, 1) ++
+        // _services._dns-sd._udp.local PTR _ipp._tcp.local (name at offset 12, "local" at 35)
+        services ++ [_]u8{ 0, 12, 0, 1, 0, 0, 0, 120, 0, 12 } ++ [_]u8{4} ++ "_ipp" ++ [_]u8{4} ++ "_tcp" ++ [_]u8{ 0xC0, 35 } ++
+        // The same owner, compressed, PTR _hap._tcp.local
+        [_]u8{ 0xC0, 12, 0, 12, 0, 1, 0, 0, 0, 120, 0, 12 } ++ [_]u8{4} ++ "_hap" ++ [_]u8{4} ++ "_tcp" ++ [_]u8{ 0xC0, 35 } ++
+        // Another owner's PTR record is no announcement.
+        [_]u8{2} ++ "tv" ++ [_]u8{ 0xC0, 35 } ++ [_]u8{ 0, 12, 0, 1, 0, 0, 0, 120, 0, 2, 0xC0, 12 };
+    var types = multicast.ServiceTypes.init(packet);
+    try std.testing.expectEqualStrings("_ipp._tcp.local", types.next().?);
+    try std.testing.expectEqualStrings("_hap._tcp.local", types.next().?);
+    try std.testing.expect(types.next() == null);
+
+    // Cut anywhere, it stops instead of reading past the end.
+    for (0..packet.len) |len| {
+        var cut = multicast.ServiceTypes.init(packet[0..len]);
+        while (cut.next()) |_| {}
+    }
+}
+
+test "Attributes reads what a reply says of its services" {
+    const packet = header(0, 1, 1) ++
+        // _airplay._tcp.local PTR Anna’s Mac._airplay._tcp.local (type at offset 12, instance at 43)
+        [_]u8{8} ++ "_airplay" ++ [_]u8{4} ++ "_tcp" ++ [_]u8{5} ++ "local" ++ [_]u8{0} ++
+        [_]u8{ 0, 12, 0, 1, 0, 0, 0, 120, 0, 15 } ++ [_]u8{12} ++ "Anna’s Mac" ++ [_]u8{ 0xC0, 12 } ++
+        // Its TXT record: a string without "=", then two attributes.
+        [_]u8{ 0xC0, 43, 0, 16, 0, 1, 0, 0, 0, 120, 0, 21 } ++
+        [_]u8{4} ++ "flag" ++ [_]u8{11} ++ "model=Mac16" ++ [_]u8{3} ++ "a==";
+    var attributes = multicast.Attributes.init(packet, .{ 192, 168, 1, 30 });
+    const model = attributes.next().?;
+    // The name before the type need not be ASCII.
+    try std.testing.expectEqualStrings("_airplay._tcp.local", model.service);
+    try std.testing.expectEqualStrings("model", model.key);
+    try std.testing.expectEqualStrings("Mac16", model.value);
+    const other = attributes.next().?;
+    try std.testing.expectEqualStrings("a", other.key);
+    try std.testing.expectEqualStrings("=", other.value);
+    try std.testing.expect(attributes.next() == null);
+
+    // Cut anywhere, or with any byte changed, it stops instead of
+    // reading past the end or looping.
+    var damaged = packet[0..packet.len].*;
+    for (0..packet.len) |i| {
+        var cut = multicast.Attributes.init(packet[0..i], .{ 192, 168, 1, 30 });
+        while (cut.next()) |_| {}
+        for ([_]u8{ 0, 0x3F, 0xC0, 0xFF }) |byte| {
+            damaged[i] = byte;
+            var changed = multicast.Attributes.init(&damaged, .{ 192, 168, 1, 30 });
+            while (changed.next()) |_| {}
+        }
+        damaged[i] = packet[i];
+    }
+}
+
+test "Attributes leaves out a service the sender answers with for another host" {
+    const packet = header(0, 1, 2) ++
+        // Anna’s Mac._airplay._tcp.local TXT (name at offset 12, "local" at 39)
+        [_]u8{12} ++ "Anna’s Mac" ++ [_]u8{8} ++ "_airplay" ++ [_]u8{4} ++ "_tcp" ++ [_]u8{5} ++ "local" ++ [_]u8{0} ++
+        [_]u8{ 0, 16, 0, 1, 0, 0, 0, 120, 0, 12 } ++ [_]u8{11} ++ "model=Mac16" ++
+        // The same instance SRV port 7000 on mac.local (at offset 86)
+        [_]u8{ 0xC0, 12, 0, 33, 0x80, 1, 0, 0, 0, 120, 0, 12 } ++ [_]u8{ 0, 0, 0, 0, 0x1B, 0x58 } ++
+        [_]u8{3} ++ "mac" ++ [_]u8{ 0xC0, 39 } ++
+        // mac.local A 192.168.1.30
+        [_]u8{ 0xC0, 86, 0, 1, 0x80, 1, 0, 0, 0, 120, 0, 4, 192, 168, 1, 30 };
+    var own = multicast.Attributes.init(packet, .{ 192, 168, 1, 30 });
+    try std.testing.expectEqualStrings("Mac16", own.next().?.value);
+    // Sent by a sleep proxy, it says nothing about the proxy.
+    var proxied = multicast.Attributes.init(packet, .{ 192, 168, 1, 31 });
+    try std.testing.expect(proxied.next() == null);
+    // Without the address, it cannot be told apart from the sender's own.
+    var bare = packet[0 .. packet.len - 16].*;
+    bare[11] = 1;
+    var unknown = multicast.Attributes.init(&bare, .{ 192, 168, 1, 31 });
+    try std.testing.expectEqualStrings("Mac16", unknown.next().?.value);
+
+    // Cut anywhere, or with any byte changed, matching the records neither
+    // reads past the end nor loops.
+    var damaged = packet[0..packet.len].*;
+    for (0..packet.len) |i| {
+        var cut = multicast.Attributes.init(packet[0..i], .{ 192, 168, 1, 31 });
+        while (cut.next()) |_| {}
+        for ([_]u8{ 0, 0x0C, 0x3F, 0x56, 0xC0, 0xFF }) |byte| {
+            damaged[i] = byte;
+            var changed = multicast.Attributes.init(&damaged, .{ 192, 168, 1, 31 });
+            while (changed.next()) |_| {}
+        }
+        damaged[i] = packet[i];
+    }
+}
+
+test "model_queries ask who casts and who takes AirPlay" {
+    for (multicast.model_queries, [_][]const u8{ "_googlecast", "_airplay" }) |query, service| {
+        try std.testing.expect(std.mem.indexOf(u8, query, service) != null);
+        try std.testing.expect(std.mem.endsWith(u8, query, "\x05local\x00\x00\x0c\x00\x01"));
+    }
+}
