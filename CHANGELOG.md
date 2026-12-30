@@ -20,6 +20,23 @@
   model and with fewer manufacturers (12 runs each, random order): 37 of
   47 devices have a kind, up from 19, median (p90) 2.079s (2.116s) ->
   2.052s (2.080s). Not measured on Linux, Windows or other networks.
+- `ns -s --resolve` also names kinds of device behind a router, where
+  multicast and MAC addresses do not reach: it asks each host it finds
+  directly. And with `--hostname` or `--resolve`, a host is asked for its
+  name as soon as it is found instead of after the sweep, so one that is
+  slow to answer (a phone asleep on Wi-Fi took 0.2-1.4 s, and the lookup
+  waits 0.2 s) keeps its name from scan to scan. Neither adds a wait. A
+  name that is only the address ("192-168-1-10") is no longer shown.
+  macOS, Wi-Fi, old and new in random order, medians (p90): a routed /24
+  with 9 hosts (15 runs each) 0 -> 4 kinds, 0.710s (0.716s) -> 0.710s
+  (0.714s); a home /23 (24 each) 45.2 -> 45.1 hosts a run, 1.938s
+  (1.961s) -> 1.956s (1.984s), and the slow phone's name in 2 -> 24 of
+  the runs. Over all 50 pairs on the /23 the hosts found do not differ
+  beyond chance. Windows 11 (wired), a home /24, about 115 runs each in
+  random order: 0.757s -> 0.762s, with about one run in 15 a second
+  slower on both sides, when Windows' neighbor entries expire; 12 hosts
+  and 7 names either way, and 7 -> 8 kinds (36 runs each). Not measured
+  on Linux, far networks, or a routed range from Windows.
 - On macOS, a port scan opens with 256 connects in flight, as on Linux
   and Windows, instead of 128. A far host's scan takes a few round
   trips of the window, which doubles each one, so a 1-1024 scan of a

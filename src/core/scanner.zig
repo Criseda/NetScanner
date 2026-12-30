@@ -662,6 +662,16 @@ const Discovery = struct {
         if (run.stream) printHost(run.io, run.stdout_mutex, ip, source, run.json);
     }
 
+    /// The host found at `index`, counting from the first, or null when
+    /// fewer have been found.
+    fn foundAt(self: Discovery, index: usize) ?[4]u8 {
+        const io = self.run.io;
+        self.findings.hosts_mutex.lockUncancelable(io);
+        defer self.findings.hosts_mutex.unlock(io);
+        const hosts = self.findings.hosts.items;
+        return if (index < hosts.len) hosts[index] else null;
+    }
+
     fn isFound(self: Discovery, ip: [4]u8) bool {
         self.findings.hosts_mutex.lockUncancelable(self.run.io);
         defer self.findings.hosts_mutex.unlock(self.run.io);
@@ -1177,12 +1187,19 @@ const NameCache = struct {
 /// port, so the system's mDNS or SSDP service is never in the way. The
 /// listener only lasts as long as the phases it runs beside: a reply
 /// that comes later is lost, but the scan never waits for one.
+///
+/// It also asks each host for its name the moment the host is found. A
+/// phone asleep on Wi-Fi can take most of a second to answer, longer
+/// than the per-host lookup waits. Behind a router, where multicast does
+/// not reach, it asks each host directly for its services too.
 const MulticastListener = struct {
     discovery: Discovery,
     socket: c_bindings.MulticastSocket,
     first: [4]u8,
     last: [4]u8,
-    /// Ask each responder for its name too (`--hostname`/`--resolve`).
+    /// The range is on an attached subnet, so multicast reaches it.
+    on_link: bool,
+    /// Ask each host found for its name too (`--hostname`/`--resolve`).
     ask_names: bool,
     /// Ask for models too, which say what kind of device each host is
     /// (`--resolve`).
@@ -1198,17 +1215,20 @@ const MulticastListener = struct {
     const RESEND_MS = 250;
 
     /// Open the socket and start listening. False, with nothing to
-    /// clean up, when the range is not on an attached subnet (multicast
-    /// does not cross routers) or the socket or thread cannot be had.
+    /// clean up, when there is nothing to ask (the range is behind a
+    /// router and no names are wanted) or the socket or thread cannot be
+    /// had.
     fn start(self: *MulticastListener, d: Discovery, first: [4]u8, last: [4]u8, options: NetworkScanOptions) bool {
         if (utils.ipToU32(first) > utils.ipToU32(last)) return false;
-        const local = c_bindings.MulticastSocket.localAddress(first, last) orelse return false;
-        const socket = c_bindings.MulticastSocket.open(local) orelse return false;
+        const local = c_bindings.MulticastSocket.localAddress(first, last);
+        if (local == null and !options.resolve_hostname) return false;
+        const socket = c_bindings.MulticastSocket.open(local orelse .{ 0, 0, 0, 0 }) orelse return false;
         self.* = .{
             .discovery = d,
             .socket = socket,
             .first = first,
             .last = last,
+            .on_link = local != null,
             .ask_names = options.resolve_hostname,
             .ask_models = options.resolve_hostname and options.resolve_vendor,
             .stop = .init(false),
@@ -1234,11 +1254,12 @@ const MulticastListener = struct {
     }
 
     fn sendQueries(self: *MulticastListener) void {
+        if (!self.on_link) return;
         _ = self.socket.send(multicast.MDNS_GROUP, multicast.MDNS_PORT, multicast.services_query);
         _ = self.socket.send(multicast.SSDP_GROUP, multicast.SSDP_PORT, multicast.ssdp_search);
         if (!self.ask_models) return;
         for (multicast.model_queries) |query| {
-            _ = self.socket.send(multicast.MDNS_GROUP, multicast.MDNS_PORT, query);
+            _ = self.socket.send(multicast.MDNS_GROUP, multicast.MDNS_PORT, query.packet);
         }
     }
 
@@ -1246,9 +1267,8 @@ const MulticastListener = struct {
         const run = self.discovery.run;
         const started = std.Io.Clock.now(.awake, run.io);
         var resent = false;
-        // Responders already asked for their name, so each is asked once.
-        var asked = std.AutoHashMap([4]u8, void).init(run.allocator);
-        defer asked.deinit();
+        // How many of the hosts found so far have been asked.
+        var asked: usize = 0;
         var buf: [9000]u8 = undefined;
 
         while (!self.stop.load(.monotonic) and !run.stopRequested()) {
@@ -1259,6 +1279,7 @@ const MulticastListener = struct {
                     resent = true;
                 }
             }
+            if (self.ask_names) self.askFound(&asked);
             const datagram = (self.socket.recv(POLL_MS, &buf) catch return) orelse continue;
             if (!utils.ipInRange(datagram.from, self.first, self.last)) continue;
             switch (multicast.classify(datagram.data) orelse continue) {
@@ -1267,7 +1288,10 @@ const MulticastListener = struct {
                     var casts = false;
                     if (self.announced(datagram.from)) |host| {
                         var services = multicast.ServiceTypes.init(datagram.data);
-                        while (services.next()) |service| host.heardService(service);
+                        while (services.next()) |service| {
+                            host.heardService(service);
+                            if (!self.on_link and self.ask_models) self.askModel(datagram.from, service);
+                        }
                         var attributes = multicast.Attributes.init(datagram.data, datagram.from);
                         while (attributes.next()) |attribute| {
                             if (std.ascii.startsWithIgnoreCase(attribute.service, "_googlecast.")) casts = true;
@@ -1286,7 +1310,6 @@ const MulticastListener = struct {
                     if (self.announced(datagram.from)) |host| host.heardSsdp(datagram.data);
                 },
             }
-            if (self.ask_names) self.askName(&asked, datagram.from);
         }
     }
 
@@ -1298,13 +1321,23 @@ const MulticastListener = struct {
         return entry.value_ptr;
     }
 
-    /// Send `ip` the unicast mDNS name query the per-host lookup would
-    /// send later, so its answer is in the cache by then.
-    fn askName(self: *MulticastListener, asked: *std.AutoHashMap([4]u8, void), ip: [4]u8) void {
-        const entry = asked.getOrPut(ip) catch return;
-        if (entry.found_existing) return;
-        var query_buf: [64]u8 = undefined;
-        _ = self.socket.send(ip, multicast.MDNS_PORT, multicast.reverseQuery(&query_buf, ip));
+    /// Send every host found since the last call the unicast mDNS name
+    /// query the per-host lookup would send later, so its answer is in
+    /// the cache by then. `asked` counts the hosts already asked.
+    fn askFound(self: *MulticastListener, asked: *usize) void {
+        while (self.discovery.foundAt(asked.*)) |ip| : (asked.* += 1) {
+            var query_buf: [64]u8 = undefined;
+            _ = self.socket.send(ip, multicast.MDNS_PORT, multicast.reverseQuery(&query_buf, ip));
+            if (!self.on_link and self.ask_models) _ = self.socket.send(ip, multicast.MDNS_PORT, multicast.services_query);
+        }
+    }
+
+    /// Ask `ip` for its model if `service`, which it lists, gives one.
+    fn askModel(self: *MulticastListener, ip: [4]u8, service: []const u8) void {
+        for (multicast.model_queries) |query| {
+            if (!std.ascii.eqlIgnoreCase(service, query.service)) continue;
+            _ = self.socket.send(ip, multicast.MDNS_PORT, query.packet);
+        }
     }
 };
 
