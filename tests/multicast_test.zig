@@ -174,6 +174,20 @@ test "Attributes leaves out a service the sender answers with for another host" 
     bare[11] = 1;
     var unknown = multicast.Attributes.init(&bare, .{ 192, 168, 1, 31 });
     try std.testing.expectEqualStrings("Mac16", unknown.next().?.value);
+
+    // Cut anywhere, or with any byte changed, matching the records neither
+    // reads past the end nor loops.
+    var damaged = packet[0..packet.len].*;
+    for (0..packet.len) |i| {
+        var cut = multicast.Attributes.init(packet[0..i], .{ 192, 168, 1, 31 });
+        while (cut.next()) |_| {}
+        for ([_]u8{ 0, 0x0C, 0x3F, 0x56, 0xC0, 0xFF }) |byte| {
+            damaged[i] = byte;
+            var changed = multicast.Attributes.init(&damaged, .{ 192, 168, 1, 31 });
+            while (changed.next()) |_| {}
+        }
+        damaged[i] = packet[i];
+    }
 }
 
 test "model_queries ask who casts and who takes AirPlay" {
