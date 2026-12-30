@@ -13,17 +13,16 @@ public static class Csv
     private static string FormatLine(string[] fields) => string.Join(",", fields.Select(Escape));
 
     /// <summary>
-    /// Quotes fields with separators or quotes, and neutralises a leading
-    /// = + - @ so hostnames or vendor strings from the network cannot run
-    /// as formulas when the file is opened in a spreadsheet.
+    /// Neutralises a leading = + - @, so hostnames or vendor strings from
+    /// the network cannot run as formulas in a spreadsheet.
     /// </summary>
+    public static string WithoutFormula(string field) =>
+        field.Length > 0 && field[0] is '=' or '+' or '-' or '@' ? "'" + field : field;
+
+    /// <summary>Quotes fields with separators or quotes, after <see cref="WithoutFormula"/>.</summary>
     private static string Escape(string field)
     {
-        if (field.Length > 0 && field[0] is '=' or '+' or '-' or '@')
-        {
-            field = "'" + field;
-        }
-
+        field = WithoutFormula(field);
         return field.IndexOfAny(['"', ',', '\n', '\r']) >= 0
             ? "\"" + field.Replace("\"", "\"\"") + "\""
             : field;

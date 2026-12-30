@@ -303,7 +303,7 @@ public abstract partial class ScanViewModelBase : ObservableObject
         }
         catch (Exception ex)
         {
-            // The fallback folder can be read-only or protected too.
+            // The chosen file can be locked, and the fallback folder protected.
             ShowNotice($"Couldn’t save the export: {ex.Message}", InfoBarSeverity.Error);
             return;
         }

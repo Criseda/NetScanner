@@ -14,9 +14,19 @@ public static class TextTable
 {
     private const string Gap = "  ";
 
+    /// <summary>"Copy names" and its like: one value per line.</summary>
+    public static string Column(IEnumerable<string> values) => string.Join(Environment.NewLine, values.Select(Cell));
+
+    /// <summary>
+    /// A value as one cell of copied rows, which may be pasted into a
+    /// spreadsheet: never a formula, and never more than one line or cell.
+    /// </summary>
+    private static string Cell(string value) =>
+        Csv.WithoutFormula(value).ReplaceLineEndings(" ").Replace('\t', ' ');
+
     public static string Format(string[] header, IEnumerable<string[]> rows)
     {
-        List<string[]> lines = [header, .. rows];
+        List<string[]> lines = [header, .. rows.Select(row => row.Select(Cell).ToArray())];
         int[] widths = Enumerable.Range(0, header.Length)
             .Select(column => lines.Max(line => line[column].Length))
             .ToArray();

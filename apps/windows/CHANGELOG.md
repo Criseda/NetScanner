@@ -18,8 +18,12 @@
   the app's internal data.
 - The installer no longer deletes other files in the folder it installs
   into: it only empties NetScanner's own folder before an upgrade.
-- A CSV export that cannot be written shows an error instead of closing
-  the app.
+- A CSV export that cannot be written shows an error. It no longer closes
+  the app, or saves the results in Documents instead of the chosen file.
+- A device's name can no longer run as a formula when copied rows or
+  names are pasted into a spreadsheet, as already in exported files.
+- The default scan method is called "TCP, multicast and ARP", as in the
+  macOS app.
 - The installer has a Windows 11 look, light or dark with Windows, and
   shows the app's icon.
 

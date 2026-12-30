@@ -23,6 +23,7 @@ public static class FileSaver
     {
         if (window is not null)
         {
+            bool picking = true;
             try
             {
                 var picker = new FileSavePicker();
@@ -33,6 +34,7 @@ public static class FileSaver
                 picker.DefaultFileExtension = extension;
 
                 Windows.Storage.StorageFile? file = await picker.PickSaveFileAsync();
+                picking = false;
                 if (file is null)
                 {
                     return null; // user cancelled
@@ -41,12 +43,26 @@ public static class FileSaver
                 await Windows.Storage.FileIO.WriteTextAsync(file, content);
                 return file.Path;
             }
-            catch
+            catch (Exception ex) when (IsFileError(ex.HResult))
             {
-                // Fall through to Documents fallback below.
+                // The picker opens the chosen file itself, so this can come
+                // from either call. Saving somewhere else instead would leave
+                // that file as it was, and look like success.
+                throw new IOException("The file is open in another program, or cannot be written.", ex);
+            }
+            catch when (picking)
+            {
+                // No picker: fall through to the Documents fallback below.
             }
         }
 
         return await ResultExporter.SaveTextAsync(suggestedName, extension, content);
     }
+
+    /// <summary>
+    /// Win32 errors about the file itself: access denied, write protected,
+    /// in use, locked and disk full.
+    /// </summary>
+    private static bool IsFileError(int hresult) => unchecked((uint)hresult) is
+        0x80070005 or 0x80070013 or 0x80070020 or 0x80070021 or 0x80070027 or 0x80070070;
 }

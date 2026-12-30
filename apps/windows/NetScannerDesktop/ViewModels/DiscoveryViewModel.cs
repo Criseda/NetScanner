@@ -523,7 +523,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
             return;
         }
 
-        CopyToClipboard(string.Join(Environment.NewLine, values),
+        CopyToClipboard(TextTable.Column(values),
             $"Copied {values.Count:N0} {what} to the clipboard" +
             (missing > 0 ? $" ({missing:N0} {(missing == 1 ? "host has" : "hosts have")} none)." : "."));
     }

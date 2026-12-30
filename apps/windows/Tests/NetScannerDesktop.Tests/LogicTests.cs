@@ -180,6 +180,17 @@ public class CsvTests
     [InlineData("@SUM(A1)", "'@SUM(A1)")]
     public void Neutralises_spreadsheet_formulas(string field, string expected) =>
         Assert.Equal($"h\r\n{expected}\r\n", Csv.Format([[field]], ["h"]));
+
+    [Fact]
+    public void Neutralises_formulas_in_copied_rows_and_columns()
+    {
+        Assert.Equal(
+            string.Join(Environment.NewLine, "A      B", "'=1+1  two lines and cells"),
+            TextTable.Format(["A", "B"], [["=1+1", "two\nlines\tand cells"]]));
+        Assert.Equal(
+            string.Join(Environment.NewLine, "nas", "'-1", "'@x y"),
+            TextTable.Column(["nas", "-1", "@x\r\ny"]));
+    }
 }
 
 public class HostResultTests
