@@ -29,7 +29,7 @@ are in `SHA256SUMS.txt` on each release.
 
 To build a release yourself: `pwsh -File Scripts/build-release.ps1`
 (needs Visual Studio with the Windows App SDK workload and
-[Inno Setup 6](https://jrsoftware.org/isinfo.php)).
+[Inno Setup](https://jrsoftware.org/isinfo.php) 6.6 or later).
 
 ## Engine binary (not in git)
 

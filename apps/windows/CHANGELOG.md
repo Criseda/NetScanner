@@ -20,6 +20,8 @@
   into: it only empties NetScanner's own folder before an upgrade.
 - A CSV export that cannot be written shows an error instead of closing
   the app.
+- The installer has a Windows 11 look, light or dark with Windows, and
+  shows the app's icon.
 
 Notes for 1.3.0 and older are in the
 [old repository](https://github.com/Criseda/NetScannerDesktop/releases).

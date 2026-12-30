@@ -6,6 +6,7 @@
 ; with a Start menu entry and an uninstaller in Settings > Apps. The app is
 ; published self-contained (.NET + Windows App SDK), so there are no
 ; prerequisites to install.
+; Needs Inno Setup 6.6 or later.
 
 #ifndef AppVersion
   #error Pass /DAppVersion=x.y.z (see Scripts/build-release.ps1)
@@ -43,7 +44,13 @@ LicenseFile=..\LICENSE.txt
 SetupIconFile=..\NetScannerDesktop\Assets\AppIcon.ico
 UninstallDisplayIcon={app}\{#AppExe}
 UninstallDisplayName={#AppName}
-WizardStyle=modern
+; Windows 11 look, in the system's light or dark.
+WizardStyle=modern dynamic windows11
+; The app's icon in place of Inno's own pictures. Dark mode takes its own.
+WizardImageFile=..\NetScannerDesktop (Package)\Images\Square44x44Logo.scale-200.png
+WizardImageFileDynamicDark=..\NetScannerDesktop (Package)\Images\Square44x44Logo.scale-200.png
+WizardSmallImageFile=..\NetScannerDesktop (Package)\Images\Square150x150Logo.scale-200.png
+WizardSmallImageFileDynamicDark=..\NetScannerDesktop (Package)\Images\Square150x150Logo.scale-200.png
 Compression=lzma2/max
 SolidCompression=yes
 OutputDir={#OutputDir}
@@ -84,6 +91,17 @@ Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags
 ; %LOCALAPPDATA%\NetScanner and are kept on uninstall, like most apps.
 
 [Code]
+// The picture beside the last page is a tall one in Inno: show the square icon
+// at its own size in the middle, not stretched to fill it.
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if CurPageID = wpFinished then
+  begin
+    WizardForm.WizardBitmapImage2.Stretch := False;
+    WizardForm.WizardBitmapImage2.Center := True;
+  end;
+end;
+
 // True when the folder holds an earlier NetScanner and is named for it, so
 // emptying it cannot take anything else along.
 function IsNetScannerFolder: Boolean;
