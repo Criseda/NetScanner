@@ -180,6 +180,17 @@ public class CsvTests
     [InlineData("@SUM(A1)", "'@SUM(A1)")]
     public void Neutralises_spreadsheet_formulas(string field, string expected) =>
         Assert.Equal($"h\r\n{expected}\r\n", Csv.Format([[field]], ["h"]));
+
+    [Fact]
+    public void Neutralises_formulas_in_copied_rows_and_columns()
+    {
+        Assert.Equal(
+            string.Join(Environment.NewLine, "A      B", "'=1+1  two lines and cells"),
+            TextTable.Format(["A", "B"], [["=1+1", "two\nlines\tand cells"]]));
+        Assert.Equal(
+            string.Join(Environment.NewLine, "nas", "'-1", "'@x y"),
+            TextTable.Column(["nas", "-1", "@x\r\ny"]));
+    }
 }
 
 public class HostResultTests
@@ -432,5 +443,26 @@ public class TableSortTests
         Assert.Equal("\uE70E", TableSort.Glyph("ip", "ip", descending: false));
         Assert.Equal("\uE70D", TableSort.Glyph("ip", "ip", descending: true));
         Assert.Equal("", TableSort.Glyph("name", "ip", descending: false));
+    }
+}
+
+/// <summary>A ListView names each row after its item, for screen readers.</summary>
+public class RowNameTests
+{
+    [Fact]
+    public void A_host_row_is_named_by_its_name_or_address()
+    {
+        var host = new HostResult("192.168.1.10", "TCP", DateTime.Now);
+        Assert.Equal("192.168.1.10", host.ToString());
+
+        host.Hostname = "nas-storage";
+        Assert.Equal("nas-storage", host.ToString());
+    }
+
+    [Fact]
+    public void A_port_row_is_named_by_its_number_and_service()
+    {
+        Assert.Equal("22 — SSH", new PortResult(22, "SSH").ToString());
+        Assert.Equal("4", new PortResult(4).ToString());
     }
 }

@@ -1,3 +1,5 @@
+<img src="docs/assets/icon.svg" width="96" alt="">
+
 # NetScanner
 
 ![Version](https://img.shields.io/badge/Version-v1.8.0-red)

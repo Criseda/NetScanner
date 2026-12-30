@@ -41,6 +41,7 @@ pub const ssdp_search =
 const DNS_TYPE_A: u16 = 1;
 const DNS_TYPE_PTR: u16 = 12;
 const DNS_TYPE_TXT: u16 = 16;
+const DNS_TYPE_SRV: u16 = 33;
 const DNS_CLASS_IN: u16 = 1;
 const DNS_HEADER_LEN = 12;
 
@@ -156,11 +157,13 @@ pub const ServiceTypes = struct {
     }
 };
 
-/// The attributes a reply gives for its services, such as "md" =
-/// "Chromecast" of a "_googlecast._tcp.local", one by one (RFC 6763
-/// section 6). Ends early at a malformed record.
+/// The attributes a reply from `from` gives for its own services, such as
+/// "md" = "Chromecast" of a "_googlecast._tcp.local", one by one (RFC
+/// 6763 section 6). Those of a service it answers with for another host
+/// are left out (see mayBeOwn). Ends early at a malformed record.
 pub const Attributes = struct {
     records: ?Records,
+    from: [4]u8,
     service_buf: [256]u8 = undefined,
     service: []const u8 = "",
     /// What is left of the current TXT record.
@@ -170,8 +173,8 @@ pub const Attributes = struct {
     /// compare it, never print it.
     pub const Attribute = struct { service: []const u8, key: []const u8, value: []const u8 };
 
-    pub fn init(packet: []const u8) Attributes {
-        return .{ .records = Records.init(packet) catch null };
+    pub fn init(packet: []const u8, from: [4]u8) Attributes {
+        return .{ .records = Records.init(packet) catch null, .from = from };
     }
 
     /// `service` is valid until the next call.
@@ -191,6 +194,7 @@ pub const Attributes = struct {
             }
             const record = (records.next() catch null) orelse return null;
             if (record.rtype != DNS_TYPE_TXT) continue;
+            if (!mayBeOwn(records.packet, record.owner, self.from)) continue;
             // The first label is the name people gave the device, often
             // not ASCII ("Anna’s MacBook"). The type is what follows it.
             const service = afterFirstLabel(records.packet, record.owner) orelse continue;
@@ -199,6 +203,30 @@ pub const Attributes = struct {
         }
     }
 };
+
+/// Whether the service instance named at `instance` may be `from`'s own.
+/// A host can answer for another, as a Bonjour Sleep Proxy does for a
+/// sleeping Mac: its reply then points the instance (SRV) at a name whose
+/// address is the Mac's, not the sender's. A reply without that address
+/// says nothing either way, and counts for the sender.
+fn mayBeOwn(packet: []const u8, instance: usize, from: [4]u8) bool {
+    var services = Records.init(packet) catch return true;
+    const target = while (services.next() catch null) |record| {
+        // Priority, weight and port come before the target's name.
+        if (record.rtype == DNS_TYPE_SRV and record.rdlen > 6 and sameName(packet, record.owner, instance)) {
+            break record.rdata + 6;
+        }
+    } else return true;
+
+    var addresses = Records.init(packet) catch return true;
+    var elsewhere = false;
+    while (addresses.next() catch null) |record| {
+        if (record.rtype != DNS_TYPE_A or record.rdlen != 4 or !sameName(packet, record.owner, target)) continue;
+        if (std.mem.eql(u8, packet[record.rdata..][0..4], &from)) return true;
+        elsewhere = true;
+    }
+    return !elsewhere;
+}
 
 /// One resource record, as offsets into its packet.
 const Record = struct {
@@ -261,6 +289,13 @@ fn skipName(packet: []const u8, start: usize) ?usize {
 /// Where the second label of the name at `start` is, or null when the
 /// name is empty or malformed.
 fn afterFirstLabel(packet: []const u8, start: usize) ?usize {
+    const label, const next = labelAt(packet, start) orelse return null;
+    return if (label.len == 0) null else next;
+}
+
+/// The label at `start`, following compression pointers to it, and where
+/// the one after it is. An empty label ends a name. Null when malformed.
+fn labelAt(packet: []const u8, start: usize) ?struct { []const u8, usize } {
     var pos = start;
     for (0..MAX_JUMPS) |_| {
         if (pos >= packet.len) return null;
@@ -270,9 +305,28 @@ fn afterFirstLabel(packet: []const u8, start: usize) ?usize {
             pos = (@as(usize, len & 0x3F) << 8) | packet[pos + 1];
             continue;
         }
-        return if (len == 0 or len & 0xC0 != 0) null else pos + 1 + len;
+        if (len & 0xC0 != 0 or pos + 1 + len > packet.len) return null;
+        return .{ packet[pos + 1 ..][0..len], pos + 1 + len };
     }
     return null;
+}
+
+/// Whether the names at `a` and `b` are the same. Compared as they are on
+/// the wire: decodeName refuses the first label of many instance names.
+fn sameName(packet: []const u8, a: usize, b: usize) bool {
+    var x = a;
+    var y = b;
+    // A name is at most 255 bytes, so 128 labels; one that points back
+    // into itself would otherwise never end.
+    for (0..128) |_| {
+        const first, const next_x = labelAt(packet, x) orelse return false;
+        const second, const next_y = labelAt(packet, y) orelse return false;
+        if (!std.ascii.eqlIgnoreCase(first, second)) return false;
+        if (first.len == 0) return true;
+        x = next_x;
+        y = next_y;
+    }
+    return false;
 }
 
 /// Most compression pointers one name may follow. A name pointing back

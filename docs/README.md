@@ -195,7 +195,8 @@ always last:
   Cast or AirPlay, then the mDNS services it lists, then its
   manufacturer. A speaker with a screen, such as a Nest Hub, is a
   `speaker`. It costs two multicast queries, or on a routed range
-  one to three queries per host, and no waiting. More kinds may be added. Frontends should pick their own words and icons.
+  one to three queries per host, and no waiting. More kinds may be
+  added. Frontends should pick their own words and icons.
 - Port scans stream one `port` event per open port, in the order they
   are found (the ports most often open are tried first), and end with
   `{"type":"summary","open_ports":[22,3389],"elapsed_ms":512}`, sorted:

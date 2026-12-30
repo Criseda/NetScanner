@@ -141,7 +141,7 @@ public abstract partial class ScanViewModelBase : ObservableObject
     /// <see cref="RefreshProgress"/>), and turns cancellation and failures
     /// into a status line / error notice.
     /// </summary>
-    protected async Task RunScanAsync(
+    protected async Task<ScanOutcome> RunScanAsync(
         Func<TimeSpan, string> progressStatus,
         Func<CancellationToken, Stopwatch, Task> scan,
         Func<TimeSpan, string> cancelledStatus)
@@ -166,16 +166,19 @@ public abstract partial class ScanViewModelBase : ObservableObject
         try
         {
             await scan(cts.Token, stopwatch);
+            return ScanOutcome.Finished;
         }
         catch (OperationCanceledException)
         {
             // CurrentProgress still holds where it stopped.
             StatusText = cancelledStatus(stopwatch.Elapsed);
+            return ScanOutcome.Cancelled;
         }
         catch (Exception ex)
         {
             ShowNotice(ex.Message, InfoBarSeverity.Error);
             StatusText = "Scan failed.";
+            return ScanOutcome.Failed;
         }
         finally
         {
@@ -291,9 +294,19 @@ public abstract partial class ScanViewModelBase : ObservableObject
     /// <summary>Saves via the view's picker, falling back to Documents\NetScanner.</summary>
     protected async Task SaveCsvAsync(string name, string csv, string what)
     {
-        string? path = SaveFileAsync is not null
-            ? await SaveFileAsync(name, ".csv", csv)
-            : await ResultExporter.SaveTextAsync(name, ".csv", csv);
+        string? path;
+        try
+        {
+            path = SaveFileAsync is not null
+                ? await SaveFileAsync(name, ".csv", csv)
+                : await ResultExporter.SaveTextAsync(name, ".csv", csv);
+        }
+        catch (Exception ex)
+        {
+            // The chosen file can be locked, and the fallback folder protected.
+            ShowNotice($"Couldn’t save the export: {ex.Message}", InfoBarSeverity.Error);
+            return;
+        }
 
         StatusText = path is null ? "Export cancelled." : $"Saved {what} to {path}.";
     }

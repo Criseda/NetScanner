@@ -1,3 +1,5 @@
+<img src="../../docs/assets/icon.svg" width="96" alt="">
+
 # NetScanner for macOS
 
 [![CI](https://github.com/Criseda/NetScanner/actions/workflows/ci.yml/badge.svg)](https://github.com/Criseda/NetScanner/actions/workflows/ci.yml)

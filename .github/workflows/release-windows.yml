@@ -149,7 +149,7 @@ jobs:
           - **``NetScanner-Setup-$v-x64.exe``** (recommended): installs for your user account only, with no admin prompt. Upgrades an earlier version in place and keeps your settings and scan history.
           - **``NetScanner-$v-x64-portable.zip``**: no install. Extract anywhere and run ``NetScanner\NetScannerDesktop.exe``.
 
-          Nothing else is needed: .NET and the Windows App SDK are included. Works on Windows 10 (1809 or later) and Windows 11, on x64 and ARM64 (via emulation).
+          Nothing else is needed: .NET and the Windows App SDK are included. Works on x64 with Windows 10 (1809 or later) or Windows 11, and on ARM64 with Windows 11 (through its x64 emulation).
 
           > **"Windows protected your PC"?** The app isn't code-signed yet, so SmartScreen may warn on first launch. Click **More info → Run anyway**. You can check your download against ``SHA256SUMS.txt``.
 

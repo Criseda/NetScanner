@@ -51,6 +51,12 @@ public sealed record PortResult(
     /// <summary>"22 — SSH" for screen readers and copy.</summary>
     public string Display => Service is null ? Port.ToString() : $"{Port} — {Service}";
 
+    /// <summary>
+    /// The row's name for screen readers: a ListView names a row after its
+    /// item, which would otherwise read out every property of the record.
+    /// </summary>
+    public override string ToString() => Display;
+
     /// <summary>Short form for summaries: "22 SSH".</summary>
     public string ShortText => Service is null ? Port.ToString() : $"{Port} {Service}";
 

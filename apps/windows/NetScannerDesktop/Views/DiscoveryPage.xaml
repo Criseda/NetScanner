@@ -136,12 +136,12 @@
                 <StackPanel Orientation="Horizontal" Spacing="10">
                     <TextBlock Text="Method" Style="{StaticResource ToolbarLabelStyle}" />
                     <ComboBox
-                        Width="170"
+                        Width="220"
                         SelectedIndex="{x:Bind ViewModel.MethodIndex, Mode=TwoWay}"
                         ToolTipService.ToolTip="{x:Bind ViewModel.MethodHint, Mode=OneWay}"
                         AutomationProperties.Name="Method"
                         AutomationProperties.HelpText="{x:Bind ViewModel.MethodHint, Mode=OneWay}">
-                        <ComboBoxItem Content="TCP + ARP" ToolTipService.ToolTip="{x:Bind vm:DiscoveryViewModel.DefaultMethodHint}" />
+                        <ComboBoxItem Content="TCP, multicast and ARP" ToolTipService.ToolTip="{x:Bind vm:DiscoveryViewModel.DefaultMethodHint}" />
                         <ComboBoxItem Content="ICMP ping" ToolTipService.ToolTip="{x:Bind vm:DiscoveryViewModel.PingHint}" />
                     </ComboBox>
                 </StackPanel>
@@ -373,6 +373,7 @@
                             SelectionMode="Single"
                             DoubleTapped="HostsList_DoubleTapped"
                             KeyDown="HostsList_KeyDown"
+                            ContextRequested="Rows_ContextRequested"
                             AutomationProperties.Name="Discovered hosts">
                             <ListView.ItemTemplate>
                                 <DataTemplate x:DataType="models:HostResult">

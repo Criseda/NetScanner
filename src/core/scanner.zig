@@ -1292,7 +1292,7 @@ const MulticastListener = struct {
                             host.heardService(service);
                             if (!self.on_link and self.ask_models) self.askModel(datagram.from, service);
                         }
-                        var attributes = multicast.Attributes.init(datagram.data);
+                        var attributes = multicast.Attributes.init(datagram.data, datagram.from);
                         while (attributes.next()) |attribute| {
                             if (std.ascii.startsWithIgnoreCase(attribute.service, "_googlecast.")) casts = true;
                             host.heardAttribute(attribute.service, attribute.key, attribute.value);

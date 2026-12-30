@@ -70,6 +70,21 @@ internal static class PageHelpers
     private static bool IsDown(VirtualKey key) =>
         InputKeyboardSource.GetKeyStateForCurrentThread(key).HasFlag(CoreVirtualKeyStates.Down);
 
+    /// <summary>
+    /// Shift+F10 and the menu key: keyboard focus is on the row, but the
+    /// row's menu hangs on its template inside it, where the request never
+    /// arrives. Open that menu from here. A right-click lands on the template
+    /// and opens it before the list hears of it.
+    /// </summary>
+    public static void OpenRowMenu(ContextRequestedEventArgs e)
+    {
+        if (e.OriginalSource is ListViewItem { ContentTemplateRoot: FrameworkElement { ContextFlyout: { } menu } template })
+        {
+            menu.ShowAt(template);
+            e.Handled = true;
+        }
+    }
+
     /// <summary>Roomier margins on a wide window, tighter ones beside the icon rail.</summary>
     public static void ApplyPagePadding(bool wide, Grid rootGrid) =>
         rootGrid.Padding = wide ? new Thickness(24, 12, 24, 20) : new Thickness(16, 8, 16, 16);

@@ -136,7 +136,7 @@ test "Attributes reads what a reply says of its services" {
         // Its TXT record: a string without "=", then two attributes.
         [_]u8{ 0xC0, 43, 0, 16, 0, 1, 0, 0, 0, 120, 0, 21 } ++
         [_]u8{4} ++ "flag" ++ [_]u8{11} ++ "model=Mac16" ++ [_]u8{3} ++ "a==";
-    var attributes = multicast.Attributes.init(packet);
+    var attributes = multicast.Attributes.init(packet, .{ 192, 168, 1, 30 });
     const model = attributes.next().?;
     // The name before the type need not be ASCII.
     try std.testing.expectEqualStrings("_airplay._tcp.local", model.service);
@@ -151,11 +151,47 @@ test "Attributes reads what a reply says of its services" {
     // reading past the end or looping.
     var damaged = packet[0..packet.len].*;
     for (0..packet.len) |i| {
-        var cut = multicast.Attributes.init(packet[0..i]);
+        var cut = multicast.Attributes.init(packet[0..i], .{ 192, 168, 1, 30 });
         while (cut.next()) |_| {}
         for ([_]u8{ 0, 0x3F, 0xC0, 0xFF }) |byte| {
             damaged[i] = byte;
-            var changed = multicast.Attributes.init(&damaged);
+            var changed = multicast.Attributes.init(&damaged, .{ 192, 168, 1, 30 });
+            while (changed.next()) |_| {}
+        }
+        damaged[i] = packet[i];
+    }
+}
+
+test "Attributes leaves out a service the sender answers with for another host" {
+    const packet = header(0, 1, 2) ++
+        // Anna’s Mac._airplay._tcp.local TXT (name at offset 12, "local" at 39)
+        [_]u8{12} ++ "Anna’s Mac" ++ [_]u8{8} ++ "_airplay" ++ [_]u8{4} ++ "_tcp" ++ [_]u8{5} ++ "local" ++ [_]u8{0} ++
+        [_]u8{ 0, 16, 0, 1, 0, 0, 0, 120, 0, 12 } ++ [_]u8{11} ++ "model=Mac16" ++
+        // The same instance SRV port 7000 on mac.local (at offset 86)
+        [_]u8{ 0xC0, 12, 0, 33, 0x80, 1, 0, 0, 0, 120, 0, 12 } ++ [_]u8{ 0, 0, 0, 0, 0x1B, 0x58 } ++
+        [_]u8{3} ++ "mac" ++ [_]u8{ 0xC0, 39 } ++
+        // mac.local A 192.168.1.30
+        [_]u8{ 0xC0, 86, 0, 1, 0x80, 1, 0, 0, 0, 120, 0, 4, 192, 168, 1, 30 };
+    var own = multicast.Attributes.init(packet, .{ 192, 168, 1, 30 });
+    try std.testing.expectEqualStrings("Mac16", own.next().?.value);
+    // Sent by a sleep proxy, it says nothing about the proxy.
+    var proxied = multicast.Attributes.init(packet, .{ 192, 168, 1, 31 });
+    try std.testing.expect(proxied.next() == null);
+    // Without the address, it cannot be told apart from the sender's own.
+    var bare = packet[0 .. packet.len - 16].*;
+    bare[11] = 1;
+    var unknown = multicast.Attributes.init(&bare, .{ 192, 168, 1, 31 });
+    try std.testing.expectEqualStrings("Mac16", unknown.next().?.value);
+
+    // Cut anywhere, or with any byte changed, matching the records neither
+    // reads past the end nor loops.
+    var damaged = packet[0..packet.len].*;
+    for (0..packet.len) |i| {
+        var cut = multicast.Attributes.init(packet[0..i], .{ 192, 168, 1, 31 });
+        while (cut.next()) |_| {}
+        for ([_]u8{ 0, 0x0C, 0x3F, 0x56, 0xC0, 0xFF }) |byte| {
+            damaged[i] = byte;
+            var changed = multicast.Attributes.init(&damaged, .{ 192, 168, 1, 31 });
             while (changed.next()) |_| {}
         }
         damaged[i] = packet[i];
