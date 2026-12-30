@@ -104,7 +104,7 @@
                 <TextBlock Text="About" Style="{StaticResource SettingsSectionHeaderStyle}" />
                 <toolkit:SettingsExpander Header="NetScanner" Description="Fast, zero-privilege LAN discovery and port scanning." IsExpanded="False">
                     <toolkit:SettingsExpander.HeaderIcon>
-                        <FontIcon Glyph="&#xEC27;" />
+                        <ImageIcon Source="ms-appx:///Assets/AppIconSmall.svg" />
                     </toolkit:SettingsExpander.HeaderIcon>
                     <TextBlock Style="{StaticResource HintTextStyle}" IsTextSelectionEnabled="True">
                         <Run Text="Version " /><Run Text="{x:Bind ViewModel.AppVersion, Mode=OneWay}" />

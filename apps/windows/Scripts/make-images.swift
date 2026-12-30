@@ -61,6 +61,9 @@ func save(_ data: Data, _ path: String) throws {
 }
 
 try save(ico([16, 20, 24, 32, 40, 48, 64, 256]), "apps/windows/NetScannerDesktop/Assets/AppIcon.ico")
+// The window draws the icon itself in the title bar and in Settings.
+try save(Data(contentsOf: URL(fileURLWithPath: "docs/assets/icon-small.svg")),
+         "apps/windows/NetScannerDesktop/Assets/AppIconSmall.svg")
 
 try save(png(50, 50, icon: 50), images + "StoreLogo.png")
 try save(png(48, 48, icon: 48), images + "LockScreenLogo.scale-200.png")
@@ -69,6 +72,10 @@ try save(png(300, 300, icon: 300), images + "Square150x150Logo.scale-200.png")
 try save(png(620, 300, icon: 160), images + "Wide310x150Logo.scale-200.png")
 try save(png(1240, 600, icon: 240), images + "SplashScreen.scale-200.png")
 // The taskbar and Start take these as they are, without a plate behind.
+// Windows asks for a light theme copy too, even of the same picture.
 for size in [16, 24, 32, 48, 256] {
-    try save(png(size, size, icon: size), images + "Square44x44Logo.targetsize-\(size)_altform-unplated.png")
+    let picture = png(size, size, icon: size)
+    for form in ["unplated", "lightunplated"] {
+        try save(picture, images + "Square44x44Logo.targetsize-\(size)_altform-\(form).png")
+    }
 }

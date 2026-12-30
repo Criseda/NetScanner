@@ -36,6 +36,10 @@
 		<Content Include="Assets\AppIcon.ico">
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 		</Content>
+		<!-- The same icon inside the window: an .ico would be stretched from its first, 16 px picture. -->
+		<Content Include="Assets\AppIconSmall.svg">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+		</Content>
 	</ItemGroup>
 
 	<ItemGroup>
