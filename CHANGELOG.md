@@ -1,11 +1,11 @@
 # Changelog
 
-## Unreleased
+## v2.0.0
 
-- The next version is 2.0.0, a common starting point with the macOS and
-  Windows apps, which moved into this repository: from here on, the same
-  first two numbers mean the same set of features in all three. No
-  option or output is removed.
+- 2.0.0 is a common starting point with the macOS and Windows apps,
+  which moved into this repository: from here on, the same first two
+  numbers mean the same set of features in all three. No option or
+  output is removed.
 - Between releases, `ns --version` names the next version and the commit
   it was built from (`v2.0.0-dev+1a2b3c4`), so a report about a build
   from source, or about an app built from one, says which engine it is.
@@ -103,6 +103,18 @@
   (1.427s) -> 0.552s (1.157s) and with `--resolve` 0.829s (0.838s) ->
   0.819s (1.573s), 12 hosts every run, the p90s one slow run each way.
   Same hosts, names, MACs and vendors in every output mode.
+- The whole release against v1.8.0, ReleaseFast, interleaved in random
+  order, medians (p90). Every run found every port and the same hosts.
+  Windows 11 (wired), 10 each: loopback 1-65535 2.397s (2.464s) ->
+  2.397s (2.436s), the router 1-1024 0.716s (0.731s) -> 0.710s (0.724s),
+  `-s --resolve` of a home /24 0.818s (1.564s) -> 0.826s (1.463s), with
+  7 named hosts instead of 6. Linux (Docker lab, x86_64), 12 each: every
+  profile within noise, 1-65535 clean 0.144s -> 0.142s, lossy 0.767s ->
+  0.750s, first-syn-lost 0.151s both, and 1-1024 filtering 0.633s ->
+  0.630s, far 0.276s both. `-s` of the lab 0.540s -> 0.541s; with
+  `--resolve`, scans 6 s apart, 0.667s -> 0.625s (9 each). Scans 0.3 s
+  apart are up to 0.1 s slower, probably because Linux hosts limit how
+  often they refuse a name query, and the lookup then waits it out.
 
 ## v1.8.0
 
