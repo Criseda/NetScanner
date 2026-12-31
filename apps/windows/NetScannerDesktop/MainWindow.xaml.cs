@@ -28,6 +28,7 @@ public sealed partial class MainWindow : Window
 
     private double lastWidth = DefaultWindowWidth;
     private bool? currentWideMode;
+    private bool isClosed;
 
     public MainWindow()
     {
@@ -62,6 +63,7 @@ public sealed partial class MainWindow : Window
         };
         AppTitleBar.Loaded += (_, _) => QueueCaptionButtons();
         Activated += (_, _) => QueueCaptionButtons();
+        Closed += (_, _) => isClosed = true;
         ApplySavedTheme();
 
         NavigateTo("Discovery");
@@ -120,6 +122,13 @@ public sealed partial class MainWindow : Window
     /// </summary>
     private void UpdateCaptionButtons()
     {
+        // Closing deactivates the window, which queues this once more. By
+        // now it is gone, and touching its title bar would crash the app.
+        if (isClosed)
+        {
+            return;
+        }
+
         AppWindowTitleBar bar = AppWindow.TitleBar;
         if (new Windows.UI.ViewManagement.AccessibilitySettings().HighContrast)
         {
