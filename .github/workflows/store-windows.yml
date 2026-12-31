@@ -1,7 +1,12 @@
 # Builds the Microsoft Store upload (.msixupload, x64 + ARM64) and keeps it
 # as a workflow artifact: download it from the run and upload it to the
-# submission in Partner Center. Runs for every published release, on
-# demand, and on PRs that touch the packaging.
+# submission in Partner Center. Runs for every published release and on
+# demand.
+#
+# PRs that touch the packaging run it too, but build only x64, to check
+# that the app still packages: that upload is not one for the Store. To
+# check ARM64 before a release, run this by hand. Like a release, that
+# needs a released engine.
 
 name: Store package
 
@@ -19,6 +24,12 @@ on:
 
 permissions:
   contents: read
+
+# A new push to a pull request replaces its run. A release or a run by
+# hand gets a group of its own, so nothing cancels it or makes it wait.
+concurrency:
+  group: store-windows-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   store:
@@ -50,8 +61,9 @@ jobs:
         with:
           version: 0.17.0
 
+      # x64 + ARM64, the script's default, except on a pull request.
       - name: Build Store package
-        run: pwsh -File Scripts/build-store.ps1
+        run: pwsh -File Scripts/build-store.ps1 ${{ github.event_name == 'pull_request' && '-Platforms x64' || '' }}
 
       - uses: actions/upload-artifact@v4
         with:
