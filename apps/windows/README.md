@@ -78,10 +78,11 @@ How a release happens:
 
 The Store build is the MSIX package project, not the installer: the Store
 signs it, delivers updates, and installs the Windows App Runtime it
-depends on. Its identity (`Name`, `Publisher` and `PublisherDisplayName` in
-`Package.appxmanifest`) must match the app reserved in Partner Center
-(Product management > Product identity). Until it does, `build-store.ps1`
-warns and Partner Center rejects the upload.
+depends on. `Name`, `Publisher` and `PublisherDisplayName` in
+`Package.appxmanifest` are those of the app reserved in Partner Center
+(Product management > Product identity), and Partner Center rejects an
+upload with any others. The Store lists the app as **NetScanner IP**,
+since NetScanner was taken there, so the package has that name too.
 
 To try the packaged app locally (Developer Mode on), build the package
 project and register its layout:

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.1
+
+- The minimize, maximize and close buttons are visible when the app theme
+  is light and Windows is dark. They were white on light gray.
+- Ready for the Microsoft Store, which lists the app as NetScanner IP.
+- A [privacy policy](../../PRIVACY.md): the app collects nothing.
+
 ## 2.0.0
 
 - The engine, the macOS app and this app now share a version number: the

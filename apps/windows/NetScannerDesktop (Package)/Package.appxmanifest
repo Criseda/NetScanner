@@ -9,15 +9,15 @@
 
   <!-- Version is stamped from <Version> in Directory.Build.props at build; leave it at 0.0.0.0. -->
   <Identity
-    Name="7793d5bd-e328-47d1-92e4-b9bd605ce798"
-    Publisher="CN=ilaur"
+    Name="Criseda.NetScannerIP"
+    Publisher="CN=BFF55435-7E5B-4F90-80E7-368EDDFDB15F"
     Version="0.0.0.0" />
 
   <mp:PhoneIdentity PhoneProductId="7793d5bd-e328-47d1-92e4-b9bd605ce798" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 
   <Properties>
-    <DisplayName>NetScanner</DisplayName>
-    <PublisherDisplayName>ilaur</PublisherDisplayName>
+    <DisplayName>NetScanner IP</DisplayName>
+    <PublisherDisplayName>Criseda</PublisherDisplayName>
     <Logo>Images\StoreLogo.png</Logo>
   </Properties>
 
@@ -35,7 +35,7 @@
       Executable="$targetnametoken$.exe"
       EntryPoint="$targetentrypoint$">
       <uap:VisualElements
-        DisplayName="NetScanner"
+        DisplayName="NetScanner IP"
         Description="Find live hosts on your network and scan them for open ports."
         BackgroundColor="transparent"
         Square150x150Logo="Images\Square150x150Logo.png"
