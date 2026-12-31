@@ -61,6 +61,14 @@ jobs:
         with:
           version: 0.17.0
 
+      # Saved by ci.yml's "Windows app" job, and only read here: this never
+      # runs on main, and other branches could not use what it saved.
+      - name: NuGet packages
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('apps/windows/**/*.csproj', 'apps/windows/**/*.wapproj', 'apps/windows/Directory.Build.props') }}
+
       # x64 + ARM64, the script's default, except on a pull request.
       - name: Build Store package
         run: pwsh -File Scripts/build-store.ps1 ${{ github.event_name == 'pull_request' && '-Platforms x64' || '' }}

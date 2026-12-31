@@ -128,6 +128,14 @@ jobs:
         with:
           dotnet-version: 9.0.x
       - uses: microsoft/setup-msbuild@v2
+      # About 1.2 GB. Reading it takes about 30 s and saves about 45 s of
+      # restoring. The Store package workflow reads it too: keep the path
+      # and the key the same there.
+      - name: NuGet packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('apps/windows/**/*.csproj', 'apps/windows/**/*.wapproj', 'apps/windows/Directory.Build.props') }}
       - name: Test
         run: dotnet test Tests/NetScannerDesktop.Tests
       # Also builds the engine (Scripts/build-engine.ps1).
