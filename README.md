@@ -54,13 +54,17 @@ p90s and the rest of the method are in
 
 ## Install
 
-Requires [Zig](https://ziglang.org/) 0.17.0 (see
-`build.zig.zon`) when building from source.
+With [Homebrew](https://brew.sh), on macOS and Linux:
 
-Download a prebuilt binary from
+```sh
+brew install criseda/tap/netscanner
+```
+
+Or download a prebuilt binary from
 [GitHub Releases](https://github.com/Criseda/NetScanner/releases)
 (v1.0.0 and later, with builds for Windows, macOS x86_64/arm64 and
-Linux x86_64/arm64), or build it yourself:
+Linux x86_64/arm64), or build it yourself with
+[Zig](https://ziglang.org/) 0.17.0 (see `build.zig.zon`):
 
 ```sh
 zig build
@@ -81,7 +85,7 @@ ns --version                   # Display version
 Add `--resolve` (or `--hostname`, `--vendor`) to see device names and hardware manufacturers:
 
 ```sh
-ns -s 192.168.0.0/24 --resolve
+ns -s 192.168.1.0/24 --resolve
 ```
 
 Output:

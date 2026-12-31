@@ -30,7 +30,9 @@ The event protocol is documented in `docs/README.md` at the root
 ("Machine-readable output"). Key rules the parser must keep honoring:
 
 - One JSON object per line, each with a `type`: `start`, `host`,
-  `host_detail`, `port`, `progress`, `summary`, `error`.
+  `host_detail`, `port`, `progress`, `summary`, `error`, and
+  `neighbors_request`, which the app answers (see "The app reads the ARP
+  table for the engine" below).
 - Unknown `type`s and unknown `host.source` / `host_detail.kind` /
   `port.category` values are
   normal (the engine adds them over time): ignore unknown types, show
@@ -89,9 +91,9 @@ to try an unreleased engine.
     LaunchServices started can read it; a non-Apple binary between the
     app and `ns` hides it again.
 
-  So discovery scans run `ns` with `--neighbor-table=parent` (engine
-  v1.7.0 and later; see "Neighbor table from the parent" in NetScanner's
-  `docs/README.md`). Each time `ns` needs the table it prints
+  So discovery scans run `ns` with `--neighbor-table=parent` (see
+  "Neighbor table from the parent" in the root `docs/README.md`). Each
+  time `ns` needs the table it prints
   `{"type":"neighbors_request","id":N}` and waits up to 2 seconds for
   one line on stdin. `EngineRun` answers from the stdout handler (off
   the main actor) with `NeighborTable.read()`, a pure Swift port of the
@@ -103,7 +105,7 @@ to try an unreleased engine.
   addresses, manufacturers and ARP-found quiet hosts show in ad-hoc
   Debug builds too. Keep `ns` spawned directly by the app, keep its
   stdin a pipe the app owns, and keep `ns` signed with a reverse-DNS
-  identifier (`io.github.criseda.netscanner`) as before.
+  identifier (`io.github.criseda.netscanner`).
 - **Script sandboxing.** `ENABLE_USER_SCRIPT_SANDBOXING` is on. Build
   phases must declare their inputs and outputs, and tools that write
   temporary files next to outputs (codesign) fail inside it, which is
@@ -186,8 +188,8 @@ Like the engine, every user-facing change gets an entry under
   and observation.
 - No force unwraps or `try!` outside tests. Errors are typed enough to
   show the user a sentence, not a stack.
-- No third-party dependencies. Foundation, SwiftUI, AppKit (only where
-  SwiftUI has no equivalent), Network, SystemConfiguration.
+- No third-party dependencies: Apple's frameworks only, and AppKit only
+  where SwiftUI has no equivalent.
 - Human-readable first. Doc comments explain *why*, not *what*. One
   type per file when the type is more than a few lines.
 - User-facing strings are written for `String(localized:)` /
@@ -262,8 +264,9 @@ Like the engine, every user-facing change gets an entry under
   watchers or 225 stars for a self-submission).
 - **Mac App Store** (later, needs a paid developer account): requires
   App Sandbox. Open questions to verify before committing to it:
-  whether a sandboxed child can read the ARP table via `sysctl`, open
-  unprivileged ICMP sockets, and send multicast. The engine (and this
+  whether the sandboxed app can still read the ARP table for `ns` via
+  `sysctl`, and whether `ns`, as its sandboxed child, can open
+  unprivileged ICMP sockets and send multicast. The engine (and this
   app) are GPL-3.0; the copyright holder can publish on the App Store,
   but outside contributions would need a CLA or license grant for that.
 

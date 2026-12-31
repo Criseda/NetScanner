@@ -9,8 +9,8 @@ real hosts directly (see #24 for Windows).
 
 | Environment | Status |
 |---|---|
-| linux/arm64 | Verified: build, 20/20 tests, discovery 4/4, port scans |
-| linux/amd64 | Verified under Rosetta: build, 20/20 tests, discovery 4/4 |
+| linux/arm64 | Verified: build, tests, discovery 4/4, port scans |
+| linux/amd64 | Verified under Rosetta: build, tests, discovery 4/4 |
 
 ## Quick start (Linux lab)
 

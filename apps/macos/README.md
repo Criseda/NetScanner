@@ -43,8 +43,8 @@ The `ns` command-line scanner is in the same tap:
   assignments, and one-click "Open in Browser" for web services.
 - Sortable, searchable tables with customizable columns, an inspector
   for host details, copy as text, and CSV export.
-- Every action in the menu bar with a shortcut: ⌘R scan, ⌘. stop,
-  ⌘1 / ⌘2 switch screens, ⌘F search.
+- Keyboard shortcuts: ⌘R scan, ⌘. stop, ⌘1 / ⌘2 switch screens,
+  ⌘F search.
 
 ## Build
 
