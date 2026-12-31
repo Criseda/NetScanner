@@ -28,6 +28,7 @@ public sealed partial class MainWindow : Window
 
     private double lastWidth = DefaultWindowWidth;
     private bool? currentWideMode;
+    private bool isClosed;
 
     public MainWindow()
     {
@@ -55,7 +56,14 @@ public sealed partial class MainWindow : Window
 
         SizeChanged += (_, args) => UpdateResponsiveLayout(args.Size.Width);
         ContentFrame.Navigated += ContentFrame_Navigated;
-        RootGrid.ActualThemeChanged += (_, _) => UpdateResizeBackground();
+        RootGrid.ActualThemeChanged += (_, _) =>
+        {
+            QueueCaptionButtons();
+            UpdateResizeBackground();
+        };
+        AppTitleBar.Loaded += (_, _) => QueueCaptionButtons();
+        Activated += (_, _) => QueueCaptionButtons();
+        Closed += (_, _) => isClosed = true;
         ApplySavedTheme();
 
         NavigateTo("Discovery");
@@ -96,7 +104,50 @@ public sealed partial class MainWindow : Window
             ElementTheme.Dark => TitleBarTheme.Dark,
             _ => TitleBarTheme.UseDefaultAppMode,
         };
+        QueueCaptionButtons();
         UpdateResizeBackground();
+    }
+
+    /// <summary>
+    /// The TitleBar control colours the caption buttons itself, on the same
+    /// events as we do, and keeps the theme from before a change: white
+    /// glyphs on a light title bar. Queued, ours come after its own.
+    /// </summary>
+    private void QueueCaptionButtons() =>
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, UpdateCaptionButtons);
+
+    /// <summary>
+    /// Colours the minimize, maximize and close glyphs for the theme in
+    /// use, which can differ from the Windows theme that they follow.
+    /// </summary>
+    private void UpdateCaptionButtons()
+    {
+        // Closing deactivates the window, which queues this once more. By
+        // now it is gone, and touching its title bar would crash the app.
+        if (isClosed)
+        {
+            return;
+        }
+
+        AppWindowTitleBar bar = AppWindow.TitleBar;
+        if (new Windows.UI.ViewManagement.AccessibilitySettings().HighContrast)
+        {
+            // High contrast has its own colours, chosen by the user.
+            bar.ButtonForegroundColor = null;
+            bar.ButtonHoverForegroundColor = null;
+            bar.ButtonPressedForegroundColor = null;
+            bar.ButtonInactiveForegroundColor = null;
+            return;
+        }
+
+        bool light = RootGrid.ActualTheme == ElementTheme.Light;
+        Windows.UI.Color glyph = light ? Microsoft.UI.Colors.Black : Microsoft.UI.Colors.White;
+        bar.ButtonForegroundColor = glyph;
+        bar.ButtonHoverForegroundColor = glyph;
+        bar.ButtonPressedForegroundColor = glyph;
+        bar.ButtonInactiveForegroundColor = light
+            ? Windows.UI.Color.FromArgb(255, 0x8A, 0x8A, 0x8A)
+            : Windows.UI.Color.FromArgb(255, 0x78, 0x78, 0x78);
     }
 
     private nint resizeBrush;
