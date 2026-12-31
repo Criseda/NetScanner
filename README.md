@@ -114,6 +114,13 @@ no scanning logic of their own:
 - [docs/benchmarks.md](docs/benchmarks.md) compares `ns` with nmap:
   commands, medians, p90s and what each tool found.
 
+## Support
+
+NetScanner is free, with no ads or tracking. If it's useful to you, you can
+support it through [GitHub Sponsors](https://github.com/sponsors/Criseda) or
+[Buy Me a Coffee](https://buymeacoffee.com/criseda). The first goal is an
+Apple developer licence for the Mac app.
+
 ## License
 
 GNU GPL-3.0, see [LICENSE](LICENSE).
