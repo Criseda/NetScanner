@@ -70,7 +70,7 @@ IP               HOSTNAME                  MAC                MANUFACTURER
 192.168.1.42     workstation               70:85:c2:44:55:66  ASRock Incorporation
 192.168.1.105    smart-light               ec:b5:fa:01:02:03  Philips Lighting BV
 192.168.1.140    game-console              fc:ca:40:77:88:99  Sony Interactive Entertainment Inc.
-8 hosts up (1.8s)
+6 hosts up (1.8s)
 ```
 
 When run without resolution flags, `ns -s` outputs the classic compact numerical list followed by the host count and elapsed time.
@@ -289,12 +289,16 @@ directly.
 
 ## Installation
 
-Requires [Zig](https://ziglang.org/) 0.17.0 (see
-`build.zig.zon`) when building from source.
+With [Homebrew](https://brew.sh), on macOS and Linux:
 
-Either download a prebuilt binary from
+```sh
+brew install criseda/tap/netscanner
+```
+
+Or download a prebuilt binary from
 [GitHub Releases](https://github.com/Criseda/NetScanner/releases)
-(v1.0.0 and later), or build from source as described below.
+(v1.0.0 and later), or build from source as described below, which needs
+[Zig](https://ziglang.org/) 0.17.0 (see `build.zig.zon`).
 
 ## Build
 
