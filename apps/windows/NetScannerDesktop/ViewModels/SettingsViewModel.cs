@@ -108,7 +108,22 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
     }
 
-    private static string GetAppVersion()
+    /// <summary>
+    /// Where a newer version would be. The app asks nobody by itself: it
+    /// contacts nothing but the network that is scanned. The repository also
+    /// has the releases of the engine and the macOS app, hence the search.
+    /// </summary>
+    public Uri ReleasesPage { get; } =
+        new("https://github.com/Criseda/NetScanner/releases?q=%22NetScanner+for+Windows%22&expanded=true");
+
+    /// <summary>Only for the installer and the zip: the Microsoft Store updates its own version.</summary>
+    public bool ShowUpdates { get; } = GetPackageVersion() is null;
+
+    private static string GetAppVersion() =>
+        GetPackageVersion() ?? System.Reflection.Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "dev";
+
+    /// <summary>Null without a package, which only the Store version has.</summary>
+    private static string? GetPackageVersion()
     {
         try
         {
@@ -117,8 +132,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
         catch
         {
-            // Unpackaged: no package identity.
-            return System.Reflection.Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "dev";
+            return null;
         }
     }
 }

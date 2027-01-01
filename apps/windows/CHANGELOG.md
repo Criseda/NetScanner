@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Settings has a button that opens the page with the releases of this app.
+  The app still contacts nothing by itself. The Microsoft Store version
+  does not have the button, since the Store updates it.
+
 ## 2.0.2
 
 - The first scan suggests the network with the internet connection. It

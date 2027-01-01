@@ -62,4 +62,5 @@ yet tried it on a real machine of that kind. "–" means it does not apply.
 | All 65,535 ports scanned unless chosen otherwise | – | To do | ✓ |
 | Timeout for one port scan, and a warning when it makes it slow | ✓ | To do | ✓ |
 | Time left during a port scan | – | To do | ✓ |
+| A button to the releases page, not in a version a store updates | – | To do | ✓ |
 | Engine output, for a bug report | – | To do | ✓ |
