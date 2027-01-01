@@ -23,6 +23,7 @@
 		<Compile Include="$(AppDir)Services\NetworkSnapshot.cs" Link="App\NetworkSnapshot.cs" />
 		<Compile Include="$(AppDir)Services\ScanHistoryService.cs" Link="App\ScanHistoryService.cs" />
 		<Compile Include="$(AppDir)Services\SavedScans.cs" Link="App\SavedScans.cs" />
+		<Compile Include="$(AppDir)Services\DeviceChanges.cs" Link="App\DeviceChanges.cs" />
 		<Compile Include="$(AppDir)Services\FilteredSortedView.cs" Link="App\FilteredSortedView.cs" />
 		<Compile Include="$(AppDir)Services\Csv.cs" Link="App\Csv.cs" />
 		<Compile Include="$(AppDir)Services\ScanCallbacks.cs" Link="App\ScanCallbacks.cs" />

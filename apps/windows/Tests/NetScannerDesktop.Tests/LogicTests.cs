@@ -319,9 +319,9 @@ public class HostResultTests
 
         Assert.Equal(
             [
-                "Name\tIP address\tManufacturer\tMAC address\tFound via\tOpen ports\tFound at\tKind",
-                $"nas\t192.168.1.10\tSynology\t00:11:32:11:22:33\tTCP\t22 SSH\t{nas.FoundAtShort}\tNetwork storage",
-                $"\t192.168.1.2\t\t\tARP\t\t{quiet.FoundAtShort}\t",
+                "Name\tIP address\tManufacturer\tMAC address\tFound via\tOpen ports\tFound at\tKind\tStatus",
+                $"nas\t192.168.1.10\tSynology\t00:11:32:11:22:33\tTCP\t22 SSH\t{nas.FoundAtShort}\tNetwork storage\t",
+                $"\t192.168.1.2\t\t\tARP\t\t{quiet.FoundAtShort}\t\t",
             ],
             HostResult.FormatTable([nas, quiet]).Split(Environment.NewLine));
     }

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- After a scan, devices that were not on this network before are marked as
+  New, for a day. Those known from earlier scans that did not answer are
+  listed below the others, under "Not seen in this scan", with the time
+  they were last seen, for up to 90 days. That does not say that they are
+  gone: a quiet device can miss a scan. The first scan of a range marks
+  nothing.
+- The exported list of devices and the copied table include the devices
+  that were not seen, and have a new last column: `status` is `new`,
+  `not_seen` or empty.
 - The app scans by itself when it opens on a network that you have scanned
   before. The saved devices stay on screen and are updated one by one, and
   they stay if you cancel the scan or it fails. It never does this on a new

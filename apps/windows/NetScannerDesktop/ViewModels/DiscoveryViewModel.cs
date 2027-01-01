@@ -23,7 +23,8 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
 {
     private List<LocalSubnet> localSubnets = new();
     private readonly Dictionary<string, HostResult> hostsByIp = new();
-    private readonly FilteredSortedView<HostResult> hostView = new(ByIp);
+    private readonly FilteredSortedView<HostResult> hostView = new(ByIp, new HostGroup("Found in this scan", hasHeading: false));
+    private readonly FilteredSortedView<HostResult> missingView = new(ByIp, new HostGroup("Not seen in this scan", hasHeading: true));
 
     /// <summary>How the last scan of this session ended; null before any.</summary>
     private ScanOutcome? lastScan;
@@ -41,18 +42,25 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
     public DiscoveryViewModel(INetScannerService scanner) : base(scanner, defaultSortColumn: "ip")
     {
         StatusText = "Enter a subnet to start.";
-        VisibleHosts.CollectionChanged += (_, _) => NotifyEmptyStateChanged();
+        HostGroups = [(HostGroup)hostView.View, (HostGroup)missingView.View];
+        foreach (HostGroup group in HostGroups)
+        {
+            group.CollectionChanged += (_, _) => NotifyEmptyStateChanged();
+        }
+
         PortScanViewModel.FoundHosts = () => Hosts.Where(IsOnCurrentNetwork);
 
         ScanHistoryService.Shared.HistoryUpdated += ip =>
         {
-            if (hostsByIp.TryGetValue(ip, out HostResult? host))
+            List<HostResult> hosts = AllHosts.Where(h => h.IpAddress == ip).ToList();
+            if (hosts.Count > 0)
             {
                 networks = NetworkSnapshot.Read();
-                ShowSavedPorts(host);
+                hosts.ForEach(ShowSavedPorts);
                 if (SortColumn == "ports")
                 {
                     hostView.Refresh();
+                    missingView.Refresh();
                 }
             }
         };
@@ -61,9 +69,10 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         {
             mayRecord = false; // What a running scan has found goes as well.
             UpdateSuggestions(string.Empty);
-            foreach (HostResult host in Hosts)
+            foreach (HostResult host in AllHosts)
             {
                 host.OpenPorts = null;
+                host.FirstSeen = null;
             }
 
             if (IsShowingSaved && IsScanning)
@@ -75,6 +84,8 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
                 HideSavedScan();
                 StatusText = IdleStatus();
             }
+
+            ShowMissing([]);
         };
     }
 
@@ -85,6 +96,19 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
 
     /// <summary>Hosts matching the filter, in the chosen order. Bind the list to this.</summary>
     public ObservableCollection<HostResult> VisibleHosts => hostView.View;
+
+    /// <summary>
+    /// What to list: <see cref="VisibleHosts"/>, and below them the devices
+    /// known from earlier scans that the last one did not see. Those are not
+    /// counted as hosts, and only tables and exports include them, with their
+    /// status.
+    /// </summary>
+    public ObservableCollection<HostGroup> HostGroups { get; }
+
+    /// <summary>Every row that is listed, in order.</summary>
+    public IEnumerable<HostResult> ListedHosts => HostGroups.SelectMany(group => group);
+
+    private IEnumerable<HostResult> AllHosts => Hosts.Concat(missingView.Source);
 
     public int HostCount => Hosts.Count;
 
@@ -123,6 +147,13 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
             saved.IsThisPc = networks.IsThisPc(saved.IpAddress);
             hostView.Update(saved);
         }
+        else if (missingView.Source.FirstOrDefault(h => h.IpAddress == found.IpAddress) is { } missing)
+        {
+            missingView.Remove(missing);
+            missing.IsMissing = false;
+            missing.FoundAgain(found);
+            AddHost(missing);
+        }
         else
         {
             AddHost(found);
@@ -137,6 +168,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
     {
         foreach (HostResult host in Hosts.ToList())
         {
+            host.FirstSeen = null; // For the new scan to say.
             if (!foundIps.Contains(host.IpAddress))
             {
                 hostsByIp.Remove(host.IpAddress);
@@ -156,10 +188,28 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         OnPropertyChanged(nameof(HostCountTitle));
     }
 
+    /// <summary>Lists the devices that were not seen. Rows that are there already stay.</summary>
+    private void ShowMissing(IReadOnlyList<HostResult> devices)
+    {
+        static bool IsSame(HostResult a, HostResult b) => a.IpAddress == b.IpAddress && a.MacAddress == b.MacAddress;
+
+        foreach (HostResult row in missingView.Source.Where(row => !devices.Any(d => IsSame(d, row))).ToList())
+        {
+            missingView.Remove(row);
+        }
+
+        foreach (HostResult device in devices.Where(d => !missingView.Source.Any(row => IsSame(d, row))).ToList())
+        {
+            ShowSavedPorts(device);
+            missingView.Add(device);
+        }
+    }
+
     private void ClearHosts()
     {
         hostsByIp.Clear();
         hostView.Clear();
+        missingView.Clear();
         OnPropertyChanged(nameof(HostCount));
         OnPropertyChanged(nameof(HostCountTitle));
     }
@@ -170,7 +220,9 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
     partial void OnFilterTextChanged(string value)
     {
         string f = value.Trim();
-        hostView.SetFilter(f.Length == 0 ? _ => true : h => h.Matches(f));
+        Func<HostResult, bool> filter = f.Length == 0 ? _ => true : h => h.Matches(f);
+        hostView.SetFilter(filter);
+        missingView.SetFilter(filter);
     }
 
     private static readonly IComparer<HostResult> ByIp =
@@ -187,7 +239,12 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         _ => column,
     };
 
-    protected override void ApplySort() => hostView.SetComparer(HostComparer(SortColumn, SortDescending));
+    protected override void ApplySort()
+    {
+        IComparer<HostResult> comparer = HostComparer(SortColumn, SortDescending);
+        hostView.SetComparer(comparer);
+        missingView.SetComparer(comparer);
+    }
 
     /// <summary>
     /// Comparer for a Discovery table column. Blank cells sort last and
@@ -294,7 +351,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
     // Empty state ------------------------------------------------------------
 
     /// <summary>Shown when idle and the list is empty: nothing yet, nothing found, or nothing matching.</summary>
-    public bool ShowEmptyState => !IsScanning && VisibleHosts.Count == 0;
+    public bool ShowEmptyState => !IsScanning && !ListedHosts.Any();
 
     /// <summary>
     /// The column headings: from the start of a scan, so that the first row
@@ -302,7 +359,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
     /// </summary>
     public bool ShowHeadings => !ShowEmptyState || IsFilteredOut;
 
-    private bool IsFilteredOut => HostCount > 0;
+    private bool IsFilteredOut => AllHosts.Any();
 
     public string EmptyStateGlyph => IsFilteredOut ? "" : lastScan is null ? "" : "";
 
@@ -315,7 +372,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
     };
 
     public string EmptyStateMessage => IsFilteredOut
-        ? $"None of the {HostCountTitle} match “{FilterText.Trim()}”."
+        ? $"None of the {CountText(HostCount, missingView.Source.Count)} match “{FilterText.Trim()}”."
         : lastScan switch
         {
             null => "Pick or enter a subnet and press Scan to find live devices on your network.",
@@ -541,10 +598,9 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         shownScan = saved;
         savedNote = "Press Scan to look again.";
         IsShowingSaved = true;
-        foreach (HostResult host in saved.ToHosts())
-        {
-            AddHost(host);
-        }
+        List<HostResult> hosts = saved.ToHosts().ToList();
+        hosts.Where(h => !h.IsMissing).ToList().ForEach(AddHost);
+        ShowMissing(hosts.Where(h => h.IsMissing).ToList());
 
         StatusText = SavedStatus();
         if (ageTimer is null)
@@ -656,7 +712,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
     public void RefreshHistoryForHosts()
     {
         networks = NetworkSnapshot.Read();
-        foreach (HostResult host in Hosts)
+        foreach (HostResult host in AllHosts)
         {
             ShowSavedPorts(host);
         }
@@ -785,10 +841,17 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
                     KeepOnlyFound();
                 }
 
-                string total = FormatElapsed(stopwatch.Elapsed);
+                string total = FormatElapsed(stopwatch.Elapsed); // Without the time to save it.
+
+                // The sweep may have been the first to reach the router.
+                RefreshHistoryForHosts();
+
+                ShowMissing(isComplete && mayRecord && !HasMoved() ? SavedScans.Shared.Record(NetworkOf(target), target, Hosts) : []);
+
+                int newCount = Hosts.Count(h => h.IsNew);
                 StatusText = result.Hosts.Count == 0
                     ? $"No hosts found on {target} ({total})."
-                    : $"{HostCountTitle} found on {target} in {total}.";
+                    : $"{HostCountTitle} found on {target} in {total}{(newCount > 0 ? $", {newCount:N0} new" : "")}.";
             },
             elapsed =>
             {
@@ -816,16 +879,14 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
             ShowSavedScan();
         }
 
-        // The sweep may have been the first to reach the router.
-        RefreshHistoryForHosts();
-
-        if (isComplete && mayRecord && lastScan is not null && !HasMoved())
+        if (!isComplete)
         {
-            SavedScans.Shared.Record(NetworkOf(target), target, Hosts);
+            RefreshHistoryForHosts();
         }
 
         // Names arrive after the sweep; filter and "Sort by name" need them.
         hostView.Refresh();
+        missingView.Refresh();
         NotifyEmptyStateChanged();
     }
 
@@ -867,11 +928,17 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
     [RelayCommand]
     private void CopyTable()
     {
-        if (VisibleHosts.Count > 0)
+        if (ListedHosts.Any())
         {
-            CopyToClipboard(HostResult.FormatTable(VisibleHosts), $"Copied a table of {VisibleHosts.Count:N0} hosts to the clipboard.");
+            CopyToClipboard(HostResult.FormatTable(ListedHosts), $"Copied a table of {ListedCountText} to the clipboard.");
         }
     }
+
+    private string ListedCountText => CountText(VisibleHosts.Count, missingView.View.Count);
+
+    /// <summary>"12 hosts", or "12 hosts and 3 not seen".</summary>
+    private static string CountText(int hosts, int missing) =>
+        $"{hosts:N0} {(hosts == 1 ? "host" : "hosts")}{(missing > 0 ? $" and {missing:N0} not seen" : "")}";
 
     /// <summary>One value per line, skipping hosts where that field is unknown.</summary>
     private void CopyColumn(Func<HostResult, string?> field, string what)
@@ -897,12 +964,12 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
     [RelayCommand]
     private async Task ExportCsvAsync()
     {
-        if (VisibleHosts.Count == 0)
+        if (!ListedHosts.Any())
         {
             ShowNotice("Nothing to export yet — run a scan first.", InfoBarSeverity.Warning);
             return;
         }
 
-        await SaveCsvAsync("hosts", HostResult.FormatCsv(VisibleHosts), $"{VisibleHosts.Count:N0} hosts");
+        await SaveCsvAsync("hosts", HostResult.FormatCsv(ListedHosts), ListedCountText);
     }
 }

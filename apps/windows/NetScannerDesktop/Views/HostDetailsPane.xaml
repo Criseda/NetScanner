@@ -40,6 +40,7 @@
                     AutomationProperties.HeadingLevel="Level2" />
 
                 <StackPanel Margin="0,16,0,0">
+                    <views:DetailRow Label="Status" Value="{x:Bind Host.StatusText, Mode=OneWay}" />
                     <views:DetailRow Label="Kind" Value="{x:Bind Host.KnownKind, Mode=OneWay}" />
                     <views:DetailRow Label="IP address" Value="{x:Bind Host.IpAddress, Mode=OneWay}" />
                     <views:DetailRow Label="Manufacturer" Value="{x:Bind Host.Vendor, Mode=OneWay}" />

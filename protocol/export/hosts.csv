@@ -1,4 +1,4 @@
-ip_address,hostname,mac_address,vendor,source,found_at,ports,kind
-192.168.1.1,gateway,00:50:56:a1:b2:c3,Example Networks,SSDP,2026-10-01T18:30:05,,router
-192.168.1.10,nas-storage,00:11:32:11:22:33,Synology Incorporated,TCP,2026-10-01T18:30:05,"4, 22 SSH",nas
-192.168.1.25,,,,ARP,2026-10-01T18:30:05,,
+ip_address,hostname,mac_address,vendor,source,found_at,ports,kind,status
+192.168.1.1,gateway,00:50:56:a1:b2:c3,Example Networks,SSDP,2026-10-01T18:30:05,,router,
+192.168.1.10,nas-storage,00:11:32:11:22:33,Synology Incorporated,TCP,2026-10-01T18:30:05,"4, 22 SSH",nas,
+192.168.1.25,,,,ARP,2026-10-01T18:30:05,,,
