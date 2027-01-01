@@ -383,6 +383,7 @@
                                                 <MenuFlyoutItem Text="Scan ports" Tag="{x:Bind IpAddress}" Click="ScanPorts_Click">
                                                     <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE839;" /></MenuFlyoutItem.Icon>
                                                 </MenuFlyoutItem>
+                                                <MenuFlyoutItem Text="View ports" Tag="{x:Bind IpAddress}" Click="ViewPorts_Click" IsEnabled="{x:Bind HasScannedPorts, Mode=OneWay}" />
                                                 <!-- One entry per column; unknown fields are greyed out. -->
                                                 <MenuFlyoutSubItem Text="Copy">
                                                     <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xE8C8;" /></MenuFlyoutSubItem.Icon>
@@ -463,7 +464,7 @@
                                                 VerticalAlignment="Center"
                                                 Content="{x:Bind PortsButtonText, Mode=OneWay}"
                                                 Tag="{x:Bind IpAddress}"
-                                                Click="ScanPorts_Click" />
+                                                Click="PortsButton_Click" />
                                         </Grid>
                                     </Border>
                                 </DataTemplate>

@@ -105,9 +105,10 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
 
     private void HostsList_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
     {
+        // Only opens the page: a double-click is too easily made to start a scan.
         if (HostsList.SelectedItem is HostResult host)
         {
-            ScanPorts(host.IpAddress);
+            OpenPortScan(host, scan: false);
         }
     }
 
@@ -127,19 +128,37 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
     {
         if (HostFromTag(sender) is { } host)
         {
-            ScanPorts(host.IpAddress);
+            OpenPortScan(host, scan: true);
         }
     }
 
-    private void ScanPorts(string ip)
+    private void ViewPorts_Click(object sender, RoutedEventArgs e)
     {
+        if (HostFromTag(sender) is { } host)
+        {
+            OpenPortScan(host, scan: false);
+        }
+    }
+
+    /// <summary>The button in the row, which reads "View ports" once there is a result.</summary>
+    private void PortsButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (HostFromTag(sender) is { } host)
+        {
+            OpenPortScan(host, scan: !host.HasScannedPorts);
+        }
+    }
+
+    private void OpenPortScan(HostResult host, bool scan)
+    {
+        var request = new PortScanRequest(host.IpAddress, scan);
         if (PageHelpers.Shell is { } shell)
         {
-            shell.NavigateToPortScan(ip);
+            shell.NavigateToPortScan(request);
         }
         else
         {
-            Frame.Navigate(typeof(PortScanPage), ip);
+            Frame.Navigate(typeof(PortScanPage), request);
         }
     }
 

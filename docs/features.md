@@ -47,7 +47,7 @@ yet tried it on a real machine of that kind. "–" means it does not apply.
 | Details of the selected device | – | ✓ | To do |
 | Selecting several rows | – | ✓ | To do |
 | Resizing, moving and hiding columns | – | ✓ | To do |
-| Scan Ports starts the scan at once | – | ✓ | To do |
+| Scan Ports starts the scan at once | – | ✓ | ✓ |
 | Copy as text, CSV export | – | ✓ | ✓ |
 | Port results kept between launches | – | To do | ✓ |
 | Recently used subnets and hosts | – | To do | ✓ |

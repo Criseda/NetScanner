@@ -245,17 +245,16 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
             return;
         }
 
-        // Progress, time left and Cancel already cover a normal scan, even
-        // all 65,535 ports. Only a fixed timeout can make one really slow.
         int? timeout = TimeoutArgument;
-        if (ScanEstimate.SlowPortScanWarning(end - start + 1, timeout) is { } warning &&
-            ConfirmLargeScanAsync is not null &&
-            !await ConfirmLargeScanAsync(warning))
+        bool confirmed = slowScanConfirmed;
+        slowScanConfirmed = false;
+        if (!confirmed && !await ConfirmSlowScanAsync(PortRange))
         {
             StatusText = "Slow scan not started.";
             return;
         }
 
+        latestRequest++;
         ClearPorts();
         string target = IpAddress.Trim();
         resultTarget = target;
@@ -267,7 +266,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
         AppSettings.PushRecent(AppSettings.PortRecent, target);
         RefreshRecent();
 
-        var portProgress = new Progress<PortResult>(port =>
+        var portProgress = Callbacks.Create<PortResult>(port =>
         {
             AddPort(port);
             RefreshProgress();
@@ -280,8 +279,8 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
             async (token, stopwatch) =>
             {
                 PortScanResult result = await Scanner.ScanPortsAsync(
-                    target, start, end, portProgress, new Progress<string>(AppendLogLine), token, timeout,
-                    new Progress<ScanProgress>(ReportScanProgress));
+                    target, start, end, portProgress, Callbacks.Create<string>(AppendLogLine), token, timeout,
+                    Callbacks.Create<ScanProgress>(ReportScanProgress));
 
                 string total = FormatElapsed(stopwatch.Elapsed);
                 StatusText = result.OpenPorts.Count == 0
@@ -357,15 +356,35 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
     /// <summary>
     /// Loads a target IP, restoring any previously scanned open ports from history
     /// or resetting to an empty ready state if this IP has not been scanned yet.
+    /// A running scan is left alone: looking at a result must not end it.
     /// </summary>
     public void LoadTargetIp(string ip)
     {
-        if (string.IsNullOrWhiteSpace(ip) || IsScanning)
+        if (string.IsNullOrWhiteSpace(ip))
         {
             return;
         }
 
         string cleanIp = ip.Trim();
+        if (IsScanning)
+        {
+            if (cleanIp != resultTarget)
+            {
+                ShowNotice(
+                    $"{cleanIp} was not opened, because the scan of {resultTarget} was still running. " +
+                    "Open it again once that is done.",
+                    InfoBarSeverity.Informational);
+            }
+
+            return;
+        }
+
+        latestRequest++;
+        if (!IsEngineMissing)
+        {
+            HideNotice();
+        }
+
         IpAddress = cleanIp;
         ClearPorts();
         ClearLog();
@@ -388,12 +407,76 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
         }
         else
         {
-            PortRange = AppSettings.GetString(AppSettings.DefaultPortRange, DefaultPortRange);
+            PortRange = RangeFromSettings;
             resultTarget = null;
             StatusText = $"Ready to scan {cleanIp}. Press Scan or F5.";
         }
 
         NotifyEmptyStateChanged();
+    }
+
+    /// <summary>
+    /// Asks before a really slow scan; true to go ahead. Progress, time left
+    /// and Cancel already cover a normal one, even of all 65,535 ports. Only a
+    /// fixed timeout can make one that slow.
+    /// </summary>
+    private async Task<bool> ConfirmSlowScanAsync(string range) =>
+        ConfirmLargeScanAsync is null ||
+        !NetworkValidation.TryParsePortRange(range, out int start, out int end, out _) ||
+        ScanEstimate.SlowPortScanWarning(end - start + 1, TimeoutArgument) is not { } warning ||
+        await ConfirmLargeScanAsync(warning);
+
+    /// <summary>The next scan was already agreed to, before it replaced another.</summary>
+    private bool slowScanConfirmed;
+
+    private static string RangeFromSettings =>
+        AppSettings.GetString(AppSettings.DefaultPortRange, DefaultPortRange);
+
+    /// <summary>
+    /// Counts the hosts asked for, so that <see cref="ScanHostAsync"/> can
+    /// tell whether it still is the latest after a wait.
+    /// </summary>
+    private int latestRequest;
+
+    /// <summary>
+    /// "Scan ports" on a device: scans it with the default ports. Replaces a
+    /// running scan, as on macOS. Gives way to a later request for another host.
+    /// </summary>
+    public async Task ScanHostAsync(string ip)
+    {
+        int request = ++latestRequest;
+        if (string.IsNullOrWhiteSpace(IpAddress))
+        {
+            IpAddress = ip.Trim(); // LoadAsync restores the last host into an empty box
+        }
+
+        await LoadAsync();
+
+        // Ask first: a scan that is stopped for this one cannot be resumed.
+        bool replaces = request == latestRequest && ScanCommand.IsRunning;
+        if (replaces && !await ConfirmSlowScanAsync(RangeFromSettings))
+        {
+            return;
+        }
+
+        while (request == latestRequest && ScanCommand.IsRunning)
+        {
+            CancelCommand.Execute(null);
+            await ScanCommand.ExecutionTask!;
+        }
+
+        if (request != latestRequest)
+        {
+            return;
+        }
+
+        LoadTargetIp(ip);
+        PortRange = RangeFromSettings;
+        if (ScanCommand.CanExecute(null))
+        {
+            slowScanConfirmed = replaces;
+            await ScanCommand.ExecuteAsync(null);
+        }
     }
 
     private bool loaded;
@@ -430,7 +513,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
             }
             else
             {
-                PortRange = AppSettings.GetString(AppSettings.DefaultPortRange, DefaultPortRange);
+                PortRange = RangeFromSettings;
             }
         }
 

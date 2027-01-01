@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
@@ -8,6 +9,12 @@ using NetScannerDesktop.Models;
 using NetScannerDesktop.ViewModels;
 
 namespace NetScannerDesktop.Views;
+
+/// <summary>
+/// What Discovery asks of the Port scan page: scan this host now, or only
+/// show what is known about it.
+/// </summary>
+public sealed record PortScanRequest(string IpAddress, bool Scan);
 
 /// <summary>
 /// Port scan page. The XAML binds to <see cref="ViewModel"/>; this file
@@ -54,14 +61,39 @@ public sealed partial class PortScanPage : Page, IResponsivePage
     {
         base.OnNavigatedTo(e);
 
-        // Pre-fill from Discovery handoff, if any.
-        if (e.Parameter is string ip && !string.IsNullOrWhiteSpace(ip))
+        if (e.Parameter is PortScanRequest { Scan: true } request)
+        {
+            // A slow scan asks first, and a dialog needs the page on screen.
+            await WhenLoadedAsync();
+            await ViewModel.ScanHostAsync(request.IpAddress);
+            return;
+        }
+
+        if (e.Parameter is PortScanRequest { IpAddress: var ip })
         {
             ViewModel.LoadTargetIp(ip);
         }
 
         await ViewModel.LoadAsync();
         UpdateBadge();
+    }
+
+    private Task WhenLoadedAsync()
+    {
+        if (IsLoaded)
+        {
+            return Task.CompletedTask;
+        }
+
+        var shown = new TaskCompletionSource();
+        Loaded += OnLoaded;
+        return shown.Task;
+
+        void OnLoaded(object sender, RoutedEventArgs e)
+        {
+            Loaded -= OnLoaded;
+            shown.SetResult();
+        }
     }
 
     private void UpdateBadge() => PageHelpers.Shell?.SetPortBadge(ViewModel.PortCount);
