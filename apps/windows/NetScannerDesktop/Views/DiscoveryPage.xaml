@@ -27,12 +27,12 @@
             scrolls sideways instead of squeezing columns.
         -->
         <GridLength x:Key="HostIconColumn">20</GridLength>
-        <GridLength x:Key="HostNameColumn">1.2*</GridLength>
+        <GridLength x:Key="HostNameColumn">1.5*</GridLength>
         <GridLength x:Key="HostIpColumn">120</GridLength>
         <GridLength x:Key="HostVendorColumn">1.2*</GridLength>
         <GridLength x:Key="HostMacColumn">136</GridLength>
         <GridLength x:Key="HostSourceColumn">68</GridLength>
-        <GridLength x:Key="HostPortsColumn">1.4*</GridLength>
+        <GridLength x:Key="HostPortsColumn">1.1*</GridLength>
         <GridLength x:Key="HostFoundColumn">72</GridLength>
         <GridLength x:Key="HostActionColumn">92</GridLength>
     </Page.Resources>
@@ -444,7 +444,14 @@
                                                 Grid.Column="1"
                                                 Text="{x:Bind Hostname, Mode=OneWay}"
                                                 ToolTipService.ToolTip="{x:Bind Hostname, Mode=OneWay}"
+                                                Visibility="{x:Bind HasHostname, Mode=OneWay}"
                                                 Style="{StaticResource TableCellStrongTextStyle}" />
+                                            <TextBlock
+                                                Grid.Column="1"
+                                                Text="{x:Bind NameWithoutHostname, Mode=OneWay}"
+                                                ToolTipService.ToolTip="{x:Bind NameWithoutHostname, Mode=OneWay}"
+                                                Visibility="{x:Bind HasNoHostname, Mode=OneWay}"
+                                                Style="{StaticResource TableCellSecondaryTextStyle}" />
                                             <TextBlock
                                                 Grid.Column="2"
                                                 Text="{x:Bind IpAddress}"

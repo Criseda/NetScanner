@@ -503,7 +503,7 @@ public class DeviceKindTests
         Assert.Equal("Unknown device", host.KindLabel);
         Assert.True(host.ShowUnknownIcon);
         Assert.False(host.ShowKindIcon);
-        Assert.False(host.Matches("unknown"));
+        Assert.True(host.Matches("unknown device")); // what its name says
         Assert.DoesNotContain("Unknown", host.ToString());
         Assert.DoesNotContain("Kind", host.AllDetailsText);
     }
@@ -528,6 +528,45 @@ public class DeviceKindTests
         Assert.All(LocalNetwork.Attachments(), a => Assert.True(networks.IsThisPc(a.Address)));
         Assert.True(networks.IsThisPc("127.0.0.9"));
         Assert.False(networks.IsThisPc("192.0.2.1")); // TEST-NET-1, for documentation only
+    }
+}
+
+public class DeviceNameTests
+{
+    [Theory]
+    [InlineData("Espressif Inc.", "Espressif device")]
+    [InlineData("Apple, Inc.", "Apple device")]
+    [InlineData("Philips Lighting BV", "Philips Lighting device")]
+    [InlineData("Sagemcom Broadband SAS", "Sagemcom Broadband device")]
+    [InlineData("Samsung Electronics Co.,Ltd", "Samsung Electronics device")]
+    [InlineData("Xiaomi Communications Co Ltd", "Xiaomi Communications device")]
+    [InlineData("Salcomp (Shenzhen) CO., LTD.", "Salcomp device")]
+    [InlineData("Nokia Danmark A/S", "Nokia Danmark device")]
+    [InlineData("LG Electronics", "LG Electronics device")]
+    [InlineData("Matrix Comsec Private Limited", "Matrix Comsec device")]
+    [InlineData("Huawei Device Co., Ltd.", "Huawei Device")]
+    [InlineData("Company", "Company device")]
+    [InlineData("(unnamed)", "(unnamed) device")]
+    [InlineData("Private", "Unknown device")]
+    [InlineData(" ", "Unknown device")]
+    [InlineData(null, "Unknown device")]
+    public void A_device_without_a_hostname_is_named_after_its_manufacturer(string? vendor, string name) =>
+        Assert.Equal(name, DeviceName.WithoutHostname(vendor));
+
+    [Fact]
+    public void It_is_shown_and_found_but_never_taken_for_the_hostname()
+    {
+        var host = new HostResult("192.168.1.10", "ARP", DateTime.Now);
+        host.ApplyDetail(new HostDetail("192.168.1.10", null, null, "Espressif Inc."));
+        Assert.True(host.HasNoHostname);
+        Assert.False(host.HasHostname); // greys out Copy > Name
+        Assert.Null(host.Hostname);
+        Assert.True(host.Matches("espressif device"));
+        Assert.DoesNotContain("Espressif device", host.AllDetailsText);
+
+        host.ApplyDetail(new HostDetail("192.168.1.10", "lamp", null, "Espressif Inc."));
+        Assert.False(host.HasNoHostname);
+        Assert.False(host.Matches("espressif device"));
     }
 }
 

@@ -28,7 +28,7 @@ public sealed partial class HostResult : ObservableObject
     public HostPlace? FoundIn { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(DetailsLine), nameof(DisplayName), nameof(PortsButtonLabel), nameof(HasHostname), nameof(AllDetailsText))]
+    [NotifyPropertyChangedFor(nameof(DetailsLine), nameof(DisplayName), nameof(PortsButtonLabel), nameof(HasHostname), nameof(HasNoHostname), nameof(AllDetailsText))]
     private string? hostname;
 
     [ObservableProperty]
@@ -36,7 +36,7 @@ public sealed partial class HostResult : ObservableObject
     private string? macAddress;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(DetailsLine), nameof(HasVendor), nameof(AllDetailsText))]
+    [NotifyPropertyChangedFor(nameof(NameWithoutHostname), nameof(DetailsLine), nameof(HasVendor), nameof(AllDetailsText))]
     private string? vendor;
 
     /// <summary>The engine's id for the kind of device; null when it cannot tell.</summary>
@@ -59,6 +59,11 @@ public sealed partial class HostResult : ObservableObject
 
     // Enable the matching "Copy" menu entries only when there is something to copy.
     public bool HasHostname => !string.IsNullOrEmpty(Hostname);
+
+    public bool HasNoHostname => !HasHostname;
+
+    /// <summary>Shown in the Name column instead of a missing hostname.</summary>
+    public string NameWithoutHostname => DeviceName.WithoutHostname(Vendor);
     public bool HasMacAddress => !string.IsNullOrEmpty(MacAddress);
     public bool HasVendor => !string.IsNullOrEmpty(Vendor);
 
@@ -162,5 +167,6 @@ public sealed partial class HostResult : ObservableObject
         (IsThisPc && DeviceKind.ThisPcLabel.Contains(filter, StringComparison.OrdinalIgnoreCase)) ||
         (!string.IsNullOrEmpty(Kind) && DeviceKind.LabelFor(Kind).Contains(filter, StringComparison.OrdinalIgnoreCase)) ||
         DetailsLine.Contains(filter, StringComparison.OrdinalIgnoreCase) ||
+        (HasNoHostname && NameWithoutHostname.Contains(filter, StringComparison.OrdinalIgnoreCase)) ||
         PortsDetail.Contains(filter, StringComparison.OrdinalIgnoreCase);
 }
