@@ -21,6 +21,9 @@
   appear on the router of another network with the same addresses. On a
   network that cannot be recognised, results last until the computer
   changes networks or the app closes.
+- The app only runs the engine it comes with. If that is missing, it says
+  so, and no longer starts another program called `ns` that it finds on
+  the PATH.
 - Port results are forgotten after 90 days. Those saved by older versions
   are dropped, as they do not say which network they are from.
 

@@ -6,11 +6,11 @@ using NetScannerDesktop.Services;
 namespace NetScannerDesktop.Models;
 
 /// <summary>
-/// One open TCP port, named by the engine (NetScanner v1.4+): a display
-/// name, the service IANA officially registers for the port, a
-/// description and a coarse category. Older engines report the number
-/// only, and <see cref="HasServiceData"/> tells the two apart, so an
-/// unnamed port reads "Unknown" only when the engine actually looked.
+/// One open TCP port, named by the engine: a display name, the service
+/// IANA officially registers for the port, a description and a coarse
+/// category. The list at the end of a scan has numbers only, and
+/// <see cref="HasServiceData"/> tells the two apart, so an unnamed port
+/// reads "Unknown" only when the engine actually looked.
 /// </summary>
 public sealed record PortResult(
     int Port,
@@ -20,7 +20,7 @@ public sealed record PortResult(
     string? Category = null,
     bool HasServiceData = false)
 {
-    /// <summary>Service cell text: the name, "Unknown" when the engine knows nothing, blank for old engines.</summary>
+    /// <summary>Service cell text: the name, "Unknown" when the engine knows nothing, blank when only the number is known.</summary>
     public string ServiceText => Service ?? (HasServiceData ? "Unknown" : string.Empty);
 
     /// <summary>True when there is a real name to show (the placeholder is styled differently).</summary>

@@ -16,9 +16,8 @@ public class ProtocolExampleTests
     private static List<EngineEvent?> Events(string name, [CallerFilePath] string thisFile = "")
     {
         string path = Path.Combine(Path.GetDirectoryName(thisFile)!, "..", "..", "..", "..", "protocol", name + ".ndjson");
-        var parser = new EngineOutputParser(json: true, "TCP");
         // The app has no use for "start" and skips it.
-        return File.ReadLines(path).Where(line => !line.Contains("\"type\":\"start\"")).Select(parser.Parse).ToList();
+        return File.ReadLines(path).Where(line => !line.Contains("\"type\":\"start\"")).Select(EngineOutputParser.Parse).ToList();
     }
 
     [Fact]

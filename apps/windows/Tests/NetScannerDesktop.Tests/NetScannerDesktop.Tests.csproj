@@ -17,6 +17,7 @@
 
 	<ItemGroup>
 		<Compile Include="$(AppDir)Services\NetScannerParser.cs" Link="App\NetScannerParser.cs" />
+		<Compile Include="$(AppDir)Services\NetScannerService.cs" Link="App\NetScannerService.cs" />
 		<Compile Include="$(AppDir)Services\NetworkValidation.cs" Link="App\NetworkValidation.cs" />
 		<Compile Include="$(AppDir)Services\LocalNetwork.cs" Link="App\LocalNetwork.cs" />
 		<Compile Include="$(AppDir)Services\NetworkSnapshot.cs" Link="App\NetworkSnapshot.cs" />

@@ -310,8 +310,8 @@
 
                         <!--
                             While scanning, the header underline becomes the progress bar:
-                            indeterminate until the engine's first progress event (engines
-                            before v1.5 send none), then the current phase's share done.
+                            indeterminate until the engine's first progress event,
+                            then the current phase's share done.
                         -->
                         <ProgressBar
                             VerticalAlignment="Bottom"

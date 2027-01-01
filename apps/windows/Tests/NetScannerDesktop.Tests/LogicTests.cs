@@ -363,12 +363,12 @@ public class PortResultTests
         Assert.True(looked.ShowServicePlaceholder);
         Assert.True(looked.ShowIanaUnassigned);
 
-        // An engine older than v1.4 reports numbers only: leave the cells blank.
-        var old = new PortResult(40000);
-        Assert.Equal("", old.ServiceText);
-        Assert.False(old.ShowServicePlaceholder);
-        Assert.False(old.ShowIanaUnassigned);
-        Assert.False(old.HasCategory);
+        // From the list at the end of a scan, with numbers only: leave the cells blank.
+        var numberOnly = new PortResult(40000);
+        Assert.Equal("", numberOnly.ServiceText);
+        Assert.False(numberOnly.ShowServicePlaceholder);
+        Assert.False(numberOnly.ShowIanaUnassigned);
+        Assert.False(numberOnly.HasCategory);
     }
 
     [Theory]
