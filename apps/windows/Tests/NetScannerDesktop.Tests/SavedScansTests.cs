@@ -89,6 +89,54 @@ public sealed class SavedScansTests : IDisposable
         Assert.False(File.Exists(FilePath));
     }
 
+    [Fact]
+    public void Old_results_go_on_any_network()
+    {
+        Open().Record(Home, Subnet, [Nas()]);
+        now += ScanHistoryService.MaxAge + TimeSpan.FromMinutes(1);
+        Open().ForgetOld();
+        Assert.DoesNotContain("nas", File.ReadAllText(FilePath));
+    }
+
+    [Fact]
+    public void A_file_in_use_keeps_the_other_networks()
+    {
+        Open().Record(Home, Subnet, [Nas()]);
+        using (new FileStream(FilePath, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            Open().Record(Cafe, Subnet, [Nas()]);
+            Assert.False(Open().Clear());
+        }
+
+        Assert.NotNull(Open().Get(Home, Subnet));
+    }
+
+    [Fact]
+    public void Clearing_empties_a_file_that_cannot_be_deleted()
+    {
+        Open().Record(Home, Subnet, [Nas()]);
+        File.WriteAllText(FilePath + ".tmp", "nas"); // left by a crash
+        using (new FileStream(FilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+        {
+            Assert.True(Open().Clear());
+        }
+
+        Assert.Null(Open().Get(Home, Subnet));
+        Assert.False(File.Exists(FilePath + ".tmp"));
+        Assert.True(Open().Clear());
+        Assert.True(Open().Clear()); // nothing there
+    }
+
+    /// <summary>Another device can have the address of a saved one by now.</summary>
+    [Fact]
+    public void A_saved_device_does_not_say_who_has_its_address_now()
+    {
+        Open().Record(Home, Subnet, [Nas()]);
+        HostResult saved = Open().Get(Home, Subnet)!.ToHosts().Single();
+        Assert.Equal(("00:11:32:11:22:33", null), (saved.MacAddress, saved.CurrentMacAddress));
+        Assert.Equal("00:11:32:11:22:33", Nas().CurrentMacAddress);
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("{")]

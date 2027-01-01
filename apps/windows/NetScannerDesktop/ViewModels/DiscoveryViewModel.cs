@@ -65,7 +65,6 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
                 host.OpenPorts = null;
             }
 
-            SavedScans.Shared.Clear();
             if (IsShowingSaved)
             {
                 HideSavedScan();
@@ -501,7 +500,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         // Something else may be there by now, such as "Copied".
         if (IsShowingSaved && StatusText == savedStatus)
         {
-            StatusText = SavedStatus();
+            SetStatusQuietly(SavedStatus());
         }
     }
 
@@ -532,6 +531,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         IdentifyDevices = AppSettings.GetBool(AppSettings.DiscoveryResolve, true);
         OfferSubnet();
         StatusText = IdleStatus();
+        SavedScans.Shared.ForgetOld();
         ShowSavedScan();
 
         EngineVersion = await ProbeEngineAsync() ?? "missing";
@@ -568,8 +568,9 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
 
         // The router's MAC address may only be known after the sweep.
         host.FoundIn = foundIn.Network is null ? place : foundIn;
-        place = place with { Mac = host.MacAddress ?? place.Mac };
-        bool isSaved = ScanHistoryService.Shared.TryGet(host.IpAddress, place, out var saved);
+        place = place with { Mac = host.CurrentMacAddress ?? place.Mac };
+        bool isSaved = ScanHistoryService.Shared.TryGet(host.IpAddress, place, out var saved) &&
+            !ScanHistoryService.AreDifferent(saved.MacAddress, host.MacAddress);
         host.ScannedRange = isSaved ? saved!.PortRange : null;
         host.OpenPorts = isSaved ? saved!.OpenPorts : null;
     }
@@ -622,6 +623,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
             }
         });
 
+        bool isComplete = false;
         lastScan = await RunScanAsync(
             HideSavedScan,
             elapsed => ScanningStatus(target, elapsed),
@@ -631,6 +633,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
                     target, options, hostProgress, detailProgress, Callbacks.Create<string>(AppendLogLine), token,
                     Callbacks.Create<ScanProgress>(ReportScanProgress));
 
+                isComplete = result.Summary is not null; // Not if the engine stopped halfway.
                 string total = FormatElapsed(stopwatch.Elapsed);
                 StatusText = result.Hosts.Count == 0
                     ? $"No hosts found on {target} ({total})."
@@ -646,7 +649,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         // Not when the computer changed networks meanwhile: the devices could
         // be from either.
         string? networkNow = networks.PlaceOf(firstHost).Network;
-        if (lastScan == ScanOutcome.Finished && !route.HasChanged && (network is null || network == networkNow))
+        if (isComplete && !route.HasChanged && (network is null || network == networkNow))
         {
             SavedScans.Shared.Record(networkNow, target, Hosts);
         }

@@ -27,6 +27,12 @@ public sealed partial class HostResult : ObservableObject
     /// <summary>A device from an earlier launch can be days old.</summary>
     private bool IsFromToday => FoundAt.Date == DateTime.Today;
 
+    /// <summary>From an earlier launch. Another device can have the address by now.</summary>
+    public bool IsSaved { get; init; }
+
+    /// <summary>The MAC address that the address has now, as far as the scan on screen says.</summary>
+    public string? CurrentMacAddress => IsSaved ? null : MacAddress;
+
     /// <summary>
     /// Where the host was when it was found. Once the computer is on another
     /// network, the same address is another device.

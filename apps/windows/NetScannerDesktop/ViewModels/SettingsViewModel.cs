@@ -90,8 +90,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         AppSettings.SetString(AppSettings.DiscoveryRecent, string.Empty);
         AppSettings.SetString(AppSettings.PortRecent, string.Empty);
+        bool isGone = SavedScans.Shared.Clear();
         ScanHistoryService.Shared.Clear();
-        HistoryStatus = "Cleared.";
+        HistoryStatus = isGone ? "Cleared." : "Saved devices are in use by another program. Try again.";
     }
 
     public async Task LoadAsync()

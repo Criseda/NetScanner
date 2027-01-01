@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Threading;
 using NetScannerDesktop.Models;
 
 namespace NetScannerDesktop.Services;
@@ -32,7 +33,7 @@ public sealed class SavedScan
 
     public IEnumerable<HostResult> ToHosts() => Hosts.Select(h =>
     {
-        var host = new HostResult(h.IpAddress, h.Source, h.FoundAt);
+        var host = new HostResult(h.IpAddress, h.Source, h.FoundAt) { IsSaved = true };
         host.ApplyDetail(new HostDetail(h.IpAddress, h.Hostname, h.MacAddress, h.Vendor, h.Kind));
         return host;
     });
@@ -78,7 +79,7 @@ public sealed class SavedScans
     /// <param name="network">Null when it cannot be recognised: then nothing is known to be from it.</param>
     public SavedScan? Get(string? network, string subnet) => network is null
         ? null
-        : Load().FirstOrDefault(s => s.Network == network && s.Subnet == NetworkValidation.NormalizeCidr(subnet));
+        : Load()?.FirstOrDefault(s => s.Network == network && s.Subnet == NetworkValidation.NormalizeCidr(subnet));
 
     /// <summary>Takes the place of the last one. A scan that found nothing leaves nothing to show.</summary>
     public void Record(string? network, string subnet, IEnumerable<HostResult> hosts)
@@ -88,7 +89,12 @@ public sealed class SavedScans
             return;
         }
 
-        List<SavedScan> scans = Load();
+        // The scans of other networks must not go because this could not be read.
+        if (Load() is not { } scans)
+        {
+            return;
+        }
+
         scans.RemoveAll(s => s.Network == network && s.Subnet == range);
         SavedScan scan = SavedScan.From(network, range, now(), hosts);
         if (scan.Hosts.Count > 0)
@@ -99,21 +105,43 @@ public sealed class SavedScans
         Save(scans);
     }
 
-    public void Clear()
+    /// <summary>False when the results are still on the disk.</summary>
+    public bool Clear()
     {
         try
         {
-            File.Delete(filePath);
+            File.Delete(filePath + ".tmp");
+            try
+            {
+                File.Delete(filePath);
+            }
+            catch (IOException)
+            {
+                // Another program is reading it. Often it can still be emptied.
+                File.WriteAllText(filePath, "[]");
+            }
+
+            return true;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return true;
         }
         catch
         {
-            // In use by another program. Emptied is as good.
-            Save([]);
+            return false;
         }
     }
 
-    /// <summary>A missing or damaged file is an empty one. Old results are forgotten, as in <see cref="ScanHistoryService"/>.</summary>
-    private List<SavedScan> Load()
+    /// <summary>Old results go from the disk whichever network the computer is on (see PRIVACY.md).</summary>
+    public void ForgetOld() => Load();
+
+    /// <summary>
+    /// A missing or damaged file is an empty one. Null when it cannot be read
+    /// now, as another program has it open. Old results are forgotten, as in
+    /// <see cref="ScanHistoryService"/>.
+    /// </summary>
+    private List<SavedScan>? Load()
     {
         try
         {
@@ -123,10 +151,9 @@ public sealed class SavedScans
             }
 
             List<SavedScan> all = JsonSerializer.Deserialize(
-                File.ReadAllText(filePath), SavedScansJsonContext.Default.ListSavedScan) ?? [];
+                ReadText(), SavedScansJsonContext.Default.ListSavedScan) ?? [];
             List<SavedScan> usable = all.Where(IsUsable).ToList();
 
-            // Forgotten means gone from the disk, too (see PRIVACY.md).
             if (usable.Count < all.Count)
             {
                 Save(usable);
@@ -134,9 +161,29 @@ public sealed class SavedScans
 
             return usable;
         }
-        catch
+        catch (JsonException)
         {
             return [];
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Tries again for a moment: a virus scanner or another window soon lets go.</summary>
+    private string ReadText()
+    {
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return File.ReadAllText(filePath);
+            }
+            catch (IOException) when (attempt < 4)
+            {
+                Thread.Sleep(50);
+            }
         }
     }
 

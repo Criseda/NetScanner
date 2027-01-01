@@ -157,7 +157,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
     public void LoadSuggestion(string ip)
     {
         string? chosen = PortRange != filledRange && !string.IsNullOrWhiteSpace(PortRange) ? PortRange : null;
-        LoadTargetIp(ip, FoundHosts().FirstOrDefault(h => h.IpAddress == ip)?.MacAddress);
+        LoadTargetIp(ip, FoundHosts().FirstOrDefault(h => h.IpAddress == ip)?.CurrentMacAddress);
         if (chosen is not null)
         {
             PortRange = chosen;
