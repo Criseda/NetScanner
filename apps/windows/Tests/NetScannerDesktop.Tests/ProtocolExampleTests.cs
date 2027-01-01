@@ -1,7 +1,9 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using NetScannerDesktop.Models;
 using NetScannerDesktop.Services;
 using Xunit;
 
@@ -13,11 +15,13 @@ namespace NetScannerDesktop.Tests;
 /// </summary>
 public class ProtocolExampleTests
 {
-    private static List<EngineEvent?> Events(string name, [CallerFilePath] string thisFile = "")
+    private static string Example(string file, [CallerFilePath] string thisFile = "") =>
+        Path.Combine(Path.GetDirectoryName(thisFile)!, "..", "..", "..", "..", "protocol", file);
+
+    private static List<EngineEvent?> Events(string name)
     {
-        string path = Path.Combine(Path.GetDirectoryName(thisFile)!, "..", "..", "..", "..", "protocol", name + ".ndjson");
         // The app has no use for "start" and skips it.
-        return File.ReadLines(path).Where(line => !line.Contains("\"type\":\"start\"")).Select(EngineOutputParser.Parse).ToList();
+        return File.ReadLines(Example(name + ".ndjson")).Where(line => !line.Contains("\"type\":\"start\"")).Select(EngineOutputParser.Parse).ToList();
     }
 
     [Fact]
@@ -55,6 +59,26 @@ public class ProtocolExampleTests
         Assert.Equal([("ports", 512L, 1024L), ("ports", 1024L, 1024L)],
             events.OfType<ProgressEvent>().Select(e => (e.Progress.Phase, e.Progress.Done, e.Progress.Total)));
         Assert.Equal([4, 22], Assert.IsType<PortSummaryEvent>(events.Last()).OpenPorts);
+    }
+
+    /// <summary>The files that Export writes, which are to be the same from both apps.</summary>
+    [Fact]
+    public void Exports_the_shared_columns()
+    {
+        List<PortResult> ports = Events("ports").OfType<PortFoundEvent>().Select(e => e.Result).OrderBy(p => p.Port).ToList();
+        Assert.Equal(File.ReadAllText(Example("export/ports.csv")), PortResult.FormatCsv("192.168.1.10", ports));
+
+        var events = Events("discovery");
+        List<HostResult> hosts = events.OfType<HostFoundEvent>()
+            .Select(e => new HostResult(e.Host.IpAddress, e.Host.Source, new DateTime(2026, 10, 1, 18, 30, 5)))
+            .ToList();
+        foreach (HostDetailEvent e in events.OfType<HostDetailEvent>())
+        {
+            hosts.Single(h => h.IpAddress == e.Detail.IpAddress).ApplyDetail(e.Detail);
+        }
+
+        hosts[1].OpenPorts = ports;
+        Assert.Equal(File.ReadAllText(Example("export/hosts.csv")), HostResult.FormatCsv(hosts));
     }
 
     [Fact]

@@ -626,14 +626,6 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
             return;
         }
 
-        string csv = Csv.Format(
-            VisibleHosts.Select(h => new[]
-            {
-                h.IpAddress, h.Hostname ?? string.Empty, h.MacAddress ?? string.Empty, h.Vendor ?? string.Empty,
-                h.Source, h.FoundAt.ToString("s"), h.PortsDetail,
-            }),
-            new[] { "ip_address", "hostname", "mac_address", "vendor", "source", "found_at", "ports" });
-
-        await SaveCsvAsync("hosts", csv, $"{VisibleHosts.Count:N0} hosts");
+        await SaveCsvAsync("hosts", HostResult.FormatCsv(VisibleHosts), $"{VisibleHosts.Count:N0} hosts");
     }
 }
