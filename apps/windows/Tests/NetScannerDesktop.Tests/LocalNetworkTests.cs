@@ -47,12 +47,35 @@ public class LocalNetworkTests
         Assert.Equal(expected, LocalNetwork.IsAttached(cidr, [HyperV, Wifi]));
 
     [Theory]
-    [InlineData("192.168.1.0/24", true, true)]   // still on it
-    [InlineData("192.168.68.0/24", true, false)] // was on it, and is not any more
-    [InlineData("192.168.68.0/24", false, true)] // typed by the user
-    [InlineData("", false, false)]
-    public void Saved_subnet_is_kept_unless_the_computer_left_it(string saved, bool wasAttached, bool expected) =>
-        Assert.Equal(expected, LocalNetwork.KeepsSavedSubnet(saved, wasAttached, [Wifi, HyperV]));
+    [InlineData("172.21.224.0/20", true, "172.21.224.0/20")] // still on it
+    [InlineData("192.168.68.0/24", true, "192.168.1.0/24")]  // was on it, and is not any more
+    [InlineData("192.168.68.0/24", false, "192.168.68.0/24")] // typed by the user
+    [InlineData("", false, "192.168.1.0/24")]
+    public void Saved_subnet_is_offered_unless_the_computer_left_it(string saved, bool wasAttached, string expected) =>
+        Assert.Equal(expected, LocalNetwork.SubnetToOffer(saved, wasAttached, [Wifi, HyperV]));
+
+    [Theory]
+    [InlineData("192.168.68.0/24", "10.0.0.0/24", "10.0.0.0/24")] // leave the box as it is
+    [InlineData("192.168.68.0/24", "", "192.168.68.0/24")]
+    [InlineData("", "", "")]
+    public void Without_a_network_nothing_new_is_offered(string saved, string current, string expected) =>
+        Assert.Equal(expected, LocalNetwork.SubnetToOffer(saved, true, [], current));
+
+    [Fact]
+    public void The_lowest_metric_has_the_default_route()
+    {
+        // As with a VPN that takes all traffic: its own route is not in the list.
+        LocalSubnet wifi = Wifi with { IsPrimary = false };
+        Assert.Equal([Wifi, Cable, HyperV],
+            LocalNetwork.InOrder(LocalNetwork.MarkPrimary([(HyperV, null), (Cable, 9000), (wifi, 50)])));
+    }
+
+    [Fact]
+    public void Without_a_default_route_no_network_is_primary()
+    {
+        Assert.DoesNotContain(LocalNetwork.MarkPrimary([(Cable, null), (HyperV, null)]), s => s.IsPrimary);
+        Assert.Empty(LocalNetwork.MarkPrimary([]));
+    }
 
     [Fact]
     public void This_computers_networks_can_be_read()
