@@ -1,0 +1,24 @@
+<UserControl
+    x:Class="NetScannerDesktop.Views.DetailRow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Hidden while the value is unknown. A screen reader gets label and value as one text. -->
+    <Grid ColumnSpacing="12" Padding="0,4" Visibility="{x:Bind HasValue(Value), Mode=OneWay}">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="96" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <TextBlock
+            Text="{x:Bind Label}"
+            Style="{StaticResource BodyTextBlockStyle}"
+            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+            AutomationProperties.AccessibilityView="Raw" />
+        <TextBlock
+            Grid.Column="1"
+            Text="{x:Bind Value, Mode=OneWay}"
+            Style="{StaticResource BodyTextBlockStyle}"
+            IsTextSelectionEnabled="True"
+            AutomationProperties.Name="{x:Bind Spoken(Label, Value), Mode=OneWay}" />
+    </Grid>
+</UserControl>

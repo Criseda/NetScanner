@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Discovery has a details pane at the right. It shows everything about the
+  selected device, with its open ports as a list, and its values can be
+  selected. The button next to Export and Alt+Shift+P show and hide it, and
+  the app remembers that. In a narrow window it lies over the page.
+- A double-click or Enter on a device shows its details. They opened the
+  Port scan page before, which the button in the row still does.
+- The selected device stays selected when the list is sorted or filtered
+  and when a scan starts again.
 - The window opens where it was closed, at the same size and maximised if
   it was. If that monitor is gone, it opens on the nearest one.
 - With the app open twice, a setting changed in one window is no longer

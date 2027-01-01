@@ -541,6 +541,38 @@ public class DeviceKindTests
     }
 }
 
+public class HostDetailsTests
+{
+    [Fact]
+    public void The_heading_is_the_name_in_the_table()
+    {
+        var host = new HostResult("192.168.1.10", "TCP", DateTime.Now);
+        Assert.Equal(host.NameWithoutHostname, host.DetailsTitle);
+        Assert.Null(host.KnownKind);
+
+        var changed = new List<string?>();
+        host.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        host.ApplyDetail(new HostDetail("192.168.1.10", "nas", null, null, "nas"));
+        Assert.Equal(("nas", "Network storage"), (host.DetailsTitle, host.KnownKind));
+        Assert.Contains(nameof(HostResult.DetailsTitle), changed);
+        Assert.Contains(nameof(HostResult.KnownKind), changed);
+    }
+
+    [Fact]
+    public void Ports_say_what_was_scanned()
+    {
+        var host = new HostResult("192.168.1.10", "TCP", DateTime.Now);
+        Assert.Equal("Not scanned yet.", host.PortsNote);
+
+        host.ScannedRange = "1-1024";
+        host.OpenPorts = [];
+        Assert.Equal("None found. Scanned: 1-1024", host.PortsNote);
+
+        host.OpenPorts = [new PortResult(22, "SSH")];
+        Assert.Equal("Scanned: 1-1024", host.PortsNote);
+    }
+}
+
 public class WindowPlacementTests
 {
     private static readonly ScreenArea Monitor = new(0, 0, 2560, 1380);

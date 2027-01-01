@@ -19,6 +19,9 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
     /// <summary>Below this width the host table scrolls sideways instead of squeezing its columns.</summary>
     private const double HostsTableMinWidth = 960;
 
+    /// <summary>From this page width on, the details are beside the table, which the default window allows.</summary>
+    private const double DetailsBesideMinWidth = 1000;
+
     public DiscoveryViewModel ViewModel { get; } = new();
 
     // Last mode requested by the shell. Reapplied on Loaded so a page
@@ -31,6 +34,16 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
         Loaded += (_, _) => ApplyLayoutMode();
         PageHelpers.FitTableToViewport(HostsTableScroller, HostsTable, HostsTableMinWidth);
         PageHelpers.HideWhenShort(HostsTableScroller, EmptyStateIcon);
+        SizeChanged += (_, e) => ApplyDetailsMode(e.NewSize.Width);
+        HostsList.AddHandler(PointerReleasedEvent, new PointerEventHandler(HostsList_PointerReleased), handledEventsToo: true);
+        DetailsPane.ScanPortsRequested += host => OpenPortScan(host, scan: true);
+        ViewModel.VisibleHosts.CollectionChanged += (_, _) =>
+        {
+            if (selectedIp is not null && HostsList.SelectedItem is null)
+            {
+                QueueReselect();
+            }
+        };
         ViewModel.ConfirmLargeScanAsync = message => PageHelpers.ConfirmLargeScanAsync(XamlRoot, message);
         ViewModel.SaveFileAsync = PageHelpers.SaveFileAsync;
         PageHelpers.FilterWhileTyping(SubnetBox, ViewModel.UpdateSuggestions);
@@ -94,10 +107,32 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
 
     private void HostsList_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
     {
-        // Only opens the page: a double-click is too easily made to start a scan.
         if (PageHelpers.DoubleTappedRow<HostResult>(e) is { } host)
         {
-            OpenPortScan(host, scan: false);
+            if (e.PointerDeviceType == Microsoft.UI.Input.PointerDeviceType.Mouse)
+            {
+                doubleClickedOn = host;
+            }
+            else
+            {
+                ShowDetails(host);
+            }
+        }
+    }
+
+    private HostResult? doubleClickedOn;
+
+    /// <summary>
+    /// A double-click is reported when the button goes down. Details that
+    /// lie over the page would take its release for a click beside them,
+    /// and close again.
+    /// </summary>
+    private void HostsList_PointerReleased(object sender, PointerRoutedEventArgs e)
+    {
+        if (doubleClickedOn is { } host)
+        {
+            doubleClickedOn = null;
+            ShowDetails(host);
         }
     }
 
@@ -112,28 +147,11 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
             CopyIp(host);
             e.Handled = true;
         }
-        else if (e.Key == Windows.System.VirtualKey.Enter)
+        else if (e.Key == Windows.System.VirtualKey.Enter && (e.OriginalSource as ListViewItem)?.Content is HostResult row)
         {
-            enterPressedOn = (e.OriginalSource as ListViewItem)?.Content as HostResult;
-        }
-    }
-
-    private HostResult? enterPressedOn;
-
-    /// <summary>
-    /// Enter opens a device as a double-click does, once it is released: held
-    /// down, it would repeat on the Port scan page and start a scan there.
-    /// </summary>
-    private void HostsList_PreviewKeyUp(object sender, KeyRoutedEventArgs e)
-    {
-        if (e.Key == Windows.System.VirtualKey.Enter && enterPressedOn is { } host)
-        {
-            enterPressedOn = null;
-            if ((e.OriginalSource as ListViewItem)?.Content == host)
-            {
-                OpenPortScan(host, scan: false);
-                e.Handled = true;
-            }
+            ShowDetails(row);
+            DetailsPane.FocusDetails();
+            e.Handled = true;
         }
     }
 
@@ -160,6 +178,135 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
         {
             OpenPortScan(host, scan: !host.HasScannedPorts);
         }
+    }
+
+    // Details ------------------------------------------------------------------
+
+    /// <summary>
+    /// The address of the selected device. The list forgets its selection
+    /// when it is sorted or filtered and when a scan starts again.
+    /// </summary>
+    private string? selectedIp;
+    private bool isReselecting;
+
+    private void HostsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (HostsList.SelectedItem is HostResult host)
+        {
+            selectedIp = host.IpAddress;
+            DetailsPane.Host = host;
+        }
+        else if (!isReselecting)
+        {
+            // Either the user took the selection away, or the row went.
+            bool isThere = e.RemovedItems.OfType<HostResult>().Any(ViewModel.VisibleHosts.Contains);
+            selectedIp = isThere ? null : selectedIp;
+            QueueReselect();
+        }
+    }
+
+    /// <summary>Selects the device again once the list has settled, if it is still there.</summary>
+    private void QueueReselect()
+    {
+        if (isReselecting)
+        {
+            return;
+        }
+
+        isReselecting = DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+        {
+            isReselecting = false;
+            if (HostsList.SelectedItem is null)
+            {
+                HostResult? host = selectedIp is null
+                    ? null : ViewModel.VisibleHosts.FirstOrDefault(h => h.IpAddress == selectedIp);
+                HostsList.SelectedItem = host;
+                DetailsPane.Host = host;
+            }
+        });
+    }
+
+    private void ShowDetails(HostResult host)
+    {
+        HostsList.SelectedItem = host;
+        SetDetailsOpen(true);
+    }
+
+    private void SetDetailsOpen(bool open)
+    {
+        DetailsSplit.IsPaneOpen = open;
+        DetailsButton.IsChecked = open;
+        if (DetailsSplit.DisplayMode == SplitViewDisplayMode.Inline)
+        {
+            AppSettings.SetBool(AppSettings.DiscoveryShowDetails, open);
+        }
+    }
+
+    /// <summary>
+    /// Beside the page when there is room for both. Over the page it is only
+    /// open until the next click, so that state is not remembered.
+    /// </summary>
+    private void ApplyDetailsMode(double pageWidth)
+    {
+        SplitViewDisplayMode mode = pageWidth >= DetailsBesideMinWidth
+            ? SplitViewDisplayMode.Inline : SplitViewDisplayMode.Overlay;
+        if (isDetailsModeSet && DetailsSplit.DisplayMode == mode)
+        {
+            return;
+        }
+
+        isDetailsModeSet = true;
+        bool beside = mode == SplitViewDisplayMode.Inline;
+        DetailsSplit.DisplayMode = mode;
+        DetailsSplit.PaneBackground = beside
+            ? new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent)
+            : (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["AcrylicInAppFillColorDefaultBrush"];
+        DetailsSplit.IsPaneOpen = beside && AppSettings.GetBool(AppSettings.DiscoveryShowDetails);
+        DetailsButton.IsChecked = DetailsSplit.IsPaneOpen;
+    }
+
+    private bool isDetailsModeSet;
+
+    private void DetailsSplit_PaneOpened(SplitView sender, object args)
+    {
+        DetailsButton.IsChecked = true;
+        DetailsPane.RefreshPorts();
+    }
+
+    private void DetailsSplit_PaneClosed(SplitView sender, object args) => DetailsButton.IsChecked = false;
+
+    private void DetailsButton_Click(object sender, RoutedEventArgs e) =>
+        SetDetailsOpen(DetailsButton.IsChecked == true);
+
+    private void DetailsAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        SetDetailsOpen(!DetailsSplit.IsPaneOpen);
+        args.Handled = true;
+    }
+
+    private void ShowDetails_Click(object sender, RoutedEventArgs e)
+    {
+        if (HostFromTag(sender) is { } host)
+        {
+            ShowDetails(host);
+        }
+    }
+
+    /// <summary>Esc goes back to the row that Enter came from.</summary>
+    private void DetailsPane_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key != Windows.System.VirtualKey.Escape)
+        {
+            return;
+        }
+
+        if (DetailsSplit.DisplayMode == SplitViewDisplayMode.Overlay)
+        {
+            SetDetailsOpen(false);
+        }
+
+        (HostsList.ContainerFromItem(HostsList.SelectedItem) as Control)?.Focus(FocusState.Keyboard);
+        e.Handled = true;
     }
 
     private void OpenPortScan(HostResult host, bool scan)

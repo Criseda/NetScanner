@@ -28,7 +28,7 @@ public sealed partial class HostResult : ObservableObject
     public HostPlace? FoundIn { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(DetailsLine), nameof(DisplayName), nameof(PortsButtonLabel), nameof(HasHostname), nameof(HasNoHostname), nameof(AllDetailsText))]
+    [NotifyPropertyChangedFor(nameof(DetailsLine), nameof(DisplayName), nameof(PortsButtonLabel), nameof(HasHostname), nameof(HasNoHostname), nameof(DetailsTitle), nameof(AllDetailsText))]
     private string? hostname;
 
     [ObservableProperty]
@@ -36,12 +36,12 @@ public sealed partial class HostResult : ObservableObject
     private string? macAddress;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(NameWithoutHostname), nameof(DetailsLine), nameof(HasVendor), nameof(AllDetailsText))]
+    [NotifyPropertyChangedFor(nameof(NameWithoutHostname), nameof(DetailsLine), nameof(HasVendor), nameof(DetailsTitle), nameof(AllDetailsText))]
     private string? vendor;
 
     /// <summary>The engine's id for the kind of device; null when it cannot tell.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(KindGlyph), nameof(KindLabel), nameof(NameWithoutHostname), nameof(ShowKindIcon), nameof(ShowUnknownIcon), nameof(AllDetailsText))]
+    [NotifyPropertyChangedFor(nameof(KindGlyph), nameof(KindLabel), nameof(NameWithoutHostname), nameof(ShowKindIcon), nameof(ShowUnknownIcon), nameof(KnownKind), nameof(DetailsTitle), nameof(AllDetailsText))]
     private string? kind;
 
     /// <summary>One of this computer's own addresses.</summary>
@@ -57,6 +57,8 @@ public sealed partial class HostResult : ObservableObject
 
     public string KindLabel => IsThisPc ? DeviceKind.ThisPcLabel : DeviceKind.LabelFor(Kind);
 
+    public string? KnownKind => IsKindKnown ? KindLabel : null;
+
     // Enable the matching "Copy" menu entries only when there is something to copy.
     public bool HasHostname => !string.IsNullOrEmpty(Hostname);
 
@@ -64,6 +66,10 @@ public sealed partial class HostResult : ObservableObject
 
     /// <summary>Shown in the Name column instead of a missing hostname.</summary>
     public string NameWithoutHostname => DeviceName.WithoutHostname(Vendor, KindLabel);
+
+    /// <summary>The heading of the details, the same as in the Name column.</summary>
+    public string DetailsTitle => HasHostname ? Hostname! : NameWithoutHostname;
+
     public bool HasMacAddress => !string.IsNullOrEmpty(MacAddress);
     public bool HasVendor => !string.IsNullOrEmpty(Vendor);
 
@@ -76,7 +82,7 @@ public sealed partial class HostResult : ObservableObject
 
     /// <summary>Open ports from the last port scan of this host; null when never scanned.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasWebPages), nameof(MayHaveWebPage), nameof(HasBrowserEntry), nameof(HasScannedPorts), nameof(HasOpenPorts), nameof(PortsSummary), nameof(PortsDetail), nameof(OpenPortCount), nameof(PortsButtonText), nameof(PortsButtonLabel), nameof(AllDetailsText))]
+    [NotifyPropertyChangedFor(nameof(HasWebPages), nameof(MayHaveWebPage), nameof(HasBrowserEntry), nameof(HasScannedPorts), nameof(PortsNote), nameof(HasOpenPorts), nameof(PortsSummary), nameof(PortsDetail), nameof(OpenPortCount), nameof(PortsButtonText), nameof(PortsButtonLabel), nameof(AllDetailsText))]
     private IReadOnlyList<PortResult>? openPorts;
 
     public bool HasScannedPorts => OpenPorts is not null;
@@ -91,7 +97,7 @@ public sealed partial class HostResult : ObservableObject
 
     /// <summary>The ports that the last port scan covered, such as "1-1024".</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(MayHaveWebPage), nameof(HasBrowserEntry))]
+    [NotifyPropertyChangedFor(nameof(MayHaveWebPage), nameof(HasBrowserEntry), nameof(PortsNote))]
     private string? scannedRange;
 
     /// <summary>No web page is known, but no port scan has looked at port 80 either.</summary>
@@ -100,6 +106,12 @@ public sealed partial class HostResult : ObservableObject
             && start <= 80 && end >= 80);
 
     public bool HasBrowserEntry => HasWebPages || MayHaveWebPage;
+
+    /// <summary>What the list of ports in the details says about itself.</summary>
+    public string PortsNote => OpenPorts is null ? "Not scanned yet."
+        : string.IsNullOrEmpty(ScannedRange) ? (HasOpenPorts ? string.Empty : "None found.")
+        : HasOpenPorts ? $"Scanned: {ScannedRange}"
+        : $"None found. Scanned: {ScannedRange}";
 
     /// <summary>Table cell: "22 SSH, 80 HTTP, +2 more", "None open", or empty before a port scan.</summary>
     public string PortsSummary => OpenPorts is null ? string.Empty : PortResult.Summarize(OpenPorts);

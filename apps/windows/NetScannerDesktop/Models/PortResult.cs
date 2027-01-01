@@ -93,6 +93,9 @@ public sealed record PortResult(
     /// <summary>"https://192.168.1.10:8443".</summary>
     public string WebAddress(string host) => $"{WebScheme}://{host}:{Port}";
 
+    /// <summary>"Port 22, SSH", for a screen reader.</summary>
+    public string SpokenText => $"Port {Port}, {Service ?? "unknown service"}";
+
     /// <summary>Everything searchable about the port, for the filter box.</summary>
     public bool Matches(string filter) =>
         Port.ToString().Contains(filter, StringComparison.Ordinal) ||
