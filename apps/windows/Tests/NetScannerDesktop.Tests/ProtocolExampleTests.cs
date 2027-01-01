@@ -31,11 +31,11 @@ public class ProtocolExampleTests
             events.OfType<HostFoundEvent>().Select(e => (e.Host.IpAddress, e.Host.Source)));
         Assert.Equal(
             [
-                ("192.168.1.1", "gateway", "00:50:56:a1:b2:c3", "Example Networks"),
-                ("192.168.1.10", "nas-storage", "00:11:32:11:22:33", "Synology Incorporated"),
-                ("192.168.1.25", null, null, null),
+                ("192.168.1.1", "gateway", "00:50:56:a1:b2:c3", "Example Networks", "router"),
+                ("192.168.1.10", "nas-storage", "00:11:32:11:22:33", "Synology Incorporated", "nas"),
+                ("192.168.1.25", null, null, null, null),
             ],
-            events.OfType<HostDetailEvent>().Select(e => (e.Detail.IpAddress, e.Detail.Hostname, e.Detail.MacAddress, e.Detail.Vendor)));
+            events.OfType<HostDetailEvent>().Select(e => (e.Detail.IpAddress, e.Detail.Hostname, e.Detail.MacAddress, e.Detail.Vendor, e.Detail.Kind)));
         Assert.Equal([("sweep", 120L, 254L), ("identify", 3L, 3L)],
             events.OfType<ProgressEvent>().Select(e => (e.Progress.Phase, e.Progress.Done, e.Progress.Total)));
         var summary = Assert.IsType<SubnetSummaryEvent>(events.Last()).Summary;

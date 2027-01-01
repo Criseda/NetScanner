@@ -39,6 +39,24 @@ public sealed partial class HostResult : ObservableObject
     [NotifyPropertyChangedFor(nameof(DetailsLine), nameof(HasVendor), nameof(AllDetailsText))]
     private string? vendor;
 
+    /// <summary>The engine's id for the kind of device; null when it cannot tell.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(KindGlyph), nameof(KindLabel), nameof(ShowKindIcon), nameof(ShowUnknownIcon), nameof(AllDetailsText))]
+    private string? kind;
+
+    /// <summary>One of this computer's own addresses.</summary>
+    public bool IsThisPc { get; set; }
+
+    public bool IsKindKnown => IsThisPc || !string.IsNullOrEmpty(Kind);
+
+    // One icon is shown of three, as each has its own theme color.
+    public bool ShowKindIcon => IsKindKnown && !IsThisPc;
+    public bool ShowUnknownIcon => !IsKindKnown;
+
+    public string KindGlyph => IsThisPc ? DeviceKind.ThisPcGlyph : DeviceKind.GlyphFor(Kind);
+
+    public string KindLabel => IsThisPc ? DeviceKind.ThisPcLabel : DeviceKind.LabelFor(Kind);
+
     // Enable the matching "Copy" menu entries only when there is something to copy.
     public bool HasHostname => !string.IsNullOrEmpty(Hostname);
     public bool HasMacAddress => !string.IsNullOrEmpty(MacAddress);
@@ -81,6 +99,7 @@ public sealed partial class HostResult : ObservableObject
     public string AllDetailsText => string.Join(Environment.NewLine, new[]
     {
         Line("Name", Hostname),
+        Line("Kind", IsKindKnown ? KindLabel : null),
         Line("IP address", IpAddress),
         Line("Manufacturer", Vendor),
         Line("MAC address", MacAddress),
@@ -113,6 +132,7 @@ public sealed partial class HostResult : ObservableObject
     public override string ToString() => string.Join(", ", new[]
     {
         Hostname,
+        IsKindKnown ? KindLabel : null,
         IpAddress,
         Vendor,
         OpenPorts is null ? null : HasOpenPorts ? $"open ports: {PortsSummary}" : "no open ports",
@@ -132,12 +152,15 @@ public sealed partial class HostResult : ObservableObject
         Hostname = detail.Hostname;
         MacAddress = detail.MacAddress;
         Vendor = detail.Vendor;
+        Kind = detail.Kind;
     }
 
     /// <summary>Everything searchable about the host, for the filter box.</summary>
     public bool Matches(string filter) =>
         IpAddress.Contains(filter, StringComparison.OrdinalIgnoreCase) ||
         Source.Contains(filter, StringComparison.OrdinalIgnoreCase) ||
+        (IsThisPc && DeviceKind.ThisPcLabel.Contains(filter, StringComparison.OrdinalIgnoreCase)) ||
+        (!string.IsNullOrEmpty(Kind) && DeviceKind.LabelFor(Kind).Contains(filter, StringComparison.OrdinalIgnoreCase)) ||
         DetailsLine.Contains(filter, StringComparison.OrdinalIgnoreCase) ||
         PortsDetail.Contains(filter, StringComparison.OrdinalIgnoreCase);
 }

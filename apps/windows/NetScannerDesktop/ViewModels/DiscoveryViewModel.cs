@@ -85,6 +85,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
             return;
         }
 
+        host.IsThisPc = networks.IsThisPc(host.IpAddress);
         ShowSavedPorts(host);
         hostView.Add(host);
         OnPropertyChanged(nameof(HostCount));

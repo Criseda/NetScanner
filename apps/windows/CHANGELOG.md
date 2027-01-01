@@ -24,6 +24,9 @@
 - The app only runs the engine it comes with. If that is missing, it says
   so, and no longer starts another program called `ns` that it finds on
   the PATH.
+- Each device has an icon for what it is: a router, TV, phone, printer and
+  so on, with one of its own for this PC. The tooltip and Narrator name it,
+  and the filter finds it. "Identify devices" has to be on.
 - Tab, Esc and the arrow keys no longer empty the Subnet and Host boxes.
   Scan was then off, so a scan was hard to start without a mouse.
 - Narrator reads the whole row of a device or port, and says how a table

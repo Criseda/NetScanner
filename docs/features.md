@@ -43,7 +43,7 @@ yet tried it on a real machine of that kind. "–" means it does not apply.
 | Discovery: TCP, mDNS, SSDP, ARP, ping | ✓ | ✓ | ✓ |
 | Names, MAC addresses, manufacturers | ✓ | ✓ | ✓ |
 | Port scans with service names | ✓ | ✓ | ✓ |
-| Kind of device (`host_detail.kind`), as an icon | ✓ | ✓ | To do |
+| Kind of device (`host_detail.kind`), as an icon | ✓ | ✓ | ✓ |
 | Details of the selected device | – | ✓ | To do |
 | Selecting several rows | – | ✓ | To do |
 | Resizing, moving and hiding columns | – | ✓ | To do |
