@@ -76,12 +76,30 @@ public sealed partial class HostResult : ObservableObject
 
     /// <summary>Open ports from the last port scan of this host; null when never scanned.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasScannedPorts), nameof(HasOpenPorts), nameof(PortsSummary), nameof(PortsDetail), nameof(OpenPortCount), nameof(PortsButtonText), nameof(PortsButtonLabel), nameof(AllDetailsText))]
+    [NotifyPropertyChangedFor(nameof(HasWebPages), nameof(MayHaveWebPage), nameof(HasBrowserEntry), nameof(HasScannedPorts), nameof(HasOpenPorts), nameof(PortsSummary), nameof(PortsDetail), nameof(OpenPortCount), nameof(PortsButtonText), nameof(PortsButtonLabel), nameof(AllDetailsText))]
     private IReadOnlyList<PortResult>? openPorts;
 
     public bool HasScannedPorts => OpenPorts is not null;
 
     public bool HasOpenPorts => OpenPorts is { Count: > 0 };
+
+    /// <summary>The addresses of the web pages that a port scan found.</summary>
+    public IEnumerable<string> WebPages =>
+        OpenPorts is null ? [] : OpenPorts.Where(p => p.IsWebPort).OrderBy(p => p.Port).Select(p => p.WebAddress(IpAddress));
+
+    public bool HasWebPages => WebPages.Any();
+
+    /// <summary>The ports that the last port scan covered, such as "1-1024".</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MayHaveWebPage), nameof(HasBrowserEntry))]
+    private string? scannedRange;
+
+    /// <summary>No web page is known, but no port scan has looked at port 80 either.</summary>
+    public bool MayHaveWebPage => !HasWebPages &&
+        !(HasScannedPorts && NetworkValidation.TryParsePortRange(ScannedRange, out int start, out int end, out _)
+            && start <= 80 && end >= 80);
+
+    public bool HasBrowserEntry => HasWebPages || MayHaveWebPage;
 
     /// <summary>Table cell: "22 SSH, 80 HTTP, +2 more", "None open", or empty before a port scan.</summary>
     public string PortsSummary => OpenPorts is null ? string.Empty : PortResult.Summarize(OpenPorts);

@@ -541,6 +541,46 @@ public class DeviceKindTests
     }
 }
 
+public class WebPageTests
+{
+    [Fact]
+    public void A_port_scan_decides_what_can_be_opened()
+    {
+        var host = new HostResult("192.168.1.10", "TCP", DateTime.Now);
+        Assert.True(host.HasBrowserEntry); // worth a try
+        Assert.False(host.HasWebPages);
+
+        host.OpenPorts =
+        [
+            new PortResult(8443, "HTTPS Alt", Category: "web"), new PortResult(22, "SSH", Category: "remote"),
+            new PortResult(8080, "HTTP Proxy", Category: "web"),
+        ];
+        Assert.True(host.HasBrowserEntry);
+        Assert.Equal(["http://192.168.1.10:8080", "https://192.168.1.10:8443"], host.WebPages);
+
+        host.OpenPorts = [new PortResult(22, "SSH", Category: "remote")];
+        host.ScannedRange = "1-1024";
+        Assert.False(host.HasBrowserEntry);
+
+        host.ScannedRange = "22"; // says nothing about port 80
+        Assert.True(host.MayHaveWebPage);
+        Assert.True(host.HasBrowserEntry);
+    }
+
+    [Theory]
+    [InlineData(80, "HTTP", "web", true, false)]
+    [InlineData(8443, "HTTPS alt", "web", true, false)]
+    [InlineData(10000, "Webmin / NDMP", "web", true, true)]
+    [InlineData(8123, "Home Assistant", "home", true, true)]
+    [InlineData(22, "SSH", "remote", false, false)]
+    [InlineData(40000, null, null, false, false)]
+    public void A_port_can_be_opened_when_it_is_for_the_web(int port, string? service, string? category, bool web, bool mayUseHttps)
+    {
+        var result = new PortResult(port, service, Category: category);
+        Assert.Equal((web, mayUseHttps), (result.IsWebPort, result.MayUseHttps));
+    }
+}
+
 public class HostSuggestionTests
 {
     private static HostResult Found(string ip, string? hostname = null, string? vendor = null)

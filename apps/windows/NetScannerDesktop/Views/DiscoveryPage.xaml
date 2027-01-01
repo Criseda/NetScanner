@@ -379,7 +379,7 @@
                                 <DataTemplate x:DataType="models:HostResult">
                                     <Border Style="{StaticResource TableRowBorderStyle}">
                                         <Border.ContextFlyout>
-                                            <MenuFlyout>
+                                            <MenuFlyout Opening="RowMenu_Opening">
                                                 <MenuFlyoutItem Text="Scan ports" Tag="{x:Bind IpAddress}" Click="ScanPorts_Click">
                                                     <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE839;" /></MenuFlyoutItem.Icon>
                                                 </MenuFlyoutItem>
@@ -395,13 +395,14 @@
                                                     <MenuFlyoutSeparator />
                                                     <MenuFlyoutItem Text="All details" Tag="{x:Bind IpAddress}" Click="CopyAll_Click" />
                                                 </MenuFlyoutSubItem>
-                                                <MenuFlyoutSeparator />
-                                                <MenuFlyoutItem Text="Open in browser (HTTP)" Tag="{x:Bind IpAddress}" Click="OpenHttp_Click">
+                                                <!-- A guess until a port scan has looked; then the web pages it found, filled in on opening. -->
+                                                <MenuFlyoutSeparator Visibility="{x:Bind HasBrowserEntry, Mode=OneWay}" />
+                                                <MenuFlyoutItem Text="Open in browser" Tag="{x:Bind IpAddress}" Click="OpenHost_Click" Visibility="{x:Bind MayHaveWebPage, Mode=OneWay}">
                                                     <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE774;" /></MenuFlyoutItem.Icon>
                                                 </MenuFlyoutItem>
-                                                <MenuFlyoutItem Text="Open in browser (HTTPS)" Tag="{x:Bind IpAddress}" Click="OpenHttps_Click">
-                                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE72E;" /></MenuFlyoutItem.Icon>
-                                                </MenuFlyoutItem>
+                                                <MenuFlyoutSubItem Text="Open in browser" Tag="{x:Bind}" Visibility="{x:Bind HasWebPages, Mode=OneWay}">
+                                                    <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xE774;" /></MenuFlyoutSubItem.Icon>
+                                                </MenuFlyoutSubItem>
                                             </MenuFlyout>
                                         </Border.ContextFlyout>
                                         <Grid

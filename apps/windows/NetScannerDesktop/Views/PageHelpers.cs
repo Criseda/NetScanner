@@ -3,7 +3,9 @@ using System.Threading.Tasks;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Windows.System;
 using Windows.UI.Core;
 using NetScannerDesktop.Services;
@@ -149,6 +151,31 @@ internal static class PageHelpers
                 box.Text = before;
             }
         };
+    }
+
+    public static async void OpenInBrowser(string address) =>
+        await Windows.System.Launcher.LaunchUriAsync(new Uri(address));
+
+    /// <summary>
+    /// The row that was double-clicked. Null on the empty space below the rows
+    /// and on a button in a row, which has its own action.
+    /// </summary>
+    public static T? DoubleTappedRow<T>(DoubleTappedRoutedEventArgs e) where T : class
+    {
+        for (var at = e.OriginalSource as DependencyObject; at is not null; at = VisualTreeHelper.GetParent(at))
+        {
+            if (at is ButtonBase)
+            {
+                return null;
+            }
+
+            if (at is ListViewItem row)
+            {
+                return row.Content as T;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>

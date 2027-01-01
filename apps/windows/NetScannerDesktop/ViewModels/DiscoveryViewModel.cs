@@ -478,7 +478,9 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         // The router's MAC address may only be known after the sweep.
         host.FoundIn = foundIn.Network is null ? place : foundIn;
         place = place with { Mac = host.MacAddress ?? place.Mac };
-        host.OpenPorts = ScanHistoryService.Shared.TryGet(host.IpAddress, place, out var saved) ? saved.OpenPorts : null;
+        bool isSaved = ScanHistoryService.Shared.TryGet(host.IpAddress, place, out var saved);
+        host.ScannedRange = isSaved ? saved!.PortRange : null;
+        host.OpenPorts = isSaved ? saved!.OpenPorts : null;
     }
 
     // Commands ----------------------------------------------------------------
