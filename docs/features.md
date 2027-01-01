@@ -55,6 +55,8 @@ yet tried it on a real machine of that kind. "–" means it does not apply.
 | Port results shown only on their own network, for the same device | – | To do | ✓ |
 | Recently used subnets and hosts | – | To do | ✓ |
 | The last subnet is dropped once the computer has left that network | – | To do | ✓ |
+| Port scan of a single port; hosts from Discovery to pick from | – | ✓ | ✓ |
+| All 65,535 ports scanned unless chosen otherwise | – | To do | ✓ |
 | Timeout for one port scan, and a warning when it makes it slow | ✓ | To do | ✓ |
 | Time left during a port scan | – | To do | ✓ |
 | Engine output, for a bug report | – | To do | ✓ |

@@ -65,7 +65,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         if (NetworkValidation.TryParsePortRange(value, out int start, out int end, out string error))
         {
             PortRangeError = string.Empty;
-            AppSettings.SetString(AppSettings.DefaultPortRange, $"{start}-{end}");
+            AppSettings.SetString(AppSettings.DefaultPortRange, NetworkValidation.FormatPortRange(start, end));
         }
         else
         {

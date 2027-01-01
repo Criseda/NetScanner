@@ -53,6 +53,7 @@ public class NetworkValidationTests
     [InlineData(" 80 - 443 ", 80, 443)]
     [InlineData("1024-1", 1, 1024)]
     [InlineData("22-22", 22, 22)]
+    [InlineData(" 80 ", 80, 80)]
     public void Port_ranges_normalise(string text, int start, int end)
     {
         Assert.True(NetworkValidation.TryParsePortRange(text, out int s, out int e, out _));
@@ -60,9 +61,17 @@ public class NetworkValidationTests
     }
 
     [Theory]
+    [InlineData(80, 80, "80")]
+    [InlineData(1, 1024, "1-1024")]
+    public void Port_ranges_are_written_as_people_do(int start, int end, string text) =>
+        Assert.Equal(text, NetworkValidation.FormatPortRange(start, end));
+
+    [Theory]
     [InlineData("0-10")]
     [InlineData("1-65536")]
-    [InlineData("80")]
+    [InlineData("0")]
+    [InlineData("80-")]
+    [InlineData("-80")]
     [InlineData("a-b")]
     [InlineData("1-2-3")]
     public void Invalid_port_ranges(string text) =>
@@ -529,6 +538,30 @@ public class DeviceKindTests
         Assert.True(networks.IsThisPc("127.0.0.9"));
         Assert.False(networks.IsThisPc("192.0.2.1")); // TEST-NET-1, for documentation only
     }
+}
+
+public class HostSuggestionTests
+{
+    private static HostResult Found(string ip, string? hostname = null, string? vendor = null)
+    {
+        var host = new HostResult(ip, "TCP", DateTime.Now);
+        host.ApplyDetail(new HostDetail(ip, hostname, null, vendor));
+        return host;
+    }
+
+    private static string[] List(string filter) => HostSuggestion.For(
+        [Found("192.168.1.20", "nas"), Found("192.168.1.3", vendor: "Espressif Inc.")],
+        ["10.0.0.5", "192.168.1.20"], filter).Select(s => s.ToString()).ToArray();
+
+    [Fact]
+    public void Devices_come_first_by_address_then_recent_hosts_once() =>
+        Assert.Equal(["192.168.1.3, Espressif device", "192.168.1.20, nas", "10.0.0.5, Recent"], List(""));
+
+    [Theory]
+    [InlineData("NAS", "192.168.1.20, nas")]
+    [InlineData(" 10.0", "10.0.0.5, Recent")]
+    public void Typing_finds_a_host_by_name_or_address(string filter, string only) =>
+        Assert.Equal([only], List(filter));
 }
 
 public class DeviceNameTests

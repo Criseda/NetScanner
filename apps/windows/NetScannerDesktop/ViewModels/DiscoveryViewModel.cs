@@ -42,6 +42,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
     {
         StatusText = "Enter a subnet to start.";
         VisibleHosts.CollectionChanged += (_, _) => NotifyEmptyStateChanged();
+        PortScanViewModel.FoundHosts = Hosts;
 
         ScanHistoryService.Shared.HistoryUpdated += ip =>
         {

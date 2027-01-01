@@ -62,7 +62,7 @@
                 <Grid ColumnSpacing="10" RowSpacing="4">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="200" />
+                        <ColumnDefinition Width="260" />
                     </Grid.ColumnDefinitions>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -74,11 +74,33 @@
                         Grid.Column="1"
                         PlaceholderText="192.168.1.1"
                         Text="{x:Bind ViewModel.IpAddress, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                        ItemsSource="{x:Bind ViewModel.RecentIps}"
+                        ItemsSource="{x:Bind ViewModel.HostSuggestions}"
+                        TextMemberPath="IpAddress"
                         AutomationProperties.Name="Host"
                         AutomationProperties.HelpText="{x:Bind ViewModel.IpErrorText, Mode=OneWay}"
-                        GotFocus="IpBox_GotFocus"
-                        QuerySubmitted="IpBox_QuerySubmitted" />
+                        QuerySubmitted="IpBox_QuerySubmitted">
+                        <AutoSuggestBox.ItemTemplate>
+                            <!-- As in the subnet box: the address in full, the name trimmed. -->
+                            <DataTemplate x:DataType="models:HostSuggestion">
+                                <Grid ColumnSpacing="12" ToolTipService.ToolTip="{x:Bind Label}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{x:Bind IpAddress}" TextWrapping="NoWrap" VerticalAlignment="Center" />
+                                    <TextBlock
+                                        Grid.Column="1"
+                                        Text="{x:Bind Label}"
+                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        TextWrapping="NoWrap"
+                                        TextTrimming="CharacterEllipsis"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Center" />
+                                </Grid>
+                            </DataTemplate>
+                        </AutoSuggestBox.ItemTemplate>
+                    </AutoSuggestBox>
                     <TextBlock
                         Grid.Row="1"
                         Grid.Column="1"
@@ -126,21 +148,32 @@
                         Visibility="{x:Bind ViewModel.HasPortRangeError, Mode=OneWay}" />
                 </Grid>
 
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                    <TextBlock Text="Timeout (ms)" Style="{StaticResource ToolbarLabelStyle}" />
-                    <NumberBox
-                        Width="110"
-                        Value="{x:Bind ViewModel.TimeoutMs, Mode=TwoWay}"
-                        Minimum="1"
-                        Maximum="60000"
-                        SmallChange="100"
-                        LargeChange="500"
-                        SpinButtonPlacementMode="Compact"
-                        ValidationMode="InvalidInputOverwritten"
-                        PlaceholderText="Auto"
-                        ToolTipService.ToolTip="Wait per port. Empty = Auto: learned from the host's answers (100-500 ms), with a second try for unanswered ports. A number fixes the wait, with no second try; raise it for links slower than 500 ms."
-                        AutomationProperties.Name="Timeout per port in milliseconds" />
-                </StackPanel>
+                <!-- Needed only on slow links, so out of the way until it is set. -->
+                <DropDownButton
+                    Content="{x:Bind ViewModel.OptionsText, Mode=OneWay}"
+                    AutomationProperties.Name="{x:Bind ViewModel.OptionsLabel, Mode=OneWay}">
+                    <DropDownButton.Flyout>
+                        <Flyout Placement="BottomEdgeAlignedRight">
+                            <StackPanel Width="280" Spacing="8">
+                                <NumberBox
+                                    Header="Timeout per port (ms)"
+                                    Value="{x:Bind ViewModel.TimeoutMs, Mode=TwoWay}"
+                                    Minimum="1"
+                                    Maximum="60000"
+                                    SmallChange="100"
+                                    LargeChange="500"
+                                    SpinButtonPlacementMode="Compact"
+                                    ValidationMode="InvalidInputOverwritten"
+                                    PlaceholderText="Auto"
+                                    AutomationProperties.Name="Timeout per port in milliseconds" />
+                                <TextBlock
+                                    Text="Leave empty for Auto: the wait is learned from the host's answers (100-500 ms). Set it only for links slower than 500 ms."
+                                    Style="{StaticResource HintTextStyle}"
+                                    TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Flyout>
+                    </DropDownButton.Flyout>
+                </DropDownButton>
 
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <Button

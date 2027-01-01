@@ -95,8 +95,6 @@
                         ToolTipService.ToolTip="{x:Bind ViewModel.HostEstimateText, Mode=OneWay}"
                         AutomationProperties.Name="Subnet"
                         AutomationProperties.HelpText="{x:Bind ViewModel.SubnetErrorText, Mode=OneWay}"
-                        GotFocus="SubnetBox_GotFocus"
-                        TextChanged="SubnetBox_TextChanged"
                         SuggestionChosen="SubnetBox_SuggestionChosen"
                         QuerySubmitted="SubnetBox_QuerySubmitted">
                         <AutoSuggestBox.ItemTemplate>
