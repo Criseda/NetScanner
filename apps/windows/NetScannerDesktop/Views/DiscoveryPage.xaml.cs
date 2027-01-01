@@ -35,6 +35,7 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
         PageHelpers.FitTableToViewport(HostsTableScroller, HostsTable, HostsTableMinWidth);
         PageHelpers.HideWhenShort(HostsTableScroller, EmptyStateIcon);
         SizeChanged += (_, e) => ApplyDetailsMode(e.NewSize.Width);
+        HostsList.AddHandler(PointerPressedEvent, new PointerEventHandler((_, _) => doubleClickedOn = null), handledEventsToo: true);
         HostsList.AddHandler(PointerReleasedEvent, new PointerEventHandler(HostsList_PointerReleased), handledEventsToo: true);
         DetailsPane.ScanPortsRequested += host => OpenPortScan(host, scan: true);
         ViewModel.VisibleHosts.CollectionChanged += (_, _) =>
@@ -120,6 +121,7 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
         }
     }
 
+    /// <summary>Until the button is released. The next press clears it, in case that was missed.</summary>
     private HostResult? doubleClickedOn;
 
     /// <summary>
@@ -258,9 +260,7 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
         isDetailsModeSet = true;
         bool beside = mode == SplitViewDisplayMode.Inline;
         DetailsSplit.DisplayMode = mode;
-        DetailsSplit.PaneBackground = beside
-            ? new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent)
-            : (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["AcrylicInAppFillColorDefaultBrush"];
+        DetailsOverlayBackground.Visibility = beside ? Visibility.Collapsed : Visibility.Visible;
         DetailsSplit.IsPaneOpen = beside && AppSettings.GetBool(AppSettings.DiscoveryShowDetails);
         DetailsButton.IsChecked = DetailsSplit.IsPaneOpen;
     }
@@ -292,7 +292,10 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
         }
     }
 
-    /// <summary>Esc goes back to the row that Enter came from.</summary>
+    /// <summary>
+    /// Esc goes back to the row that Enter came from. Without one it is left
+    /// to the page, where it cancels the scan.
+    /// </summary>
     private void DetailsPane_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {
         if (e.Key != Windows.System.VirtualKey.Escape)
@@ -303,10 +306,16 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
         if (DetailsSplit.DisplayMode == SplitViewDisplayMode.Overlay)
         {
             SetDetailsOpen(false);
+            e.Handled = true;
         }
 
-        (HostsList.ContainerFromItem(HostsList.SelectedItem) as Control)?.Focus(FocusState.Keyboard);
-        e.Handled = true;
+        if (HostsList.SelectedItem is { } host)
+        {
+            // A row that is scrolled away does not exist until it is back.
+            HostsList.ScrollIntoView(host);
+            HostsList.UpdateLayout();
+            e.Handled |= (HostsList.ContainerFromItem(host) as Control)?.Focus(FocusState.Keyboard) == true;
+        }
     }
 
     private void OpenPortScan(HostResult host, bool scan)

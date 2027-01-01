@@ -46,14 +46,19 @@
         x:Name="DetailsSplit"
         PanePlacement="Right"
         OpenPaneLength="320"
+        PaneBackground="Transparent"
         PaneOpened="DetailsSplit_PaneOpened"
         PaneClosed="DetailsSplit_PaneClosed">
         <SplitView.Pane>
-            <Border
-                BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
-                BorderThickness="1,0,0,0">
-                <local:HostDetailsPane x:Name="DetailsPane" PreviewKeyDown="DetailsPane_PreviewKeyDown" />
-            </Border>
+            <Grid>
+                <!-- Here and not as the PaneBackground, which would not follow the theme when code sets it. -->
+                <Border x:Name="DetailsOverlayBackground" Background="{ThemeResource AcrylicInAppFillColorDefaultBrush}" />
+                <Border
+                    BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                    BorderThickness="1,0,0,0">
+                    <local:HostDetailsPane x:Name="DetailsPane" PreviewKeyDown="DetailsPane_PreviewKeyDown" />
+                </Border>
+            </Grid>
         </SplitView.Pane>
 
         <!-- The page always fits the window; only the host table scrolls. -->
