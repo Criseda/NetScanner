@@ -6,7 +6,7 @@ namespace NetScannerDesktop.Models;
 
 /// <summary>
 /// What to call a device that has no hostname: "Espressif device", after its
-/// manufacturer. Only for showing. It is not a name the device has, so it is
+/// manufacturer, or else its kind: "Phone". Only for showing. It is not a name the device has, so it is
 /// never copied, exported or sorted by.
 /// </summary>
 public static class DeviceName
@@ -17,17 +17,18 @@ public static class DeviceName
     /// </summary>
     private static readonly HashSet<string> CompanyForms = new(StringComparer.OrdinalIgnoreCase)
     {
-        "Inc", "Incorporated", "Incorporation", "Corp", "Corporation", "Co", "Company", "LLC", "LP",
+        "Inc", "Incorporated", "Incorporation", "Corp", "Corporation", "Corporate", "Co", "Company", "LLC", "LP",
         "Ltd", "Limited", "Private", "Pvt", "Pte", "Pty", "PLC",
         "GmbH", "AG", "KG", "BV", "NV", "SA", "SAS", "SARL", "SRL", "SpA", "AB", "AS", "ApS", "Oy", "Oyj", "KK",
     };
 
-    public static string WithoutHostname(string? vendor)
+    /// <param name="kindLabel">For a device without a known manufacturer.</param>
+    public static string WithoutHostname(string? vendor, string kindLabel)
     {
         // "Private" is what the register says when the manufacturer is not disclosed.
         if (string.IsNullOrWhiteSpace(vendor) || vendor.Trim().Equals("Private", StringComparison.OrdinalIgnoreCase))
         {
-            return DeviceKind.Unknown;
+            return kindLabel;
         }
 
         string name = ShortVendor(vendor);

@@ -536,6 +536,7 @@ public class DeviceNameTests
     [Theory]
     [InlineData("Espressif Inc.", "Espressif device")]
     [InlineData("Apple, Inc.", "Apple device")]
+    [InlineData("Intel Corporate", "Intel device")]
     [InlineData("Philips Lighting BV", "Philips Lighting device")]
     [InlineData("Sagemcom Broadband SAS", "Sagemcom Broadband device")]
     [InlineData("Samsung Electronics Co.,Ltd", "Samsung Electronics device")]
@@ -551,7 +552,19 @@ public class DeviceNameTests
     [InlineData(" ", "Unknown device")]
     [InlineData(null, "Unknown device")]
     public void A_device_without_a_hostname_is_named_after_its_manufacturer(string? vendor, string name) =>
-        Assert.Equal(name, DeviceName.WithoutHostname(vendor));
+        Assert.Equal(name, DeviceName.WithoutHostname(vendor, DeviceKind.Unknown));
+
+    [Fact]
+    public void Without_a_manufacturer_the_kind_is_its_name()
+    {
+        // As a phone that hides its MAC address.
+        var phone = new HostResult("192.168.1.10", "mDNS", DateTime.Now);
+        phone.ApplyDetail(new HostDetail("192.168.1.10", null, null, null, "phone"));
+        Assert.Equal("Phone", phone.NameWithoutHostname);
+        Assert.False(phone.Matches("unknown"));
+
+        Assert.Equal("This PC", new HostResult("192.168.1.11", "TCP", DateTime.Now) { IsThisPc = true }.NameWithoutHostname);
+    }
 
     [Fact]
     public void It_is_shown_and_found_but_never_taken_for_the_hostname()

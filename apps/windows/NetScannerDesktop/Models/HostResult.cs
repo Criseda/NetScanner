@@ -41,7 +41,7 @@ public sealed partial class HostResult : ObservableObject
 
     /// <summary>The engine's id for the kind of device; null when it cannot tell.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(KindGlyph), nameof(KindLabel), nameof(ShowKindIcon), nameof(ShowUnknownIcon), nameof(AllDetailsText))]
+    [NotifyPropertyChangedFor(nameof(KindGlyph), nameof(KindLabel), nameof(NameWithoutHostname), nameof(ShowKindIcon), nameof(ShowUnknownIcon), nameof(AllDetailsText))]
     private string? kind;
 
     /// <summary>One of this computer's own addresses.</summary>
@@ -63,7 +63,7 @@ public sealed partial class HostResult : ObservableObject
     public bool HasNoHostname => !HasHostname;
 
     /// <summary>Shown in the Name column instead of a missing hostname.</summary>
-    public string NameWithoutHostname => DeviceName.WithoutHostname(Vendor);
+    public string NameWithoutHostname => DeviceName.WithoutHostname(Vendor, KindLabel);
     public bool HasMacAddress => !string.IsNullOrEmpty(MacAddress);
     public bool HasVendor => !string.IsNullOrEmpty(Vendor);
 
