@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -13,7 +12,7 @@ namespace NetScannerDesktop.Services;
 
 /// <summary>What to ask <c>ns -s</c> for.</summary>
 /// <param name="UsePing">ICMP ping sweep (<c>--ping</c>) instead of TCP + multicast + ARP.</param>
-/// <param name="Resolve">Hostnames, MACs and vendors (<c>--resolve</c>); ignored by engines without it.</param>
+/// <param name="Resolve">Hostnames, MACs and vendors (<c>--resolve</c>).</param>
 public sealed record SubnetScanOptions(bool UsePing, bool Resolve);
 
 /// <summary>Outcome of <c>ns -s &lt;subnet&gt;</c>.</summary>
@@ -29,24 +28,9 @@ public sealed record PortScanResult(
     string RawLog,
     TimeSpan Elapsed);
 
-/// <summary>Optional engine features, read from <c>ns --help</c>.</summary>
-public sealed record EngineCapabilities(bool Json, bool Resolve)
-{
-    public static EngineCapabilities None { get; } = new(false, false);
-
-    public static EngineCapabilities FromHelp(string help) =>
-        new(help.Contains("--json", StringComparison.Ordinal), help.Contains("--resolve", StringComparison.Ordinal));
-}
-
 public interface INetScannerService
 {
-    /// <summary>Where ns.exe will be launched from (or "ns" for PATH).</summary>
-    string ResolveExePath();
-
     Task<string> GetVersionAsync(CancellationToken cancellationToken);
-
-    /// <summary>Features of the engine <see cref="ResolveExePath"/> picks.</summary>
-    Task<EngineCapabilities> GetCapabilitiesAsync(CancellationToken cancellationToken);
 
     Task<SubnetScanResult> ScanSubnetAsync(
         string cidr,
@@ -72,30 +56,21 @@ public interface INetScannerService
 /// Runs the ns engine as a child process and streams its output.
 /// The engine stays the single source of truth for scanning; this class
 /// only launches it, turns lines into events via
-/// <see cref="EngineOutputParser"/>, and supports cancellation. It asks
-/// for <c>--json</c> whenever the engine supports it, so scraping text is
-/// only the fallback for older engines.
+/// <see cref="EngineOutputParser"/>, and supports cancellation.
 /// </summary>
-public sealed class NetScannerService : INetScannerService
+/// <param name="enginePath">Only for tests.</param>
+public sealed class NetScannerService(string? enginePath = null) : INetScannerService
 {
-    private static readonly ConcurrentDictionary<(string Path, DateTime Written), EngineCapabilities> CapabilityCache = new();
-
     /// <summary>
-    /// The engine bundled with the app (MSBuild Content / MSIX package). It
-    /// is the only one the app runs: a new engine arrives with an app
-    /// update. Falls back to <c>ns</c> on PATH (e.g. <c>zig build</c> devs).
+    /// The engine the app was shipped with (MSBuild Content / MSIX package).
+    /// The app never runs another one, such as an <c>ns</c> on the PATH.
     /// </summary>
-    public string ResolveExePath()
-    {
-        string bundled = Path.GetFullPath(Path.Combine(
-            AppContext.BaseDirectory, "Assets", "Tools", "ns.exe"));
-        return File.Exists(bundled) ? bundled : "ns";
-    }
+    private readonly string enginePath = enginePath ?? Path.Combine(AppContext.BaseDirectory, "Assets", "Tools", "ns.exe");
 
     public async Task<string> GetVersionAsync(CancellationToken cancellationToken)
     {
         var log = new StringBuilder();
-        int exit = await RunEngineAsync(ResolveExePath(), ["--version"], line => log.AppendLine(line), line => log.AppendLine(line), cancellationToken);
+        int exit = await RunEngineAsync(["--version"], line => log.AppendLine(line), line => log.AppendLine(line), cancellationToken);
         string version = log.ToString().Trim();
         if (exit != 0 || string.IsNullOrWhiteSpace(version))
         {
@@ -103,35 +78,6 @@ public sealed class NetScannerService : INetScannerService
         }
 
         return version;
-    }
-
-    public async Task<EngineCapabilities> GetCapabilitiesAsync(CancellationToken cancellationToken) =>
-        await GetCapabilitiesAsync(ResolveExePath(), cancellationToken);
-
-    private static async Task<EngineCapabilities> GetCapabilitiesAsync(string exePath, CancellationToken cancellationToken)
-    {
-        (string, DateTime) key = (exePath, File.Exists(exePath) ? File.GetLastWriteTimeUtc(exePath) : default);
-        if (CapabilityCache.TryGetValue(key, out EngineCapabilities? cached))
-        {
-            return cached;
-        }
-
-        var help = new StringBuilder();
-        try
-        {
-            await RunEngineAsync(exePath, ["--help"], line => help.AppendLine(line), _ => { }, cancellationToken);
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch
-        {
-            // Missing or broken engine: scanning reports that properly.
-            return EngineCapabilities.None;
-        }
-
-        return CapabilityCache[key] = EngineCapabilities.FromHelp(help.ToString());
     }
 
     public async Task<SubnetScanResult> ScanSubnetAsync(
@@ -143,23 +89,15 @@ public sealed class NetScannerService : INetScannerService
         CancellationToken cancellationToken,
         IProgress<ScanProgress>? scanProgress = null)
     {
-        string exePath = ResolveExePath();
-        EngineCapabilities caps = await GetCapabilitiesAsync(exePath, cancellationToken);
-
-        var arguments = new List<string> { "-s", cidr };
+        var arguments = new List<string> { "-s", cidr, "--json" };
         if (options.UsePing)
         {
             arguments.Add("--ping");
         }
 
-        if (options.Resolve && caps.Resolve)
+        if (options.Resolve)
         {
             arguments.Add("--resolve");
-        }
-
-        if (caps.Json)
-        {
-            arguments.Add("--json");
         }
 
         var rawLog = new StringBuilder();
@@ -167,9 +105,6 @@ public sealed class NetScannerService : INetScannerService
         ScanSummary? summary = null;
         string? engineError = null;
         var started = Stopwatch.StartNew();
-
-        var stdoutParser = new EngineOutputParser(caps.Json, options.UsePing ? "Ping" : "TCP");
-        var stderrParser = new EngineOutputParser(json: false);
 
         void Handle(EngineEvent? e)
         {
@@ -195,11 +130,10 @@ public sealed class NetScannerService : INetScannerService
         }
 
         int exit = await RunEngineAsync(
-            exePath,
             arguments,
-            line => HandleStdout(line, stdoutParser, rawLog, logLine, Handle),
+            line => HandleStdout(line, rawLog, logLine, Handle),
             // Diagnostics only; errors are still recognised by their prefix.
-            line => { Append(rawLog, line); logLine?.Report(line); Handle(stderrParser.Parse(line) as EngineErrorEvent); },
+            line => { Append(rawLog, line); logLine?.Report(line); Handle(EngineOutputParser.Parse(line) as EngineErrorEvent); },
             cancellationToken);
 
         if (engineError is not null)
@@ -225,19 +159,11 @@ public sealed class NetScannerService : INetScannerService
         int? timeoutMs = null,
         IProgress<ScanProgress>? scanProgress = null)
     {
-        string exePath = ResolveExePath();
-        EngineCapabilities caps = await GetCapabilitiesAsync(exePath, cancellationToken);
-
-        var arguments = new List<string> { "-p", ipAddress, $"{startPort}-{endPort}" };
+        var arguments = new List<string> { "-p", ipAddress, $"{startPort}-{endPort}", "--json" };
         if (timeoutMs.HasValue)
         {
             arguments.Add("--timeout");
             arguments.Add(timeoutMs.Value.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        }
-
-        if (caps.Json)
-        {
-            arguments.Add("--json");
         }
 
         var rawLog = new StringBuilder();
@@ -245,9 +171,6 @@ public sealed class NetScannerService : INetScannerService
         bool finished = false;
         string? engineError = null;
         var started = Stopwatch.StartNew();
-
-        var stdoutParser = new EngineOutputParser(caps.Json);
-        var stderrParser = new EngineOutputParser(json: false);
 
         void AddPort(PortResult port)
         {
@@ -284,10 +207,9 @@ public sealed class NetScannerService : INetScannerService
         }
 
         int exit = await RunEngineAsync(
-            exePath,
             arguments,
-            line => HandleStdout(line, stdoutParser, rawLog, logLine, Handle),
-            line => { Append(rawLog, line); logLine?.Report(line); Handle(stderrParser.Parse(line) as EngineErrorEvent); },
+            line => HandleStdout(line, rawLog, logLine, Handle),
+            line => { Append(rawLog, line); logLine?.Report(line); Handle(EngineOutputParser.Parse(line) as EngineErrorEvent); },
             cancellationToken);
 
         if (engineError is not null)
@@ -309,9 +231,9 @@ public sealed class NetScannerService : INetScannerService
     /// ~100 per phase would bury the results in the log, and the bar shows them.
     /// </summary>
     private static void HandleStdout(
-        string line, EngineOutputParser parser, StringBuilder rawLog, IProgress<string>? logLine, Action<EngineEvent?> handle)
+        string line, StringBuilder rawLog, IProgress<string>? logLine, Action<EngineEvent?> handle)
     {
-        EngineEvent? e = parser.Parse(line);
+        EngineEvent? e = EngineOutputParser.Parse(line);
         if (e is not ProgressEvent)
         {
             Append(rawLog, line);
@@ -335,23 +257,21 @@ public sealed class NetScannerService : INetScannerService
     /// Cancelling kills the child process so scans stop immediately.
     /// Returns the process exit code.
     /// </summary>
-    private static async Task<int> RunEngineAsync(
-        string exePath,
+    private async Task<int> RunEngineAsync(
         IReadOnlyList<string> arguments,
         Action<string> onStdoutLine,
         Action<string> onStderrLine,
         CancellationToken cancellationToken)
     {
-        if (exePath != "ns" && !File.Exists(exePath))
+        if (!File.Exists(enginePath))
         {
             throw new FileNotFoundException(
-                $"ns.exe not found at {exePath}. Run Scripts/build-engine.ps1 to build it, " +
-                "or install ns on PATH.");
+                $"The scan engine is missing from the app. Expected it at {enginePath}. Reinstall NetScanner.");
         }
 
         var startInfo = new ProcessStartInfo
         {
-            FileName = exePath,
+            FileName = enginePath,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             UseShellExecute = false,
@@ -396,13 +316,12 @@ public sealed class NetScannerService : INetScannerService
         {
             if (!process.Start())
             {
-                throw new InvalidOperationException($"Could not start {exePath}.");
+                throw new InvalidOperationException("The scan engine could not be started.");
             }
         }
         catch (System.ComponentModel.Win32Exception ex)
         {
-            throw new FileNotFoundException(
-                $"Could not launch '{exePath}'. Run Scripts/build-engine.ps1 to build ns.exe.", ex);
+            throw new InvalidOperationException($"The scan engine could not be started. {ex.Message}", ex);
         }
 
         process.BeginOutputReadLine();

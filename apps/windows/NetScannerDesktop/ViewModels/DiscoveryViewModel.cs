@@ -185,10 +185,6 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
 
     partial void OnIdentifyDevicesChanged(bool value) => AppSettings.SetBool(AppSettings.DiscoveryResolve, value);
 
-    /// <summary>False when the engine in use predates <c>--resolve</c> (e.g. an old ns on PATH).</summary>
-    [ObservableProperty]
-    private bool canIdentifyDevices = true;
-
     [ObservableProperty]
     private string engineVersion = "…";
 
@@ -427,14 +423,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         OfferSubnet();
         StatusText = IdleStatus();
 
-        if (await ProbeEngineAsync() is not { } version)
-        {
-            EngineVersion = "missing";
-            return;
-        }
-
-        EngineVersion = version;
-        CanIdentifyDevices = (await Scanner.GetCapabilitiesAsync(CancellationToken.None)).Resolve;
+        EngineVersion = await ProbeEngineAsync() ?? "missing";
     }
 
     /// <summary>The networks as last looked at, to match saved port results to hosts.</summary>
@@ -488,7 +477,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         AppSettings.PushRecent(AppSettings.DiscoveryRecent, target);
         UpdateSuggestions(string.Empty);
 
-        var options = new SubnetScanOptions(UsePingFallback, IdentifyDevices && CanIdentifyDevices);
+        var options = new SubnetScanOptions(UsePingFallback, IdentifyDevices);
 
         // Created here on the UI thread: callbacks arrive on the UI thread.
         var hostProgress = Callbacks.Create<HostResult>(host =>

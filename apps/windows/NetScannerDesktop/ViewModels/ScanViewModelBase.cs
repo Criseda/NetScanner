@@ -64,8 +64,7 @@ public abstract partial class ScanViewModelBase : ObservableObject
 
     /// <summary>
     /// Latest engine progress event of the running scan; null before the
-    /// first one, and always with engines older than v1.5 (no events), when
-    /// the bar stays indeterminate.
+    /// first one, while the bar is indeterminate.
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsProgressIndeterminate), nameof(ProgressPercent))]
@@ -325,7 +324,7 @@ public abstract partial class ScanViewModelBase : ObservableObject
         catch (Exception ex)
         {
             IsEngineMissing = true;
-            ShowNotice($"Engine not found: {ex.Message}", InfoBarSeverity.Error);
+            ShowNotice(ex.Message, InfoBarSeverity.Error);
             return null;
         }
     }

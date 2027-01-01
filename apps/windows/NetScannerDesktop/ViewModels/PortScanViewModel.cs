@@ -118,7 +118,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
 
     /// <summary>
     /// NumberBox value; NaN (cleared box) is Auto: no <c>--timeout</c>, so
-    /// v1.5+ engines learn the wait from the host's answers.
+    /// the engine learns the wait from the host's answers.
     /// </summary>
     [ObservableProperty]
     private double timeoutMs = double.NaN;

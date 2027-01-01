@@ -91,8 +91,8 @@ project and register its layout:
 Add-AppxPackage -Register "NetScannerDesktop (Package)\bin\x64\Release\AppxManifest.xml"
 ```
 
-The app asks for `ns --json` output whenever the engine advertises it, and
-falls back to reading the text output of v1.1–v1.2 engines.
+The app only runs the engine it was built with, and reads its `--json`
+output. Without that engine it says so and does not scan.
 
 ## Develop
 

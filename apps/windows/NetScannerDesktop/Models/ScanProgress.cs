@@ -4,7 +4,7 @@ namespace NetScannerDesktop.Models;
 
 /// <summary>
 /// One <c>{"type":"progress","phase":...,"done":N,"total":M}</c> event
-/// (NetScanner v1.5.0+). Phases arrive in order: <c>ports</c> for
+/// Phases arrive in order: <c>ports</c> for
 /// <c>-p</c>; <c>sweep</c>, then <c>arp</c> (quiet hosts from the ARP
 /// table, TCP sweeps only) and <c>identify</c> (<c>--resolve</c>) for
 /// <c>-s</c>. Each phase counts from zero to its own total, so the bar

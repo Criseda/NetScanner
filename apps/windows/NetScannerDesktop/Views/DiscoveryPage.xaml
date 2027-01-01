@@ -154,7 +154,6 @@
                     <ToggleSwitch
                         MinWidth="0"
                         IsOn="{x:Bind ViewModel.IdentifyDevices, Mode=TwoWay}"
-                        IsEnabled="{x:Bind ViewModel.CanIdentifyDevices, Mode=OneWay}"
                         AutomationProperties.Name="Identify devices">
                         <!-- 10+20+10 by default; 6+20+6 matches the 32px boxes beside it. -->
                         <ToggleSwitch.Resources>
@@ -354,8 +353,8 @@
 
                         <!--
                             While scanning, the header underline becomes the progress bar:
-                            indeterminate until the engine's first progress event (engines
-                            before v1.5 send none), then the current phase's share done.
+                            indeterminate until the engine's first progress event,
+                            then the current phase's share done.
                         -->
                         <ProgressBar
                             VerticalAlignment="Bottom"
