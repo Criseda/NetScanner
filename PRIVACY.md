@@ -11,8 +11,10 @@ developer.
 
 The apps save their settings on your device. The Windows app also saves
 the networks and devices you scanned recently and the open ports it
-found, so that you can see them again. To delete these, choose
-**Settings > Clear history**. The last network and device you entered
+found, so that you can see them again. With the open ports it saves the
+MAC addresses of the device and of your router, to show them only on the
+network they belong to, and it forgets them after 90 days. To delete
+these, choose **Settings > Clear history**. The last network and device you entered
 stay filled in until you change them. Results leave the app only when you copy or
 export them.
 
@@ -41,4 +43,4 @@ every earlier version. Ask questions in
 [an issue](https://github.com/Criseda/NetScanner/issues). Issues are
 public, so leave out anything private.
 
-Last changed: 31 December 2026
+Last changed: 1 January 2027

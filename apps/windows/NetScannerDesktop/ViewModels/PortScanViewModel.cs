@@ -45,7 +45,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
         StatusText = "Enter a host to start.";
         VisiblePorts.CollectionChanged += (_, _) => NotifyEmptyStateChanged();
 
-        ScanHistoryService.HistoryCleared += () =>
+        ScanHistoryService.Shared.HistoryCleared += () =>
         {
             RefreshRecent();
             if (!IsScanning)
@@ -256,7 +256,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
 
         latestRequest++;
         ClearPorts();
-        string target = IpAddress.Trim();
+        string target = NetworkValidation.NormalizeIpv4(IpAddress) ?? IpAddress.Trim();
         resultTarget = target;
         resultOutcome = null;
         string range = $"{start}-{end}";
@@ -266,6 +266,8 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
         AppSettings.PushRecent(AppSettings.PortRecent, target);
         RefreshRecent();
 
+        using var route = new RouteWatch(target);
+        string? network = NetworkSnapshot.Read().PlaceOf(target).Network;
         var portProgress = Callbacks.Create<PortResult>(port =>
         {
             AddPort(port);
@@ -287,7 +289,15 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
                     ? $"No open ports on {target} ({range}, {total})."
                     : $"{PortCountTitle} on {target} ({range}, {total}).";
 
-                ScanHistoryService.Record(target, range, OpenPorts);
+                // Not when the computer changed networks meanwhile: the result
+                // could be from either. The router's MAC address may be known
+                // only before or after; that is no change.
+                HostPlace place = NetworkSnapshot.Read().PlaceOf(target);
+                place = place with { Network = place.Network ?? network };
+                if (!route.HasChanged && (network is null || network == place.Network))
+                {
+                    ScanHistoryService.Shared.Record(target, place, range, OpenPorts);
+                }
             },
             elapsed => CurrentProgress is { } at
                 ? $"Cancelled after {FormatElapsed(elapsed)} at {at.Text} of {range} — {PortCountTitle} found."
@@ -358,14 +368,14 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
     /// or resetting to an empty ready state if this IP has not been scanned yet.
     /// A running scan is left alone: looking at a result must not end it.
     /// </summary>
-    public void LoadTargetIp(string ip)
+    public void LoadTargetIp(string ip, string? macAddress = null)
     {
         if (string.IsNullOrWhiteSpace(ip))
         {
             return;
         }
 
-        string cleanIp = ip.Trim();
+        string cleanIp = NetworkValidation.NormalizeIpv4(ip) ?? ip.Trim();
         if (IsScanning)
         {
             if (cleanIp != resultTarget)
@@ -389,7 +399,9 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
         ClearPorts();
         ClearLog();
 
-        if (ScanHistoryService.TryGet(cleanIp, out var history) && history != null)
+        HostPlace place = NetworkSnapshot.Read().PlaceOf(cleanIp);
+        place = place with { Mac = macAddress ?? place.Mac };
+        if (ScanHistoryService.Shared.TryGet(cleanIp, place, out var history))
         {
             foreach (PortResult port in history.OpenPorts)
             {
@@ -442,7 +454,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
     /// "Scan ports" on a device: scans it with the default ports. Replaces a
     /// running scan, as on macOS. Gives way to a later request for another host.
     /// </summary>
-    public async Task ScanHostAsync(string ip)
+    public async Task ScanHostAsync(string ip, string? macAddress = null)
     {
         int request = ++latestRequest;
         if (string.IsNullOrWhiteSpace(IpAddress))
@@ -470,7 +482,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
             return;
         }
 
-        LoadTargetIp(ip);
+        LoadTargetIp(ip, macAddress);
         PortRange = RangeFromSettings;
         if (ScanCommand.CanExecute(null))
         {

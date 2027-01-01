@@ -151,7 +151,7 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
 
     private void OpenPortScan(HostResult host, bool scan)
     {
-        var request = new PortScanRequest(host.IpAddress, scan);
+        var request = new PortScanRequest(host.IpAddress, host.MacAddress, scan);
         if (PageHelpers.Shell is { } shell)
         {
             shell.NavigateToPortScan(request);

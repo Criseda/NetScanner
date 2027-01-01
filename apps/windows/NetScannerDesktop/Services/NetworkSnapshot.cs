@@ -1,0 +1,167 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Runtime.InteropServices;
+
+namespace NetScannerDesktop.Services;
+
+/// <summary>
+/// The networks this computer is on at one moment, to tell which network an
+/// address belongs to. The subnet alone does not say: a great many networks
+/// are 192.168.1.0/24. Together with the MAC address of the router it does.
+/// <para>
+/// Only reads what Windows already knows. Nothing is sent.
+/// </para>
+/// </summary>
+public sealed class NetworkSnapshot
+{
+    public static NetworkSnapshot Empty { get; } = new([]);
+
+    private readonly IReadOnlyList<Attachment> attachments;
+
+    private NetworkSnapshot(IReadOnlyList<Attachment> attachments) => this.attachments = attachments;
+
+    public static NetworkSnapshot Read() => new(LocalNetwork.Attachments());
+
+    /// <summary>
+    /// Where <paramref name="ip"/> is, seen from this computer. A host behind
+    /// the router counts to the router's network, which decides who has that
+    /// address.
+    /// </summary>
+    public HostPlace PlaceOf(string ip)
+    {
+        if (NetworkValidation.NormalizeIpv4(ip) is not { } address)
+        {
+            return default;
+        }
+
+        Route? route = Route.To(address);
+
+        // The route to this computer's own address is the loopback adapter.
+        string neighbor = route?.Router ?? address;
+        Attachment? via = attachments.FirstOrDefault(a => a.Address == address) ??
+            attachments.FirstOrDefault(a => a.AdapterIndex == route?.Adapter && LocalNetwork.Contains(a.Subnet.Cidr, neighbor));
+        if (via is null)
+        {
+            return new HostPlace(null, null, route);
+        }
+
+        string? network = via.Router is not null && Neighbor(via.AdapterIndex, via.Router) is { } mac
+            ? $"{via.Subnet.Cidr} {mac}"
+            : null;
+        return new HostPlace(network, neighbor == address ? Neighbor(via.AdapterIndex, address) : null, route);
+    }
+
+    /// <summary>The MAC address in Windows' neighbor table, as "00:11:22:33:44:55".</summary>
+    private static string? Neighbor(uint adapter, string ip)
+    {
+        // MIB_IPNET_ROW2: address family at 0, address at 4, adapter at 28,
+        // MAC address at 40, its length at 72, state at 76.
+        byte[] row = new byte[88];
+        row[0] = 2; // AF_INET
+        IPAddress.Parse(ip).TryWriteBytes(row.AsSpan(4), out _);
+        BitConverter.TryWriteBytes(row.AsSpan(28), adapter);
+        if (GetIpNetEntry2(row) != 0 ||
+            BitConverter.ToUInt32(row, 72) != 6 ||
+            BitConverter.ToUInt32(row, 76) <= NeighborIncomplete)
+        {
+            return null;
+        }
+
+        byte[] mac = row[40..46];
+        return mac.All(b => b == 0) ? null : string.Join(':', mac.Select(b => b.ToString("x2")));
+    }
+
+    /// <summary>NlnsIncomplete. It and NlnsUnreachable, below it, have no usable address.</summary>
+    private const uint NeighborIncomplete = 1;
+
+    [DllImport("iphlpapi.dll")]
+    private static extern uint GetIpNetEntry2([In, Out] byte[] row);
+}
+
+/// <summary>Where a host is, as far as known.</summary>
+/// <param name="Network">
+/// The network, as "192.168.1.0/24 00:11:22:33:44:55". Null when it cannot be
+/// recognised: it has no router, the router's MAC address is not known, or the
+/// way there is a VPN tunnel.
+/// </param>
+/// <param name="Mac">The host's own MAC address, on a network this computer is on.</param>
+/// <param name="Route">The way there; null without one.</param>
+public readonly record struct HostPlace(string? Network, string? Mac, Route? Route)
+{
+    /// <summary>
+    /// Whether both are on the same network, as far as known: one that cannot
+    /// be recognised is taken for the same while the way there is.
+    /// </summary>
+    public bool IsSameNetworkAs(HostPlace other) => Network is not null && other.Network is not null
+        ? Network == other.Network
+        : Route is not null && Route == other.Route;
+}
+
+/// <summary>
+/// How this computer reaches a host: through which adapter and router (null
+/// when directly), and with which address of its own. As long as it stays
+/// the same, the computer is still on the same network.
+/// </summary>
+public sealed record Route(uint Adapter, string? Router, string Source)
+{
+    /// <param name="ip">As <see cref="NetworkValidation.NormalizeIpv4"/> writes it.</param>
+    public static Route? To(string ip)
+    {
+        // SOCKADDR_INET: address family at 0, address at 4.
+        byte[] destination = new byte[28];
+        destination[0] = 2; // AF_INET
+        IPAddress.Parse(ip).TryWriteBytes(destination.AsSpan(4), out _);
+
+        // MIB_IPFORWARD_ROW2: adapter at 8, next hop (a SOCKADDR_INET) at 44.
+        byte[] row = new byte[104];
+        byte[] source = new byte[28];
+        if (GetBestRoute2(0, 0, null, destination, 0, row, source) != 0)
+        {
+            return null;
+        }
+
+        var router = new IPAddress(row.AsSpan(48, 4));
+        return new Route(
+            BitConverter.ToUInt32(row, 8),
+            router.Equals(IPAddress.Any) ? null : router.ToString(),
+            new IPAddress(source.AsSpan(4, 4)).ToString());
+    }
+
+    [DllImport("iphlpapi.dll")]
+    private static extern uint GetBestRoute2(
+        nint luid, uint adapter, byte[]? from, byte[] destination, uint options, [Out] byte[] route, [Out] byte[] source);
+}
+
+/// <summary>
+/// Notices when the way to a host changes, even if it changes back: results
+/// that arrived meanwhile could be from either network.
+/// </summary>
+public sealed class RouteWatch : IDisposable
+{
+    private readonly string ip;
+    private readonly Route? start;
+    private volatile bool changed;
+
+    public RouteWatch(string ip)
+    {
+        this.ip = ip;
+        start = Route.To(ip);
+        NetworkChange.NetworkAddressChanged += Check;
+    }
+
+    public bool HasChanged
+    {
+        get
+        {
+            Check(null, EventArgs.Empty);
+            return changed;
+        }
+    }
+
+    private void Check(object? sender, EventArgs e) => changed |= Route.To(ip) != start;
+
+    public void Dispose() => NetworkChange.NetworkAddressChanged -= Check;
+}
