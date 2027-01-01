@@ -14,7 +14,8 @@ namespace NetScannerDesktop.Views;
 /// What Discovery asks of the Port scan page: scan this host now, or only
 /// show what is known about it.
 /// </summary>
-public sealed record PortScanRequest(string IpAddress, bool Scan);
+/// <param name="MacAddress">As the scan found it, to not show another device's result; null when unknown.</param>
+public sealed record PortScanRequest(string IpAddress, string? MacAddress, bool Scan);
 
 /// <summary>
 /// Port scan page. The XAML binds to <see cref="ViewModel"/>; this file
@@ -65,13 +66,13 @@ public sealed partial class PortScanPage : Page, IResponsivePage
         {
             // A slow scan asks first, and a dialog needs the page on screen.
             await WhenLoadedAsync();
-            await ViewModel.ScanHostAsync(request.IpAddress);
+            await ViewModel.ScanHostAsync(request.IpAddress, request.MacAddress);
             return;
         }
 
-        if (e.Parameter is PortScanRequest { IpAddress: var ip })
+        if (e.Parameter is PortScanRequest host)
         {
-            ViewModel.LoadTargetIp(ip);
+            ViewModel.LoadTargetIp(host.IpAddress, host.MacAddress);
         }
 
         await ViewModel.LoadAsync();

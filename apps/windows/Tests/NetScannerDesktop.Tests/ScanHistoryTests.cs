@@ -226,6 +226,23 @@ public sealed class ScanHistoryTests : IDisposable
 
 public class NetworkSnapshotTests
 {
+    [Fact]
+    public void Networks_are_compared_by_name_and_else_by_the_way_there()
+    {
+        var route = new Route(3, null, "192.168.1.20");
+        var other = new Route(7, null, "192.168.1.33");
+        var home = new HostPlace("192.168.1.0/24 00:11:22:33:44:55", null, route);
+        var cafe = new HostPlace("192.168.1.0/24 66:77:88:99:aa:bb", null, route);
+        var unknown = new HostPlace(null, null, route);
+
+        Assert.True(home.IsSameNetworkAs(home with { Route = other, Mac = "aa:bb:cc:dd:ee:ff" })); // from cable to Wi-Fi
+        Assert.False(home.IsSameNetworkAs(cafe)); // the same addresses, also for this computer
+        Assert.True(unknown.IsSameNetworkAs(home)); // the router's MAC address became known
+        Assert.False(unknown.IsSameNetworkAs(home with { Route = other }));
+        Assert.False(unknown.IsSameNetworkAs(unknown with { Route = other }));
+        Assert.False(default(HostPlace).IsSameNetworkAs(default)); // no connection at all
+    }
+
     [Theory]
     [InlineData("192.168.1.0/24", "192.168.1.1", true)]
     [InlineData("192.168.1.0/24", "192.168.2.1", false)]

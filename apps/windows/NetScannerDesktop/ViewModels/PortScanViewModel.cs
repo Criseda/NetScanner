@@ -368,7 +368,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
     /// or resetting to an empty ready state if this IP has not been scanned yet.
     /// A running scan is left alone: looking at a result must not end it.
     /// </summary>
-    public void LoadTargetIp(string ip)
+    public void LoadTargetIp(string ip, string? macAddress = null)
     {
         if (string.IsNullOrWhiteSpace(ip))
         {
@@ -399,7 +399,9 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
         ClearPorts();
         ClearLog();
 
-        if (ScanHistoryService.Shared.TryGet(cleanIp, NetworkSnapshot.Read().PlaceOf(cleanIp), out var history))
+        HostPlace place = NetworkSnapshot.Read().PlaceOf(cleanIp);
+        place = place with { Mac = macAddress ?? place.Mac };
+        if (ScanHistoryService.Shared.TryGet(cleanIp, place, out var history))
         {
             foreach (PortResult port in history.OpenPorts)
             {
@@ -452,7 +454,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
     /// "Scan ports" on a device: scans it with the default ports. Replaces a
     /// running scan, as on macOS. Gives way to a later request for another host.
     /// </summary>
-    public async Task ScanHostAsync(string ip)
+    public async Task ScanHostAsync(string ip, string? macAddress = null)
     {
         int request = ++latestRequest;
         if (string.IsNullOrWhiteSpace(IpAddress))
@@ -480,7 +482,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
             return;
         }
 
-        LoadTargetIp(ip);
+        LoadTargetIp(ip, macAddress);
         PortRange = RangeFromSettings;
         if (ScanCommand.CanExecute(null))
         {

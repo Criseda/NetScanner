@@ -455,6 +455,15 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
     private void ShowSavedPorts(HostResult host)
     {
         HostPlace place = networks.PlaceOf(host.IpAddress);
+        HostPlace foundIn = host.FoundIn ?? place;
+        if (!foundIn.IsSameNetworkAs(place))
+        {
+            host.OpenPorts = null;
+            return;
+        }
+
+        // The router's MAC address may only be known after the sweep.
+        host.FoundIn = foundIn.Network is null ? place : foundIn;
         place = place with { Mac = host.MacAddress ?? place.Mac };
         host.OpenPorts = ScanHistoryService.Shared.TryGet(host.IpAddress, place, out var saved) ? saved.OpenPorts : null;
     }
