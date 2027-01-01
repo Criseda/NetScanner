@@ -18,8 +18,12 @@ namespace NetScannerDesktop.Services;
 /// <param name="IsVirtual">Whether the adapter is software, as those of Hyper-V, WSL and VMware.</param>
 public sealed record LocalSubnet(string Cidr, string AdapterName, bool IsPrimary = false, bool IsVirtual = false);
 
-/// <summary>One of this computer's addresses, with the adapter and router it uses there.</summary>
-internal sealed record Attachment(LocalSubnet Subnet, uint AdapterIndex, string Address, string? Router);
+/// <summary>
+/// One of this computer's addresses, with the adapter and router it uses
+/// there, and how good that adapter's default route is, if it has one.
+/// </summary>
+internal sealed record Attachment(
+    LocalSubnet Subnet, uint AdapterIndex, string Address, string? Router, uint? DefaultRouteMetric);
 
 /// <summary>
 /// One entry in the subnet box dropdown: a local network (labelled with its
@@ -42,7 +46,8 @@ public static class LocalNetwork
     /// <see cref="InOrder"/>). Skips loopback, link-local and VPN tunnels,
     /// which have no neighbors to discover.
     /// </summary>
-    public static List<LocalSubnet> GetLocalSubnets() => InOrder(Attachments().Select(a => a.Subnet));
+    public static List<LocalSubnet> GetLocalSubnets() =>
+        InOrder(MarkPrimary(Attachments().Select(a => (a.Subnet, a.DefaultRouteMetric)).ToList()));
 
     /// <summary>
     /// The same networks as this computer is connected to them, in no order.
@@ -51,7 +56,7 @@ public static class LocalNetwork
     internal static List<Attachment> Attachments()
     {
         var found = new List<Attachment>();
-        uint? defaultRoute = DefaultRouteInterface();
+        Dictionary<uint, uint> defaultRoutes = DefaultRouteMetrics();
 
         foreach (NetworkInterface adapter in NetworkInterface.GetAllNetworkInterfaces())
         {
@@ -91,8 +96,9 @@ public static class LocalNetwork
 
                     string cidr = $"{NetworkAddress(address.Address, address.IPv4Mask)}/{prefix}";
                     found.Add(new Attachment(
-                        new LocalSubnet(cidr, adapter.Name, index == defaultRoute, isVirtual),
-                        index, address.Address.ToString(), RouterOn(cidr, properties)));
+                        new LocalSubnet(cidr, adapter.Name, IsVirtual: isVirtual),
+                        index, address.Address.ToString(), RouterOn(cidr, properties),
+                        defaultRoutes.TryGetValue(index, out uint metric) ? metric : null));
                 }
             }
             catch (NetworkInformationException)
@@ -102,6 +108,17 @@ public static class LocalNetwork
         }
 
         return found;
+    }
+
+    /// <summary>
+    /// Marks the network with the best default route, which is the one with
+    /// the lowest metric. Called with the networks that are listed: a VPN that
+    /// takes all traffic has the best route of all, but is not one of them.
+    /// </summary>
+    internal static IEnumerable<LocalSubnet> MarkPrimary(IReadOnlyCollection<(LocalSubnet Subnet, uint? Metric)> networks)
+    {
+        uint? best = networks.Min(n => n.Metric);
+        return networks.Select(n => n.Subnet with { IsPrimary = best is not null && n.Metric == best });
     }
 
     /// <summary>With several routers, always the same one: a network is recognised by it.</summary>
@@ -127,12 +144,21 @@ public static class LocalNetwork
         .ToList();
 
     /// <summary>
-    /// Whether the subnet of the last session is still a good start. One the
-    /// user typed is. One of this computer's own networks is only while the
-    /// computer is on it: after that, the same scan would find nothing.
+    /// The subnet to offer for the next scan. That of the last session, if the
+    /// user typed it. If it was one of this computer's own networks, only while
+    /// the computer is on it: after that, the same scan would find nothing.
+    /// Otherwise the likeliest network, or <paramref name="current"/> while
+    /// the computer is on none.
     /// </summary>
-    internal static bool KeepsSavedSubnet(string saved, bool wasAttached, IReadOnlyList<LocalSubnet> networks) =>
-        !string.IsNullOrWhiteSpace(saved) && (!wasAttached || IsAttached(saved, networks));
+    internal static string SubnetToOffer(string saved, bool wasAttached, IReadOnlyList<LocalSubnet> networks, string current = "")
+    {
+        if (!string.IsNullOrWhiteSpace(saved) && (!wasAttached || IsAttached(saved, networks)))
+        {
+            return saved;
+        }
+
+        return networks.Count > 0 ? networks[0].Cidr : current.Length > 0 ? current : saved;
+    }
 
     /// <summary>
     /// Whether <paramref name="cidr"/> is exactly one of these networks, also
@@ -195,39 +221,38 @@ public static class LocalNetwork
     private const NetworkInterfaceType VirtualTunnel = (NetworkInterfaceType)53;
 
     /// <summary>
-    /// The adapter with the best default route, or null without one. Several
-    /// can have one: Wi-Fi next to a cable, or a VPN that keeps its own as a
-    /// spare. Windows uses the one with the lowest metric.
+    /// The adapters with a default route, and its metric. Several can have
+    /// one: Wi-Fi next to a cable, or a VPN. Windows uses the lowest metric.
     /// </summary>
-    private static uint? DefaultRouteInterface()
+    private static Dictionary<uint, uint> DefaultRouteMetrics()
     {
         uint size = 0;
         GetIpForwardTable(null, ref size, false);
         byte[] table = new byte[size + 10 * RouteSize]; // room for routes added in between
         size = (uint)table.Length;
+        var metrics = new Dictionary<uint, uint>();
         if (GetIpForwardTable(table, ref size, false) != 0)
         {
-            return null;
+            return metrics;
         }
 
-        uint? best = null;
-        uint bestMetric = uint.MaxValue;
         uint count = BitConverter.ToUInt32(table, 0);
         for (int i = 0; i < count; i++)
         {
             // MIB_IPFORWARDROW: destination, mask, ..., adapter at 16, metric
             // (the route's and the adapter's together) at 36.
             int row = 4 + i * RouteSize;
-            bool isDefault = BitConverter.ToUInt64(table, row) == 0;
-            uint metric = BitConverter.ToUInt32(table, row + 36);
-            if (isDefault && metric < bestMetric)
+            if (BitConverter.ToUInt64(table, row) != 0)
             {
-                best = BitConverter.ToUInt32(table, row + 16);
-                bestMetric = metric;
+                continue; // not a default route
             }
+
+            uint adapter = BitConverter.ToUInt32(table, row + 16);
+            uint metric = BitConverter.ToUInt32(table, row + 36);
+            metrics[adapter] = metrics.TryGetValue(adapter, out uint other) ? Math.Min(metric, other) : metric;
         }
 
-        return best;
+        return metrics;
     }
 
     /// <summary>An adapter that cannot be read counts as an ordinary one.</summary>

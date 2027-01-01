@@ -256,6 +256,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
             return;
         }
 
+        latestRequest++;
         ClearPorts();
         string target = IpAddress.Trim();
         resultTarget = target;
@@ -387,6 +388,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
             return;
         }
 
+        latestRequest++;
         if (!IsEngineMissing)
         {
             HideNotice();
@@ -427,20 +429,30 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
         AppSettings.GetString(AppSettings.DefaultPortRange, DefaultPortRange);
 
     /// <summary>
+    /// Counts the hosts asked for, so that <see cref="ScanHostAsync"/> can
+    /// tell whether it still is the latest after a wait.
+    /// </summary>
+    private int latestRequest;
+
+    /// <summary>
     /// "Scan ports" on a device: scans it with the default ports. Replaces a
-    /// running scan, as on macOS.
+    /// running scan, as on macOS. Gives way to a later request for another host.
     /// </summary>
     public async Task ScanHostAsync(string ip)
     {
+        int request = ++latestRequest;
         IpAddress = ip.Trim(); // LoadAsync restores the last host into an empty box
         await LoadAsync();
 
-        // A loop, as another request may have started its scan meanwhile.
-        // The last one wins.
-        while (ScanCommand.IsRunning)
+        while (request == latestRequest && ScanCommand.IsRunning)
         {
             CancelCommand.Execute(null);
             await ScanCommand.ExecutionTask!;
+        }
+
+        if (request != latestRequest)
+        {
+            return;
         }
 
         LoadTargetIp(ip);

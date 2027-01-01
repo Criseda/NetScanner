@@ -351,12 +351,15 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
     /// it, it follows the computer to another network; once the user changes
     /// it or scans it, it is theirs and stays.
     /// </summary>
-    private string? suggestedSubnet;
+    private string? offeredSubnet;
 
-    private void SuggestSubnet(string fallback)
+    private void OfferSubnet()
     {
-        suggestedSubnet = localSubnets.Count > 0 ? localSubnets[0].Cidr : fallback;
-        Subnet = suggestedSubnet;
+        offeredSubnet = LocalNetwork.SubnetToOffer(
+            AppSettings.GetString(AppSettings.DiscoverySubnet),
+            AppSettings.GetBool(AppSettings.DiscoverySubnetAttached),
+            localSubnets, Subnet);
+        Subnet = offeredSubnet;
     }
 
     /// <summary>
@@ -388,9 +391,9 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
 
         localSubnets = current;
         UpdateSuggestions(suggestionFilter);
-        if (Subnet == suggestedSubnet)
+        if (Subnet == offeredSubnet)
         {
-            SuggestSubnet(Subnet);
+            OfferSubnet();
         }
     }
 
@@ -416,19 +419,10 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         FollowNetworkChanges();
         UpdateSuggestions(string.Empty);
 
-        // Restore last session: saved subnet wins while it is usable, else first local net.
+        // Restore last session.
         UsePingFallback = AppSettings.GetBool(AppSettings.DiscoveryUsePing);
         IdentifyDevices = AppSettings.GetBool(AppSettings.DiscoveryResolve, true);
-        string saved = AppSettings.GetString(AppSettings.DiscoverySubnet);
-        if (LocalNetwork.KeepsSavedSubnet(saved, AppSettings.GetBool(AppSettings.DiscoverySubnetAttached), localSubnets))
-        {
-            Subnet = saved;
-        }
-        else
-        {
-            SuggestSubnet(fallback: saved);
-        }
-
+        OfferSubnet();
         StatusText = IdleStatus();
 
         if (await ProbeEngineAsync() is not { } version)
@@ -485,7 +479,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         ClearHosts();
         networks = NetworkSnapshot.Read();
         lastScan = null;
-        suggestedSubnet = null;
+        offeredSubnet = null;
         AppSettings.SetString(AppSettings.DiscoverySubnet, target);
         AppSettings.SetBool(AppSettings.DiscoverySubnetAttached, LocalNetwork.IsAttached(target, localSubnets));
         AppSettings.PushRecent(AppSettings.DiscoveryRecent, target);
