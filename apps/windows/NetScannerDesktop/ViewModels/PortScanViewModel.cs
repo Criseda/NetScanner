@@ -245,12 +245,10 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
             return;
         }
 
-        // Progress, time left and Cancel already cover a normal scan, even
-        // all 65,535 ports. Only a fixed timeout can make one really slow.
         int? timeout = TimeoutArgument;
-        if (ScanEstimate.SlowPortScanWarning(end - start + 1, timeout) is { } warning &&
-            ConfirmLargeScanAsync is not null &&
-            !await ConfirmLargeScanAsync(warning))
+        bool confirmed = slowScanConfirmed;
+        slowScanConfirmed = false;
+        if (!confirmed && !await ConfirmSlowScanAsync(PortRange))
         {
             StatusText = "Slow scan not started.";
             return;
@@ -417,6 +415,20 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
         NotifyEmptyStateChanged();
     }
 
+    /// <summary>
+    /// Asks before a really slow scan; true to go ahead. Progress, time left
+    /// and Cancel already cover a normal one, even of all 65,535 ports. Only a
+    /// fixed timeout can make one that slow.
+    /// </summary>
+    private async Task<bool> ConfirmSlowScanAsync(string range) =>
+        ConfirmLargeScanAsync is null ||
+        !NetworkValidation.TryParsePortRange(range, out int start, out int end, out _) ||
+        ScanEstimate.SlowPortScanWarning(end - start + 1, TimeoutArgument) is not { } warning ||
+        await ConfirmLargeScanAsync(warning);
+
+    /// <summary>The next scan was already agreed to, before it replaced another.</summary>
+    private bool slowScanConfirmed;
+
     private static string RangeFromSettings =>
         AppSettings.GetString(AppSettings.DefaultPortRange, DefaultPortRange);
 
@@ -433,8 +445,19 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
     public async Task ScanHostAsync(string ip)
     {
         int request = ++latestRequest;
-        IpAddress = ip.Trim(); // LoadAsync restores the last host into an empty box
+        if (string.IsNullOrWhiteSpace(IpAddress))
+        {
+            IpAddress = ip.Trim(); // LoadAsync restores the last host into an empty box
+        }
+
         await LoadAsync();
+
+        // Ask first: a scan that is stopped for this one cannot be resumed.
+        bool replaces = request == latestRequest && ScanCommand.IsRunning;
+        if (replaces && !await ConfirmSlowScanAsync(RangeFromSettings))
+        {
+            return;
+        }
 
         while (request == latestRequest && ScanCommand.IsRunning)
         {
@@ -451,6 +474,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
         PortRange = RangeFromSettings;
         if (ScanCommand.CanExecute(null))
         {
+            slowScanConfirmed = replaces;
             await ScanCommand.ExecuteAsync(null);
         }
     }
