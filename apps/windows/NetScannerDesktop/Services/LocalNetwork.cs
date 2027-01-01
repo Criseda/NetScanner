@@ -97,13 +97,19 @@ public static class LocalNetwork
 
     /// <summary>
     /// Marks the network with the best default route, which is the one with
-    /// the lowest metric. Called with the networks that are listed: a VPN that
-    /// takes all traffic has the best route of all, but is not one of them.
+    /// the lowest metric. A virtual adapter only counts when no real one has a
+    /// default route: it can be Hyper-V's external switch, which takes over
+    /// from the real adapter, but also a VPN that looks like Ethernet and takes
+    /// all traffic.
     /// </summary>
     internal static IEnumerable<LocalSubnet> MarkPrimary(IReadOnlyCollection<(LocalSubnet Subnet, uint? Metric)> networks)
     {
-        uint? best = networks.Min(n => n.Metric);
-        return networks.Select(n => n.Subnet with { IsPrimary = best is not null && n.Metric == best });
+        bool isVirtual = !networks.Any(n => n.Metric is not null && !n.Subnet.IsVirtual);
+        uint? best = networks.Where(n => n.Subnet.IsVirtual == isVirtual).Min(n => n.Metric);
+        return networks.Select(n => n.Subnet with
+        {
+            IsPrimary = best is not null && n.Metric == best && n.Subnet.IsVirtual == isVirtual,
+        });
     }
 
     /// <summary>
