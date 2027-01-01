@@ -212,5 +212,6 @@ public static class AppSettings
     public const string MigratedAutoTimeout = "defaults.migratedAutoTimeout";
 
     public const string AppTheme = "app.theme"; // 0=default, 1=light, 2=dark
+    public const string WindowPlacement = "app.windowPlacement";
     public const string SeenTeachingTip = "app.seenTeachingTip";
 }

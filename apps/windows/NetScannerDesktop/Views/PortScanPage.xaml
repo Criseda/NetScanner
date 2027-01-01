@@ -451,32 +451,34 @@
                                 </DataTemplate>
                             </ListView.ItemTemplate>
                         </ListView>
-
-                        <StackPanel
-                            Grid.Row="1"
-                            Visibility="{x:Bind ViewModel.ShowEmptyState, Mode=OneWay}"
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Center"
-                            Margin="0,24"
-                            Spacing="8">
-                            <FontIcon
-                                Glyph="{x:Bind ViewModel.EmptyStateGlyph, Mode=OneWay}"
-                                FontSize="32"
-                                Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-                            <TextBlock
-                                Text="{x:Bind ViewModel.EmptyStateTitle, Mode=OneWay}"
-                                Style="{StaticResource SubtitleTextBlockStyle}"
-                                HorizontalAlignment="Center" />
-                            <TextBlock
-                                Text="{x:Bind ViewModel.EmptyStateMessage, Mode=OneWay}"
-                                Style="{StaticResource BodyTextBlockStyle}"
-                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                TextAlignment="Center"
-                                MaxWidth="340"
-                                TextWrapping="Wrap" />
-                        </StackPanel>
                     </Grid>
                 </ScrollViewer>
+
+                <!-- Beside the table, not in it: in a small window the table is wider than what shows. -->
+                <StackPanel
+                    Grid.Row="1"
+                    Visibility="{x:Bind ViewModel.ShowEmptyState, Mode=OneWay}"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Margin="{x:Bind local:PageHelpers.EmptyStateMargin(ViewModel.ShowHeadings), Mode=OneWay}"
+                    Spacing="8">
+                    <FontIcon
+                        x:Name="EmptyStateIcon"
+                        Glyph="{x:Bind ViewModel.EmptyStateGlyph, Mode=OneWay}"
+                        FontSize="32"
+                        Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                    <TextBlock
+                        Text="{x:Bind ViewModel.EmptyStateTitle, Mode=OneWay}"
+                        Style="{StaticResource SubtitleTextBlockStyle}"
+                        HorizontalAlignment="Center" />
+                    <TextBlock
+                        Text="{x:Bind ViewModel.EmptyStateMessage, Mode=OneWay}"
+                        Style="{StaticResource BodyTextBlockStyle}"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        TextAlignment="Center"
+                        MaxWidth="480"
+                        TextWrapping="Wrap" />
+                </StackPanel>
             </Grid>
         </Border>
 

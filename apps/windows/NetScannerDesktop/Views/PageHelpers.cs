@@ -214,6 +214,13 @@ internal static class PageHelpers
     public static void ApplyPagePadding(bool wide, Grid rootGrid) =>
         rootGrid.Padding = wide ? new Thickness(24, 12, 24, 20) : new Thickness(16, 8, 16, 16);
 
+    /// <summary>In the smallest window, the icon of an empty list gives its room to the text.</summary>
+    public static void HideWhenShort(FrameworkElement list, UIElement icon) =>
+        list.SizeChanged += (_, e) => icon.Visibility = e.NewSize.Height < 150 ? Visibility.Collapsed : Visibility.Visible;
+
+    /// <summary>Keeps the message of an empty list below the headings, when those show.</summary>
+    public static Thickness EmptyStateMargin(bool showHeadings) => new(8, showHeadings ? 36 : 0, 8, 0);
+
     /// <summary>
     /// Keep a results table exactly as wide as its horizontal scroller, but
     /// never narrower than <paramref name="minWidth"/>: star columns share

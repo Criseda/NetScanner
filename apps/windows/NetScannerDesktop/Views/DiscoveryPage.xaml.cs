@@ -30,6 +30,7 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
         InitializeComponent();
         Loaded += (_, _) => ApplyLayoutMode();
         PageHelpers.FitTableToViewport(HostsTableScroller, HostsTable, HostsTableMinWidth);
+        PageHelpers.HideWhenShort(HostsTableScroller, EmptyStateIcon);
         ViewModel.ConfirmLargeScanAsync = message => PageHelpers.ConfirmLargeScanAsync(XamlRoot, message);
         ViewModel.SaveFileAsync = PageHelpers.SaveFileAsync;
         PageHelpers.FilterWhileTyping(SubnetBox, ViewModel.UpdateSuggestions);

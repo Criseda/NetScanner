@@ -35,6 +35,7 @@ public sealed partial class PortScanPage : Page, IResponsivePage
         InitializeComponent();
         Loaded += (_, _) => ApplyLayoutMode();
         PageHelpers.FitTableToViewport(PortsTableScroller, PortsTable, PortsTableMinWidth);
+        PageHelpers.HideWhenShort(PortsTableScroller, EmptyStateIcon);
         ViewModel.ConfirmLargeScanAsync = message => PageHelpers.ConfirmLargeScanAsync(XamlRoot, message, "Slow scan");
         ViewModel.SaveFileAsync = PageHelpers.SaveFileAsync;
         PageHelpers.FilterWhileTyping(IpBox, ViewModel.UpdateSuggestions);
