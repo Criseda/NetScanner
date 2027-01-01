@@ -89,7 +89,16 @@ public sealed class NetworkSnapshot
 /// </param>
 /// <param name="Mac">The host's own MAC address, on a network this computer is on.</param>
 /// <param name="Route">The way there; null without one.</param>
-public readonly record struct HostPlace(string? Network, string? Mac, Route? Route);
+public readonly record struct HostPlace(string? Network, string? Mac, Route? Route)
+{
+    /// <summary>
+    /// Whether both are on the same network, as far as known: one that cannot
+    /// be recognised is taken for the same while the way there is.
+    /// </summary>
+    public bool IsSameNetworkAs(HostPlace other) => Network is not null && other.Network is not null
+        ? Network == other.Network
+        : Route is not null && Route == other.Route;
+}
 
 /// <summary>
 /// How this computer reaches a host: through which adapter and router (null

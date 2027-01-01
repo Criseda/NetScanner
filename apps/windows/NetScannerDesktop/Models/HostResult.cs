@@ -21,6 +21,12 @@ public sealed partial class HostResult : ObservableObject
 
     public string FoundAtShort => FoundAt.ToString("T");
 
+    /// <summary>
+    /// Where the host was when it was found. Once the computer is on another
+    /// network, the same address is another device.
+    /// </summary>
+    public HostPlace? FoundIn { get; set; }
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(DetailsLine), nameof(DisplayName), nameof(HasHostname), nameof(AllDetailsText))]
     private string? hostname;

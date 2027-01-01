@@ -245,12 +245,10 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
             return;
         }
 
-        // Progress, time left and Cancel already cover a normal scan, even
-        // all 65,535 ports. Only a fixed timeout can make one really slow.
         int? timeout = TimeoutArgument;
-        if (ScanEstimate.SlowPortScanWarning(end - start + 1, timeout) is { } warning &&
-            ConfirmLargeScanAsync is not null &&
-            !await ConfirmLargeScanAsync(warning))
+        bool confirmed = slowScanConfirmed;
+        slowScanConfirmed = false;
+        if (!confirmed && !await ConfirmSlowScanAsync(PortRange))
         {
             StatusText = "Slow scan not started.";
             return;
@@ -370,7 +368,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
     /// or resetting to an empty ready state if this IP has not been scanned yet.
     /// A running scan is left alone: looking at a result must not end it.
     /// </summary>
-    public void LoadTargetIp(string ip)
+    public void LoadTargetIp(string ip, string? macAddress = null)
     {
         if (string.IsNullOrWhiteSpace(ip))
         {
@@ -401,7 +399,9 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
         ClearPorts();
         ClearLog();
 
-        if (ScanHistoryService.Shared.TryGet(cleanIp, NetworkSnapshot.Read().PlaceOf(cleanIp), out var history))
+        HostPlace place = NetworkSnapshot.Read().PlaceOf(cleanIp);
+        place = place with { Mac = macAddress ?? place.Mac };
+        if (ScanHistoryService.Shared.TryGet(cleanIp, place, out var history))
         {
             foreach (PortResult port in history.OpenPorts)
             {
@@ -427,6 +427,20 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
         NotifyEmptyStateChanged();
     }
 
+    /// <summary>
+    /// Asks before a really slow scan; true to go ahead. Progress, time left
+    /// and Cancel already cover a normal one, even of all 65,535 ports. Only a
+    /// fixed timeout can make one that slow.
+    /// </summary>
+    private async Task<bool> ConfirmSlowScanAsync(string range) =>
+        ConfirmLargeScanAsync is null ||
+        !NetworkValidation.TryParsePortRange(range, out int start, out int end, out _) ||
+        ScanEstimate.SlowPortScanWarning(end - start + 1, TimeoutArgument) is not { } warning ||
+        await ConfirmLargeScanAsync(warning);
+
+    /// <summary>The next scan was already agreed to, before it replaced another.</summary>
+    private bool slowScanConfirmed;
+
     private static string RangeFromSettings =>
         AppSettings.GetString(AppSettings.DefaultPortRange, DefaultPortRange);
 
@@ -440,11 +454,22 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
     /// "Scan ports" on a device: scans it with the default ports. Replaces a
     /// running scan, as on macOS. Gives way to a later request for another host.
     /// </summary>
-    public async Task ScanHostAsync(string ip)
+    public async Task ScanHostAsync(string ip, string? macAddress = null)
     {
         int request = ++latestRequest;
-        IpAddress = ip.Trim(); // LoadAsync restores the last host into an empty box
+        if (string.IsNullOrWhiteSpace(IpAddress))
+        {
+            IpAddress = ip.Trim(); // LoadAsync restores the last host into an empty box
+        }
+
         await LoadAsync();
+
+        // Ask first: a scan that is stopped for this one cannot be resumed.
+        bool replaces = request == latestRequest && ScanCommand.IsRunning;
+        if (replaces && !await ConfirmSlowScanAsync(RangeFromSettings))
+        {
+            return;
+        }
 
         while (request == latestRequest && ScanCommand.IsRunning)
         {
@@ -457,10 +482,11 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
             return;
         }
 
-        LoadTargetIp(ip);
+        LoadTargetIp(ip, macAddress);
         PortRange = RangeFromSettings;
         if (ScanCommand.CanExecute(null))
         {
+            slowScanConfirmed = replaces;
             await ScanCommand.ExecuteAsync(null);
         }
     }
