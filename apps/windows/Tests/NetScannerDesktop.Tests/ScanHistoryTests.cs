@@ -142,6 +142,17 @@ public sealed class ScanHistoryTests : IDisposable
     }
 
     [Fact]
+    public void A_result_from_another_route_does_not_hide_the_one_of_this_network()
+    {
+        ScanHistoryService history = Launch();
+        Record(history, Home, port: 80);
+        history.Record(Router, At(null, null, new Route(9, null, "10.8.0.2")), "1-1024", [new PortResult(443)]); // over a VPN
+
+        Assert.True(history.TryGet(Router, At(Home, null), out HostPortHistory? entry));
+        Assert.Equal(80, entry.OpenPorts.Single().Port);
+    }
+
+    [Fact]
     public void An_address_with_leading_zeros_is_the_same_host()
     {
         ScanHistoryService history = Launch();

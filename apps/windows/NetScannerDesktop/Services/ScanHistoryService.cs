@@ -45,7 +45,13 @@ public sealed class ScanHistoryService
     /// <summary>Older results are forgotten: they say little about the device now.</summary>
     internal static readonly TimeSpan MaxAge = TimeSpan.FromDays(90);
 
-    public static ScanHistoryService Shared { get; } = CreateShared();
+    private static readonly Lazy<ScanHistoryService> LazyShared = new(CreateShared);
+
+    /// <summary>
+    /// The app's own history. Only opened when asked for: the tests use this
+    /// class too, and must not touch the results of whoever runs them.
+    /// </summary>
+    public static ScanHistoryService Shared => LazyShared.Value;
 
     private readonly Dictionary<(string? Network, string Ip), HostPortHistory> history = new();
     private readonly object sync = new();
@@ -118,11 +124,16 @@ public sealed class ScanHistoryService
         {
             // One without a network is the newer one (see Record). It also
             // counts once the network has been recognised after all.
-            if (history.TryGetValue((null, cleanIp), out HostPortHistory? found)
-                    ? place.Route is not null && found.Route == place.Route
-                    : place.Network is not null && history.TryGetValue((place.Network, cleanIp), out found))
+            bool isFound = history.TryGetValue((null, cleanIp), out HostPortHistory? found) &&
+                place.Route is not null && found.Route == place.Route;
+            if (!isFound && place.Network is not null)
             {
-                entry = IsExpired(found!) || AreDifferent(found!.MacAddress, place.Mac) ? null : found;
+                isFound = history.TryGetValue((place.Network, cleanIp), out found);
+            }
+
+            if (isFound && !IsExpired(found!) && !AreDifferent(found!.MacAddress, place.Mac))
+            {
+                entry = found;
             }
         }
 
