@@ -37,7 +37,8 @@ public sealed partial class PortScanPage : Page, IResponsivePage
         PageHelpers.FitTableToViewport(PortsTableScroller, PortsTable, PortsTableMinWidth);
         ViewModel.ConfirmLargeScanAsync = message => PageHelpers.ConfirmLargeScanAsync(XamlRoot, message, "Slow scan");
         ViewModel.SaveFileAsync = PageHelpers.SaveFileAsync;
-        PageHelpers.KeepText(IpBox, accepted: ip => ViewModel.LoadTargetIp(ip));
+        PageHelpers.FilterWhileTyping(IpBox, ViewModel.UpdateSuggestions);
+        PageHelpers.KeepText(IpBox, accepted: ViewModel.LoadSuggestion);
         ViewModel.Announce = message => Announcer.Say(StatusLine, message);
 
         // Page is cached; keep the badge live while a scan runs in the background.
@@ -103,15 +104,12 @@ public sealed partial class PortScanPage : Page, IResponsivePage
 
     // Host box -----------------------------------------------------------------
 
-    private void IpBox_GotFocus(object sender, RoutedEventArgs e) =>
-        IpBox.IsSuggestionListOpen = ViewModel.RecentIps.Count > 0;
-
     private void IpBox_QuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
     {
         // Not already when the arrow keys pass it: Esc could not undo that.
-        if (args.ChosenSuggestion is string ip)
+        if (args.ChosenSuggestion is HostSuggestion host)
         {
-            ViewModel.LoadTargetIp(ip);
+            ViewModel.LoadSuggestion(host.IpAddress);
         }
         else
         {

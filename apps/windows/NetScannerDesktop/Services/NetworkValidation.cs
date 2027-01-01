@@ -75,6 +75,7 @@ public static class NetworkValidation
         return (1L << (32 - prefix)) - 2;
     }
 
+    /// <summary>Reads "1-1024", or "80" for a single port.</summary>
     public static bool TryParsePortRange(string? text, out int start, out int end, out string error)
     {
         start = 0;
@@ -83,16 +84,16 @@ public static class NetworkValidation
 
         if (string.IsNullOrWhiteSpace(text))
         {
-            error = "Enter a port range like 1-1024.";
+            error = "Enter a port or a range, like 80 or 1-1024.";
             return false;
         }
 
         string[] parts = text.Trim().Split('-');
-        if (parts.Length != 2 ||
+        if (parts.Length > 2 ||
             !int.TryParse(parts[0].Trim(), out start) ||
-            !int.TryParse(parts[1].Trim(), out end))
+            !int.TryParse(parts[^1].Trim(), out end))
         {
-            error = "Use the form start-end, e.g. 1-1024.";
+            error = "Use a port or a range, like 80 or 1-1024.";
             return false;
         }
 
@@ -110,6 +111,9 @@ public static class NetworkValidation
 
         return true;
     }
+
+    /// <summary>As people write it: "1-1024", or "80" for a single port.</summary>
+    public static string FormatPortRange(int start, int end) => start == end ? $"{start}" : $"{start}-{end}";
 
     /// <summary>
     /// Parses the optional per-probe timeout for <c>ns -p ... --timeout</c>.

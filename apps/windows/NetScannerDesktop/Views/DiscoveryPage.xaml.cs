@@ -32,6 +32,7 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
         PageHelpers.FitTableToViewport(HostsTableScroller, HostsTable, HostsTableMinWidth);
         ViewModel.ConfirmLargeScanAsync = message => PageHelpers.ConfirmLargeScanAsync(XamlRoot, message);
         ViewModel.SaveFileAsync = PageHelpers.SaveFileAsync;
+        PageHelpers.FilterWhileTyping(SubnetBox, ViewModel.UpdateSuggestions);
         PageHelpers.KeepText(SubnetBox);
         ViewModel.Announce = message => Announcer.Say(StatusLine, message);
 
@@ -61,21 +62,6 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
         ViewModel.DismissFirstRunTip();
 
     // Subnet box ---------------------------------------------------------------
-
-    private void SubnetBox_GotFocus(object sender, RoutedEventArgs e)
-    {
-        // Show every known network on focus, like a combo box.
-        ViewModel.UpdateSuggestions(string.Empty);
-        SubnetBox.IsSuggestionListOpen = ViewModel.SubnetSuggestions.Count > 0;
-    }
-
-    private void SubnetBox_TextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
-    {
-        if (args.Reason == AutoSuggestionBoxTextChangeReason.UserInput)
-        {
-            ViewModel.UpdateSuggestions(sender.Text);
-        }
-    }
 
     private void SubnetBox_SuggestionChosen(AutoSuggestBox sender, AutoSuggestBoxSuggestionChosenEventArgs args)
     {

@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Navigation;
 using NetScannerDesktop.ViewModels;
 using Windows.ApplicationModel.DataTransfer;
@@ -23,6 +24,14 @@ public sealed partial class SettingsPage : Page
     {
         base.OnNavigatedTo(e);
         await ViewModel.LoadAsync();
+    }
+
+    private void DefaultPortRange_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == Windows.System.VirtualKey.Enter && sender is TextBox box)
+        {
+            ViewModel.DefaultPortRange = box.Text;
+        }
     }
 
     private void ConfirmClearHistory_Click(object sender, RoutedEventArgs e)

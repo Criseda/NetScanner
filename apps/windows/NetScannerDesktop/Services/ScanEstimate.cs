@@ -40,7 +40,7 @@ public static class ScanEstimate
 
         string ports = portCount == 1 ? "1 port" : $"{portCount:N0} ports";
         return $"With a fixed timeout of {timeoutMs:N0} ms per port, scanning {ports} could take up to {Describe(worst)}. "
-            + "Clear the timeout box to use Auto, which learns the wait from the host and is usually much faster. Continue?";
+            + "Clear the timeout under Options to use Auto, which learns the wait from the host and is usually much faster. Continue?";
     }
 
     /// <summary>A rough length for people: "about 2 minutes", "about 1.5 hours".</summary>

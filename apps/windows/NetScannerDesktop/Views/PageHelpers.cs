@@ -61,6 +61,31 @@ internal static class PageHelpers
     }
 
     /// <summary>
+    /// Opens the list of a box with everything in it on focus, like a combo
+    /// box, and narrows it down while typing.
+    /// </summary>
+    /// <param name="filter">Fills the list with what matches; everything for an empty text.</param>
+    public static void FilterWhileTyping(AutoSuggestBox box, Action<string> filter)
+    {
+        string textOnFocus = string.Empty;
+        box.GotFocus += (_, _) =>
+        {
+            textOnFocus = box.Text;
+            filter(string.Empty);
+            box.IsSuggestionListOpen = box.Items.Count > 0;
+        };
+        box.TextChanged += (_, e) =>
+        {
+            if (e.Reason == AutoSuggestionBoxTextChangeReason.UserInput)
+            {
+                // Sometimes also reported when the arrow keys leave the list
+                // and the text from before comes back. Nobody typed that.
+                filter(box.Text == textOnFocus ? string.Empty : box.Text);
+            }
+        };
+    }
+
+    /// <summary>
     /// Keeps the text of a box when a key closes its list. The box then puts
     /// back what was last typed, and a text the app filled in was never typed,
     /// so Tab, Esc and the arrow keys emptied it or brought back an old one.
@@ -93,12 +118,12 @@ internal static class PageHelpers
                     string kept = box.Text;
                     box.IsSuggestionListOpen = false;
                     box.Text = kept;
-                    if (before is not null)
+                    if (before is not null && isHighlighted)
                     {
-                        before = null;
                         accepted?.Invoke(kept);
                     }
 
+                    before = null;
                     break;
 
                 case VirtualKey.Escape:

@@ -31,6 +31,12 @@
   "Espressif device", or else its kind, as in "Phone". It is in lighter
   text, and sorting, copying and exporting still use only real hostnames.
 - The column headings are hidden until there are results.
+- The Host box of Port scan lists the devices Discovery found, and then
+  recent hosts. Typing finds one by its name too.
+- A single port, such as 80, can be scanned. There are two presets, the
+  well-known ports and all ports; any other range can be typed.
+- The timeout of a port scan has moved to Options. Once it is set, the
+  button shows it.
 - Tab, Esc and the arrow keys no longer empty the Subnet and Host boxes.
   Scan was then off, so a scan was hard to start without a mouse.
 - Narrator reads the whole row of a device or port, and says how a table

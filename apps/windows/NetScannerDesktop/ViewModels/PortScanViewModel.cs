@@ -31,8 +31,6 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
     public static IReadOnlyList<PortRangePreset> Presets { get; } =
     [
         new("Well-known ports", "1-1024"),
-        new("Common services", "1-10000"),
-        new("Registered ports", "1-49151"),
         new("All ports", "1-65535"),
     ];
 
@@ -47,7 +45,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
 
         ScanHistoryService.Shared.HistoryCleared += () =>
         {
-            RefreshRecent();
+            UpdateSuggestions(string.Empty);
             if (!IsScanning)
             {
                 ClearPorts();
@@ -123,9 +121,57 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
     /// the engine learns the wait from the host's answers.
     /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(OptionsText), nameof(OptionsLabel))]
     private double timeoutMs = double.NaN;
 
-    public ObservableCollection<string> RecentIps { get; } = new();
+    /// <summary>On the Options button: a timeout is not seen otherwise, and it can make a scan slow.</summary>
+    public string OptionsText => TimeoutArgument is int ms ? $"Timeout {ms:N0} ms" : "Options";
+
+    public string OptionsLabel => TimeoutArgument is int ms ? $"Scan options, timeout {ms:N0} ms" : "Scan options";
+
+    /// <summary>
+    /// The hosts on the Discovery page to pick one from, without those of a
+    /// network this computer has left: another device can have the address now.
+    /// </summary>
+    public static Func<IEnumerable<HostResult>> FoundHosts { get; set; } = () => [];
+
+    public ObservableCollection<HostSuggestion> HostSuggestions { get; } = new();
+
+    /// <summary>
+    /// Fills the host box dropdown. An empty filter lists everything, so
+    /// focusing the box shows all known hosts at once.
+    /// </summary>
+    public void UpdateSuggestions(string filter)
+    {
+        HostSuggestions.Clear();
+        foreach (HostSuggestion item in HostSuggestion.For(FoundHosts(), AppSettings.GetRecent(AppSettings.PortRecent), filter))
+        {
+            HostSuggestions.Add(item);
+        }
+    }
+
+    /// <summary>
+    /// Opens a host from the dropdown, as Discovery does, but keeps the ports
+    /// that were typed or chosen in the form and not scanned yet.
+    /// </summary>
+    public void LoadSuggestion(string ip)
+    {
+        string? chosen = PortRange != filledRange && !string.IsNullOrWhiteSpace(PortRange) ? PortRange : null;
+        LoadTargetIp(ip, FoundHosts().FirstOrDefault(h => h.IpAddress == ip)?.MacAddress);
+        if (chosen is not null)
+        {
+            PortRange = chosen;
+        }
+    }
+
+    /// <summary>The last range that the app filled in or scanned, to tell it from a new one of the user.</summary>
+    private string filledRange = DefaultPortRange;
+
+    private void FillRange(string range)
+    {
+        filledRange = range;
+        PortRange = range;
+    }
 
     public string PortEstimateText
     {
@@ -133,7 +179,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
         {
             if (!NetworkValidation.TryParsePortRange(PortRange, out int start, out int end, out _))
             {
-                return "Start and end port, 1-65535. Either order works.";
+                return "One port, or the first and last, from 1 to 65535.";
             }
 
             int n = end - start + 1;
@@ -267,12 +313,12 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
         string target = NetworkValidation.NormalizeIpv4(IpAddress) ?? IpAddress.Trim();
         resultTarget = target;
         resultOutcome = null;
-        string range = $"{start}-{end}";
+        string range = NetworkValidation.FormatPortRange(start, end);
+        filledRange = PortRange; // Used now, so the next host need not keep it.
         AppSettings.SetString(AppSettings.PortIp, target);
         AppSettings.SetString(AppSettings.PortRange, range);
         AppSettings.SetString(AppSettings.PortTimeout, timeout?.ToString(CultureInfo.InvariantCulture) ?? string.Empty);
         AppSettings.PushRecent(AppSettings.PortRecent, target);
-        RefreshRecent();
 
         using var route = new RouteWatch(target);
         string? network = NetworkSnapshot.Read().PlaceOf(target).Network;
@@ -419,7 +465,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
 
             if (!string.IsNullOrEmpty(history.PortRange))
             {
-                PortRange = history.PortRange;
+                FillRange(history.PortRange);
             }
 
             resultTarget = cleanIp;
@@ -428,7 +474,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
         }
         else
         {
-            PortRange = RangeFromSettings;
+            FillRange(RangeFromSettings);
             resultTarget = null;
             StatusText = $"Ready to scan {cleanIp}. Press Scan or F5.";
         }
@@ -492,7 +538,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
         }
 
         LoadTargetIp(ip, macAddress);
-        PortRange = RangeFromSettings;
+        FillRange(RangeFromSettings);
         if (ScanCommand.CanExecute(null))
         {
             slowScanConfirmed = replaces;
@@ -503,7 +549,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
     private bool loaded;
 
     /// <summary>
-    /// Restore last session + recent IPs once. The page is cached, so this
+    /// Restore the last session once. The page is cached, so this
     /// must never run again over the user's edits.
     /// </summary>
     public async Task LoadAsync()
@@ -534,21 +580,11 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
             }
             else
             {
-                PortRange = RangeFromSettings;
+                FillRange(RangeFromSettings);
             }
         }
 
-        RefreshRecent();
         await ProbeEngineAsync();
-    }
-
-    private void RefreshRecent()
-    {
-        RecentIps.Clear();
-        foreach (string recent in AppSettings.GetRecent(AppSettings.PortRecent))
-        {
-            RecentIps.Add(recent);
-        }
     }
 }
 
