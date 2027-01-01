@@ -264,7 +264,6 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
         }
 
         latestRequest++;
-        ClearPorts();
         string target = NetworkValidation.NormalizeIpv4(IpAddress) ?? IpAddress.Trim();
         resultTarget = target;
         resultOutcome = null;
@@ -284,6 +283,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
         });
 
         resultOutcome = await RunScanAsync(
+            ClearPorts,
             elapsed => CurrentProgress is null
                 ? $"Scanning {target} • {FormatElapsed(elapsed)} • {PortCountTitle}…"
                 : $"Scanning {target} • {ProgressStatusPart(withRemaining: true)} • {FormatElapsed(elapsed)} • {PortCountTitle}…",

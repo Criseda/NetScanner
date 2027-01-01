@@ -496,7 +496,6 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
             return;
         }
 
-        ClearHosts();
         networks = NetworkSnapshot.Read();
         lastScan = null;
         offeredSubnet = null;
@@ -523,6 +522,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         });
 
         lastScan = await RunScanAsync(
+            ClearHosts,
             elapsed => ScanningStatus(target, elapsed),
             async (token, stopwatch) =>
             {
