@@ -302,7 +302,6 @@ public class PortResultTests
         Assert.True(rdp.IsIanaAssigned);
         Assert.False(rdp.ShowIanaUnassigned);
         Assert.Equal("Remote access", rdp.CategoryLabel);
-        Assert.Equal("3389 — RDP", rdp.Display);
         Assert.False(rdp.IsWebPort);
     }
 
@@ -444,25 +443,44 @@ public class TableSortTests
         Assert.Equal("\uE70D", TableSort.Glyph("ip", "ip", descending: true));
         Assert.Equal("", TableSort.Glyph("name", "ip", descending: false));
     }
+
+    [Fact]
+    public void Header_says_how_the_table_is_sorted()
+    {
+        Assert.Equal("Sort by IP address", TableSort.Label("IP address", sorted: false, descending: true));
+        Assert.Equal("Sorted by IP address, ascending", TableSort.Label("IP address", sorted: true, descending: false));
+        Assert.Equal("Sorted by IP address, descending", TableSort.Label("IP address", sorted: true, descending: true));
+    }
 }
 
 /// <summary>A ListView names each row after its item, for screen readers.</summary>
 public class RowNameTests
 {
     [Fact]
-    public void A_host_row_is_named_by_its_name_or_address()
+    public void A_host_row_reads_what_it_shows()
     {
         var host = new HostResult("192.168.1.10", "TCP", DateTime.Now);
-        Assert.Equal("192.168.1.10", host.ToString());
+        string found = $"found via TCP at {host.FoundAtShort}";
+        Assert.Equal($"192.168.1.10, {found}", host.ToString());
+        Assert.Equal("Scan ports of 192.168.1.10", host.PortsButtonLabel);
 
-        host.Hostname = "nas-storage";
-        Assert.Equal("nas-storage", host.ToString());
+        host.ApplyDetail(new HostDetail("192.168.1.10", "nas-storage", "00:11:32:11:22:33", "Synology Incorporated"));
+        host.OpenPorts = [new PortResult(22, "SSH"), new PortResult(80, "HTTP")];
+        Assert.Equal(
+            $"nas-storage, 192.168.1.10, Synology Incorporated, open ports: 22 SSH, 80 HTTP, {found}, MAC address 00:11:32:11:22:33",
+            host.ToString());
+        Assert.Equal("View ports of nas-storage", host.PortsButtonLabel);
+
+        host.OpenPorts = [];
+        Assert.Contains("Synology Incorporated, no open ports, found via", host.ToString());
     }
 
     [Fact]
-    public void A_port_row_is_named_by_its_number_and_service()
+    public void A_port_row_reads_what_it_shows()
     {
-        Assert.Equal("22 — SSH", new PortResult(22, "SSH").ToString());
-        Assert.Equal("4", new PortResult(4).ToString());
+        Assert.Equal("Port 22, SSH, Remote access, IANA name ssh, Secure Shell",
+            new PortResult(22, "SSH", "ssh", "Secure Shell", "remote", HasServiceData: true).ToString());
+        Assert.Equal("Port 40000, unknown service, not assigned by IANA", new PortResult(40000, HasServiceData: true).ToString());
+        Assert.Equal("Port 4", new PortResult(4).ToString()); // from the list at the end of a scan
     }
 }

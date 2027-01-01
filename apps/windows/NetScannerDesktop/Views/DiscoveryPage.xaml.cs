@@ -32,6 +32,8 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
         PageHelpers.FitTableToViewport(HostsTableScroller, HostsTable, HostsTableMinWidth);
         ViewModel.ConfirmLargeScanAsync = message => PageHelpers.ConfirmLargeScanAsync(XamlRoot, message);
         ViewModel.SaveFileAsync = PageHelpers.SaveFileAsync;
+        PageHelpers.KeepText(SubnetBox);
+        ViewModel.Announce = message => Announcer.Say(StatusLine, message);
 
         // Subscribed for the page's lifetime (it is cached): a scan keeps
         // running while the user is on another page, and the badge is how
@@ -115,12 +117,36 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
     private void Rows_ContextRequested(UIElement sender, ContextRequestedEventArgs e) =>
         PageHelpers.OpenRowMenu(e);
 
-    private void HostsList_KeyDown(object sender, KeyRoutedEventArgs e)
+    // Preview: a row keeps Enter to itself.
+    private void HostsList_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {
-        if (PageHelpers.IsCopyShortcut(e) && HostsList.SelectedItem is HostResult host)
+        if (PageHelpers.IsCopyShortcut(e) && PageHelpers.RowFor<HostResult>(e, HostsList) is { } host)
         {
             CopyIp(host);
             e.Handled = true;
+        }
+        else if (e.Key == Windows.System.VirtualKey.Enter)
+        {
+            enterPressedOn = (e.OriginalSource as ListViewItem)?.Content as HostResult;
+        }
+    }
+
+    private HostResult? enterPressedOn;
+
+    /// <summary>
+    /// Enter opens a device as a double-click does, once it is released: held
+    /// down, it would repeat on the Port scan page and start a scan there.
+    /// </summary>
+    private void HostsList_PreviewKeyUp(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == Windows.System.VirtualKey.Enter && enterPressedOn is { } host)
+        {
+            enterPressedOn = null;
+            if ((e.OriginalSource as ListViewItem)?.Content == host)
+            {
+                OpenPortScan(host, scan: false);
+                e.Handled = true;
+            }
         }
     }
 

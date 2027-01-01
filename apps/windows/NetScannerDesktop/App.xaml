@@ -3,7 +3,8 @@
     x:Class="NetScannerDesktop.App"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:local="using:NetScannerDesktop">
+    xmlns:local="using:NetScannerDesktop"
+    xmlns:views="using:NetScannerDesktop.Views">
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -46,7 +47,6 @@
                 <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
                 <Setter Property="TextWrapping" Value="NoWrap" />
                 <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-                <Setter Property="AutomationProperties.LiveSetting" Value="Polite" />
             </Style>
 
             <!-- Inline validation message; announced by screen readers when it appears. -->
@@ -54,6 +54,7 @@
                 <Setter Property="Foreground" Value="{ThemeResource SystemFillColorCriticalBrush}" />
                 <Setter Property="TextWrapping" Value="Wrap" />
                 <Setter Property="AutomationProperties.LiveSetting" Value="Assertive" />
+                <Setter Property="views:Announcer.IsLive" Value="True" />
             </Style>
 
             <!-- Small neutral pill (TCP/ARP source, port category). -->

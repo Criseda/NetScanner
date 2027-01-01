@@ -28,7 +28,7 @@ public sealed partial class HostResult : ObservableObject
     public HostPlace? FoundIn { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(DetailsLine), nameof(DisplayName), nameof(HasHostname), nameof(AllDetailsText))]
+    [NotifyPropertyChangedFor(nameof(DetailsLine), nameof(DisplayName), nameof(PortsButtonLabel), nameof(HasHostname), nameof(AllDetailsText))]
     private string? hostname;
 
     [ObservableProperty]
@@ -53,7 +53,7 @@ public sealed partial class HostResult : ObservableObject
 
     /// <summary>Open ports from the last port scan of this host; null when never scanned.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasScannedPorts), nameof(HasOpenPorts), nameof(PortsSummary), nameof(PortsDetail), nameof(OpenPortCount), nameof(PortsButtonText), nameof(AllDetailsText))]
+    [NotifyPropertyChangedFor(nameof(HasScannedPorts), nameof(HasOpenPorts), nameof(PortsSummary), nameof(PortsDetail), nameof(OpenPortCount), nameof(PortsButtonText), nameof(PortsButtonLabel), nameof(AllDetailsText))]
     private IReadOnlyList<PortResult>? openPorts;
 
     public bool HasScannedPorts => OpenPorts is not null;
@@ -70,6 +70,9 @@ public sealed partial class HostResult : ObservableObject
     public int OpenPortCount => OpenPorts?.Count ?? -1;
 
     public string PortsButtonText => HasScannedPorts ? "View ports" : "Scan ports";
+
+    /// <summary>The button for a screen reader, which reads it without its row.</summary>
+    public string PortsButtonLabel => $"{PortsButtonText} of {DisplayName}";
 
     /// <summary>
     /// "Copy > All details": one labelled line per known field, in table
@@ -104,10 +107,18 @@ public sealed partial class HostResult : ObservableObject
     private string PortsSummaryForTable => OpenPorts is null ? string.Empty : OpenPorts.Count > 0 ? PortsDetail : "None open";
 
     /// <summary>
-    /// The row's name for screen readers: a ListView names a row after its
-    /// item, which would otherwise read out the class name.
+    /// The row for screen readers: a ListView names a row after its item.
+    /// Everything in the row, what matters most first.
     /// </summary>
-    public override string ToString() => DisplayName;
+    public override string ToString() => string.Join(", ", new[]
+    {
+        Hostname,
+        IpAddress,
+        Vendor,
+        OpenPorts is null ? null : HasOpenPorts ? $"open ports: {PortsSummary}" : "no open ports",
+        $"found via {Source} at {FoundAtShort}",
+        HasMacAddress ? $"MAC address {MacAddress}" : null,
+    }.Where(part => !string.IsNullOrEmpty(part)));
 
     public HostResult(string ipAddress, string source, DateTime foundAt)
     {

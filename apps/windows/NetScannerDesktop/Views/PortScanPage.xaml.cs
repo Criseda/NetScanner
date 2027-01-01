@@ -37,6 +37,8 @@ public sealed partial class PortScanPage : Page, IResponsivePage
         PageHelpers.FitTableToViewport(PortsTableScroller, PortsTable, PortsTableMinWidth);
         ViewModel.ConfirmLargeScanAsync = message => PageHelpers.ConfirmLargeScanAsync(XamlRoot, message, "Slow scan");
         ViewModel.SaveFileAsync = PageHelpers.SaveFileAsync;
+        PageHelpers.KeepText(IpBox, accepted: ip => ViewModel.LoadTargetIp(ip));
+        ViewModel.Announce = message => Announcer.Say(StatusLine, message);
 
         // Page is cached; keep the badge live while a scan runs in the background.
         ViewModel.PropertyChanged += (_, e) =>
@@ -104,16 +106,9 @@ public sealed partial class PortScanPage : Page, IResponsivePage
     private void IpBox_GotFocus(object sender, RoutedEventArgs e) =>
         IpBox.IsSuggestionListOpen = ViewModel.RecentIps.Count > 0;
 
-    private void IpBox_SuggestionChosen(AutoSuggestBox sender, AutoSuggestBoxSuggestionChosenEventArgs args)
-    {
-        if (args.SelectedItem is string ip)
-        {
-            ViewModel.LoadTargetIp(ip);
-        }
-    }
-
     private void IpBox_QuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
     {
+        // Not already when the arrow keys pass it: Esc could not undo that.
         if (args.ChosenSuggestion is string ip)
         {
             ViewModel.LoadTargetIp(ip);
@@ -165,7 +160,7 @@ public sealed partial class PortScanPage : Page, IResponsivePage
 
     private void PortsList_KeyDown(object sender, KeyRoutedEventArgs e)
     {
-        if (PageHelpers.IsCopyShortcut(e) && PortsList.SelectedItem is PortResult port)
+        if (PageHelpers.IsCopyShortcut(e) && PageHelpers.RowFor<PortResult>(e, PortsList) is { } port)
         {
             CopyText($"{Host}:{port.Port}");
             e.Handled = true;

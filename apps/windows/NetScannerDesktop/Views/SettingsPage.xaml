@@ -5,6 +5,7 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
+    xmlns:views="using:NetScannerDesktop.Views"
     mc:Ignorable="d">
 
     <Page.Resources>
@@ -87,6 +88,7 @@
                             Text="{x:Bind ViewModel.HistoryStatus, Mode=OneWay}"
                             Style="{StaticResource HintTextStyle}"
                             VerticalAlignment="Center"
+                            views:Announcer.IsLive="True"
                             AutomationProperties.LiveSetting="Polite" />
                         <Button Content="Clear history">
                             <Button.Flyout>

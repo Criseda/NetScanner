@@ -61,11 +61,84 @@ internal static class PageHelpers
     }
 
     /// <summary>
+    /// Keeps the text of a box when a key closes its list. The box then puts
+    /// back what was last typed, and a text the app filled in was never typed,
+    /// so Tab, Esc and the arrow keys emptied it or brought back an old one.
+    /// Here Tab keeps what the box shows, which can be a suggestion, and Esc
+    /// and going past the end of the list undo the suggestion.
+    /// </summary>
+    /// <param name="accepted">Called with a suggestion that Tab keeps.</param>
+    public static void KeepText(AutoSuggestBox box, Action<string>? accepted = null)
+    {
+        string? before = null; // the text that a highlighted suggestion replaced
+        bool isHighlighted = false;
+
+        box.SuggestionChosen += (_, _) => isHighlighted = true;
+        box.PreviewKeyDown += (_, e) =>
+        {
+            if (!box.IsSuggestionListOpen)
+            {
+                before = null;
+                return;
+            }
+
+            switch (e.Key)
+            {
+                case VirtualKey.Up or VirtualKey.Down:
+                    before ??= box.Text;
+                    isHighlighted = false;
+                    break;
+
+                case VirtualKey.Tab:
+                    string kept = box.Text;
+                    box.IsSuggestionListOpen = false;
+                    box.Text = kept;
+                    if (before is not null)
+                    {
+                        before = null;
+                        accepted?.Invoke(kept);
+                    }
+
+                    break;
+
+                case VirtualKey.Escape:
+                    string undone = before ?? box.Text;
+                    before = null;
+                    box.IsSuggestionListOpen = false;
+                    box.Text = undone;
+                    e.Handled = true; // Only closes the list; the next one cancels a scan.
+                    break;
+
+                default:
+                    before = null; // Typing makes a suggestion the user's own text.
+                    break;
+            }
+        };
+        box.PreviewKeyUp += (_, e) =>
+        {
+            // On release, as the box itself only acts on a key after PreviewKeyDown.
+            if (e.Key is VirtualKey.Up or VirtualKey.Down && !isHighlighted && before is not null &&
+                e.OriginalSource is TextBox { Text: var shown } && shown != before)
+            {
+                box.Text = shown; // It can lag behind, and setting the same text again does nothing.
+                box.Text = before;
+            }
+        };
+    }
+
+    /// <summary>
     /// Plain Ctrl+C (no Shift or Alt) in a results table: copies the
     /// selected row. Ctrl+Shift+C stays the page-wide "copy the list".
     /// </summary>
     public static bool IsCopyShortcut(KeyRoutedEventArgs e) =>
         e.Key == VirtualKey.C && IsDown(VirtualKey.Control) && !IsDown(VirtualKey.Shift) && !IsDown(VirtualKey.Menu);
+
+    /// <summary>
+    /// The row a key is meant for. Tab moves the focus into a list without
+    /// selecting the row, so that one comes first.
+    /// </summary>
+    public static T? RowFor<T>(KeyRoutedEventArgs e, ListView list) where T : class =>
+        (e.OriginalSource as ListViewItem)?.Content as T ?? list.SelectedItem as T;
 
     private static bool IsDown(VirtualKey key) =>
         InputKeyboardSource.GetKeyStateForCurrentThread(key).HasFlag(CoreVirtualKeyStates.Down);

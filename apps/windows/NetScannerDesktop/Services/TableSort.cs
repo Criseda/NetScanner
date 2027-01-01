@@ -50,6 +50,10 @@ public static class TableSort
         return then?.Compare(a, b) ?? 0;
     }
 
+    /// <summary>A column header for a screen reader, which does not see the arrow.</summary>
+    public static string Label(string column, bool sorted, bool descending) =>
+        !sorted ? $"Sort by {column}" : $"Sorted by {column}, {(descending ? "descending" : "ascending")}";
+
     /// <summary>Header arrow for a column: up when sorted ascending, down when descending, blank otherwise.</summary>
     public static string Glyph(string column, string sortColumn, bool descending) =>
         column != sortColumn ? string.Empty : descending ? "" : "";
