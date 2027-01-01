@@ -159,7 +159,8 @@ public sealed partial class HostResult : ObservableObject
     public bool Matches(string filter) =>
         IpAddress.Contains(filter, StringComparison.OrdinalIgnoreCase) ||
         Source.Contains(filter, StringComparison.OrdinalIgnoreCase) ||
-        (IsKindKnown && KindLabel.Contains(filter, StringComparison.OrdinalIgnoreCase)) ||
+        (IsThisPc && DeviceKind.ThisPcLabel.Contains(filter, StringComparison.OrdinalIgnoreCase)) ||
+        (!string.IsNullOrEmpty(Kind) && DeviceKind.LabelFor(Kind).Contains(filter, StringComparison.OrdinalIgnoreCase)) ||
         DetailsLine.Contains(filter, StringComparison.OrdinalIgnoreCase) ||
         PortsDetail.Contains(filter, StringComparison.OrdinalIgnoreCase);
 }

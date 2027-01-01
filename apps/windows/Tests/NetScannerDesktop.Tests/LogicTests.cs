@@ -516,8 +516,18 @@ public class DeviceKindTests
         Assert.NotEqual(Host("computer").KindGlyph, host.KindGlyph);
         Assert.False(host.ShowKindIcon);
         Assert.False(host.ShowUnknownIcon);
-        Assert.True(NetworkSnapshot.Empty.IsThisPc("127.0.0.1"));
-        Assert.False(NetworkSnapshot.Empty.IsThisPc("192.168.1.10"));
+        Assert.True(host.Matches("this pc"));
+        Assert.True(host.Matches("computer")); // what the engine takes it for
+    }
+
+    [Fact]
+    public void This_pc_is_known_by_all_its_addresses()
+    {
+        NetworkSnapshot networks = NetworkSnapshot.Read();
+        Assert.All(LocalNetwork.OwnAddresses(), ip => Assert.True(networks.IsThisPc(ip)));
+        Assert.All(LocalNetwork.Attachments(), a => Assert.True(networks.IsThisPc(a.Address)));
+        Assert.True(networks.IsThisPc("127.0.0.9"));
+        Assert.False(networks.IsThisPc("192.0.2.1")); // TEST-NET-1, for documentation only
     }
 }
 

@@ -17,17 +17,23 @@ namespace NetScannerDesktop.Services;
 /// </summary>
 public sealed class NetworkSnapshot
 {
-    public static NetworkSnapshot Empty { get; } = new([]);
+    public static NetworkSnapshot Empty { get; } = new([], new HashSet<string>());
 
     private readonly IReadOnlyList<Attachment> attachments;
 
-    private NetworkSnapshot(IReadOnlyList<Attachment> attachments) => this.attachments = attachments;
+    private readonly IReadOnlySet<string> ownAddresses;
 
-    public static NetworkSnapshot Read() => new(LocalNetwork.Attachments());
+    private NetworkSnapshot(IReadOnlyList<Attachment> attachments, IReadOnlySet<string> ownAddresses)
+    {
+        this.attachments = attachments;
+        this.ownAddresses = ownAddresses;
+    }
+
+    public static NetworkSnapshot Read() => new(LocalNetwork.Attachments(), LocalNetwork.OwnAddresses());
 
     /// <summary>Whether <paramref name="ip"/> is one of this computer's own addresses.</summary>
     public bool IsThisPc(string ip) =>
-        attachments.Any(a => a.Address == ip) || (IPAddress.TryParse(ip, out IPAddress? address) && IPAddress.IsLoopback(address));
+        ownAddresses.Contains(ip) || (IPAddress.TryParse(ip, out IPAddress? address) && IPAddress.IsLoopback(address));
 
     /// <summary>
     /// Where <paramref name="ip"/> is, seen from this computer. A host behind

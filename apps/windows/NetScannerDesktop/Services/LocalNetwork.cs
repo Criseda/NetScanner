@@ -50,6 +50,36 @@ public static class LocalNetwork
         InOrder(MarkPrimary(Attachments().Select(a => (a.Subnet, a.DefaultRouteMetric)).ToList()));
 
     /// <summary>
+    /// Every IPv4 address of this computer, also those on networks that are
+    /// not offered for scanning, such as a VPN's. An adapter that is down does
+    /// not count: another device can have its address by now.
+    /// </summary>
+    internal static HashSet<string> OwnAddresses()
+    {
+        var found = new HashSet<string>();
+        foreach (NetworkInterface adapter in NetworkInterface.GetAllNetworkInterfaces())
+        {
+            if (adapter.OperationalStatus != OperationalStatus.Up)
+            {
+                continue;
+            }
+
+            try
+            {
+                found.UnionWith(adapter.GetIPProperties().UnicastAddresses
+                    .Where(a => a.Address.AddressFamily == AddressFamily.InterNetwork)
+                    .Select(a => a.Address.ToString()));
+            }
+            catch (NetworkInformationException)
+            {
+                // It went away while being read.
+            }
+        }
+
+        return found;
+    }
+
+    /// <summary>
     /// The same networks as this computer is connected to them, in no order.
     /// One reached by cable and by Wi-Fi is there twice.
     /// </summary>
