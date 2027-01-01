@@ -49,8 +49,10 @@
                         <FontIcon Glyph="&#xE839;" />
                     </toolkit:SettingsCard.HeaderIcon>
                     <StackPanel Spacing="4" MinWidth="160">
+                        <!-- Saved when done, not while typing: the "1" of "1-1024" is a valid port. -->
                         <TextBox
-                            Text="{x:Bind ViewModel.DefaultPortRange, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                            Text="{x:Bind ViewModel.DefaultPortRange, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                            KeyDown="DefaultPortRange_KeyDown"
                             PlaceholderText="1-65535"
                             AutomationProperties.Name="Default port range"
                             AutomationProperties.HelpText="{x:Bind ViewModel.PortRangeError, Mode=OneWay}" />

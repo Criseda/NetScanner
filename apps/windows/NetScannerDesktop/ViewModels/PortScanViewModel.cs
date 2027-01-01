@@ -129,8 +129,11 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
 
     public string OptionsLabel => TimeoutArgument is int ms ? $"Scan options, timeout {ms:N0} ms" : "Scan options";
 
-    /// <summary>The hosts on the Discovery page, to pick one from. Follows the list there.</summary>
-    public static IReadOnlyList<HostResult> FoundHosts { get; set; } = [];
+    /// <summary>
+    /// The hosts on the Discovery page to pick one from, without those of a
+    /// network this computer has left: another device can have the address now.
+    /// </summary>
+    public static Func<IEnumerable<HostResult>> FoundHosts { get; set; } = () => [];
 
     public ObservableCollection<HostSuggestion> HostSuggestions { get; } = new();
 
@@ -141,15 +144,34 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
     public void UpdateSuggestions(string filter)
     {
         HostSuggestions.Clear();
-        foreach (HostSuggestion item in HostSuggestion.For(FoundHosts, AppSettings.GetRecent(AppSettings.PortRecent), filter))
+        foreach (HostSuggestion item in HostSuggestion.For(FoundHosts(), AppSettings.GetRecent(AppSettings.PortRecent), filter))
         {
             HostSuggestions.Add(item);
         }
     }
 
-    /// <summary>Opens a host from the dropdown, as Discovery does.</summary>
-    public void LoadSuggestion(string ip) =>
-        LoadTargetIp(ip, FoundHosts.FirstOrDefault(h => h.IpAddress == ip)?.MacAddress);
+    /// <summary>
+    /// Opens a host from the dropdown, as Discovery does, but keeps the ports
+    /// that were typed or chosen in the form and not scanned yet.
+    /// </summary>
+    public void LoadSuggestion(string ip)
+    {
+        string? chosen = PortRange != filledRange && !string.IsNullOrWhiteSpace(PortRange) ? PortRange : null;
+        LoadTargetIp(ip, FoundHosts().FirstOrDefault(h => h.IpAddress == ip)?.MacAddress);
+        if (chosen is not null)
+        {
+            PortRange = chosen;
+        }
+    }
+
+    /// <summary>The last range that the app filled in or scanned, to tell it from a new one of the user.</summary>
+    private string filledRange = DefaultPortRange;
+
+    private void FillRange(string range)
+    {
+        filledRange = range;
+        PortRange = range;
+    }
 
     public string PortEstimateText
     {
@@ -292,6 +314,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
         resultTarget = target;
         resultOutcome = null;
         string range = NetworkValidation.FormatPortRange(start, end);
+        filledRange = PortRange; // Used now, so the next host need not keep it.
         AppSettings.SetString(AppSettings.PortIp, target);
         AppSettings.SetString(AppSettings.PortRange, range);
         AppSettings.SetString(AppSettings.PortTimeout, timeout?.ToString(CultureInfo.InvariantCulture) ?? string.Empty);
@@ -442,7 +465,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
 
             if (!string.IsNullOrEmpty(history.PortRange))
             {
-                PortRange = history.PortRange;
+                FillRange(history.PortRange);
             }
 
             resultTarget = cleanIp;
@@ -451,7 +474,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
         }
         else
         {
-            PortRange = RangeFromSettings;
+            FillRange(RangeFromSettings);
             resultTarget = null;
             StatusText = $"Ready to scan {cleanIp}. Press Scan or F5.";
         }
@@ -515,7 +538,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
         }
 
         LoadTargetIp(ip, macAddress);
-        PortRange = RangeFromSettings;
+        FillRange(RangeFromSettings);
         if (ScanCommand.CanExecute(null))
         {
             slowScanConfirmed = replaces;
@@ -557,7 +580,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
             }
             else
             {
-                PortRange = RangeFromSettings;
+                FillRange(RangeFromSettings);
             }
         }
 

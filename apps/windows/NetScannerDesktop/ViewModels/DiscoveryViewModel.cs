@@ -42,7 +42,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
     {
         StatusText = "Enter a subnet to start.";
         VisibleHosts.CollectionChanged += (_, _) => NotifyEmptyStateChanged();
-        PortScanViewModel.FoundHosts = Hosts;
+        PortScanViewModel.FoundHosts = () => Hosts.Where(IsOnCurrentNetwork);
 
         ScanHistoryService.Shared.HistoryUpdated += ip =>
         {
@@ -460,6 +460,10 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
             ShowSavedPorts(host);
         }
     }
+
+    /// <summary>False once the computer has left the network the host was found on.</summary>
+    private bool IsOnCurrentNetwork(HostResult host) =>
+        host.FoundIn is not { } foundIn || foundIn.IsSameNetworkAs(networks.PlaceOf(host.IpAddress));
 
     private void ShowSavedPorts(HostResult host)
     {

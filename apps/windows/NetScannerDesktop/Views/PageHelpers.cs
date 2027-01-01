@@ -118,12 +118,12 @@ internal static class PageHelpers
                     string kept = box.Text;
                     box.IsSuggestionListOpen = false;
                     box.Text = kept;
-                    if (before is not null)
+                    if (before is not null && isHighlighted)
                     {
-                        before = null;
                         accepted?.Invoke(kept);
                     }
 
+                    before = null;
                     break;
 
                 case VirtualKey.Escape:

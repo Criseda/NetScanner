@@ -62,6 +62,12 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     partial void OnDefaultPortRangeChanged(string value)
     {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            DefaultPortRange = PortScanViewModel.DefaultPortRange; // as the empty box says
+            return;
+        }
+
         if (NetworkValidation.TryParsePortRange(value, out int start, out int end, out string error))
         {
             PortRangeError = string.Empty;
