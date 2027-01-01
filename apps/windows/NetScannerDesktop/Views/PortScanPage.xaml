@@ -78,7 +78,6 @@
                         AutomationProperties.Name="Host"
                         AutomationProperties.HelpText="{x:Bind ViewModel.IpErrorText, Mode=OneWay}"
                         GotFocus="IpBox_GotFocus"
-                        SuggestionChosen="IpBox_SuggestionChosen"
                         QuerySubmitted="IpBox_QuerySubmitted" />
                     <TextBlock
                         Grid.Row="1"

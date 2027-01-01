@@ -125,10 +125,28 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
             CopyIp(host);
             e.Handled = true;
         }
-        else if (e.Key == Windows.System.VirtualKey.Enter && e.OriginalSource is ListViewItem { Content: HostResult row })
+        else if (e.Key == Windows.System.VirtualKey.Enter)
         {
-            OpenPortScan(row, scan: false); // as a double-click
-            e.Handled = true;
+            enterPressedOn = (e.OriginalSource as ListViewItem)?.Content as HostResult;
+        }
+    }
+
+    private HostResult? enterPressedOn;
+
+    /// <summary>
+    /// Enter opens a device as a double-click does, once it is released: held
+    /// down, it would repeat on the Port scan page and start a scan there.
+    /// </summary>
+    private void HostsList_PreviewKeyUp(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == Windows.System.VirtualKey.Enter && enterPressedOn is { } host)
+        {
+            enterPressedOn = null;
+            if ((e.OriginalSource as ListViewItem)?.Content == host)
+            {
+                OpenPortScan(host, scan: false);
+                e.Handled = true;
+            }
         }
     }
 

@@ -62,36 +62,67 @@ internal static class PageHelpers
 
     /// <summary>
     /// Keeps the text of a box when a key closes its list. The box then puts
-    /// back what was typed, and a text the app filled in was never typed, so
-    /// Tab, Esc and the arrow keys emptied it. Here Tab keeps what the box shows, which can be
-    /// a suggestion, and Esc goes back to what it was before one.
+    /// back what was last typed, and a text the app filled in was never typed,
+    /// so Tab, Esc and the arrow keys emptied it or brought back an old one.
+    /// Here Tab keeps what the box shows, which can be a suggestion, and Esc
+    /// and going past the end of the list undo the suggestion.
     /// </summary>
-    public static void KeepText(AutoSuggestBox box)
+    /// <param name="accepted">Called with a suggestion that Tab keeps.</param>
+    public static void KeepText(AutoSuggestBox box, Action<string>? accepted = null)
     {
-        string before = string.Empty;
-        box.GotFocus += (_, _) => before = box.Text;
-        box.TextChanged += (_, e) =>
-        {
-            if (e.Reason == AutoSuggestionBoxTextChangeReason.UserInput)
-            {
-                before = box.Text;
-            }
-            else if (box.IsSuggestionListOpen && box.Text.Length == 0)
-            {
-                box.Text = before; // The arrow keys went past the end of the list.
-            }
-        };
+        string? before = null; // the text that a highlighted suggestion replaced
+        bool isHighlighted = false;
+
+        box.SuggestionChosen += (_, _) => isHighlighted = true;
         box.PreviewKeyDown += (_, e) =>
         {
-            if (!box.IsSuggestionListOpen || e.Key is not (VirtualKey.Tab or VirtualKey.Escape))
+            if (!box.IsSuggestionListOpen)
             {
+                before = null;
                 return;
             }
 
-            string text = e.Key == VirtualKey.Tab ? box.Text : before;
-            box.IsSuggestionListOpen = false;
-            box.Text = text;
-            e.Handled = e.Key == VirtualKey.Escape; // Only closes the list; the next one cancels a scan.
+            switch (e.Key)
+            {
+                case VirtualKey.Up or VirtualKey.Down:
+                    before ??= box.Text;
+                    isHighlighted = false;
+                    break;
+
+                case VirtualKey.Tab:
+                    string kept = box.Text;
+                    box.IsSuggestionListOpen = false;
+                    box.Text = kept;
+                    if (before is not null)
+                    {
+                        before = null;
+                        accepted?.Invoke(kept);
+                    }
+
+                    break;
+
+                case VirtualKey.Escape:
+                    string undone = before ?? box.Text;
+                    before = null;
+                    box.IsSuggestionListOpen = false;
+                    box.Text = undone;
+                    e.Handled = true; // Only closes the list; the next one cancels a scan.
+                    break;
+
+                default:
+                    before = null; // Typing makes a suggestion the user's own text.
+                    break;
+            }
+        };
+        box.PreviewKeyUp += (_, e) =>
+        {
+            // On release, as the box itself only acts on a key after PreviewKeyDown.
+            if (e.Key is VirtualKey.Up or VirtualKey.Down && !isHighlighted && before is not null &&
+                e.OriginalSource is TextBox { Text: var shown } && shown != before)
+            {
+                box.Text = shown; // It can lag behind, and setting the same text again does nothing.
+                box.Text = before;
+            }
         };
     }
 

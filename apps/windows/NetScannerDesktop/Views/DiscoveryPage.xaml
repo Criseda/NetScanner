@@ -373,6 +373,7 @@
                             SelectionMode="Single"
                             DoubleTapped="HostsList_DoubleTapped"
                             PreviewKeyDown="HostsList_PreviewKeyDown"
+                            PreviewKeyUp="HostsList_PreviewKeyUp"
                             ContextRequested="Rows_ContextRequested"
                             AutomationProperties.Name="Discovered hosts">
                             <ListView.ItemTemplate>
