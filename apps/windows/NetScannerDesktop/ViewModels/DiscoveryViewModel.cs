@@ -232,6 +232,12 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
     /// <summary>Shown when idle and the list is empty: nothing yet, nothing found, or nothing matching.</summary>
     public bool ShowEmptyState => !IsScanning && VisibleHosts.Count == 0;
 
+    /// <summary>
+    /// The column headings: from the start of a scan, so that the first row
+    /// does not jump, and also when a filter hides every row.
+    /// </summary>
+    public bool ShowHeadings => !ShowEmptyState || IsFilteredOut;
+
     private bool IsFilteredOut => HostCount > 0;
 
     public string EmptyStateGlyph => IsFilteredOut ? "" : lastScan is null ? "" : "";
@@ -257,6 +263,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
     private void NotifyEmptyStateChanged()
     {
         OnPropertyChanged(nameof(ShowEmptyState));
+        OnPropertyChanged(nameof(ShowHeadings));
         OnPropertyChanged(nameof(EmptyStateGlyph));
         OnPropertyChanged(nameof(EmptyStateTitle));
         OnPropertyChanged(nameof(EmptyStateMessage));

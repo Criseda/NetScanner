@@ -154,6 +154,12 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
 
     public bool ShowEmptyState => !IsScanning && VisiblePorts.Count == 0;
 
+    /// <summary>
+    /// The column headings: from the start of a scan, so that the first row
+    /// does not jump, and also when a filter hides every row.
+    /// </summary>
+    public bool ShowHeadings => !ShowEmptyState || IsFilteredOut;
+
     private bool IsFilteredOut => PortCount > 0;
 
     public string EmptyStateGlyph => IsFilteredOut ? "" : resultTarget is null ? "" : "";
@@ -181,6 +187,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
     private void NotifyEmptyStateChanged()
     {
         OnPropertyChanged(nameof(ShowEmptyState));
+        OnPropertyChanged(nameof(ShowHeadings));
         OnPropertyChanged(nameof(EmptyStateGlyph));
         OnPropertyChanged(nameof(EmptyStateTitle));
         OnPropertyChanged(nameof(EmptyStateMessage));

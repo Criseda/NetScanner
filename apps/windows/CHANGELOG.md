@@ -30,6 +30,7 @@
 - A device without a hostname is called after its manufacturer, as in
   "Espressif device", or else its kind, as in "Phone". It is in lighter
   text, and sorting, copying and exporting still use only real hostnames.
+- The column headings are hidden until there are results.
 - Tab, Esc and the arrow keys no longer empty the Subnet and Host boxes.
   Scan was then off, so a scan was hard to start without a mouse.
 - Narrator reads the whole row of a device or port, and says how a table
