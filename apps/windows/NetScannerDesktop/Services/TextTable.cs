@@ -16,10 +16,15 @@ public static class TextTable
 
     /// <summary>
     /// A value as one cell of copied rows, which may be pasted into a
-    /// spreadsheet: never a formula, and never more than one line or cell.
+    /// spreadsheet: never a formula, and never more than one line or cell. A
+    /// quote in front would start a quoted cell there, which can hide a
+    /// formula or swallow the cells after it, so it becomes text as well.
     /// </summary>
-    private static string Cell(string value) =>
-        Csv.WithoutFormula(value).ReplaceLineEndings(" ").Replace('\t', ' ');
+    private static string Cell(string value)
+    {
+        string cell = value.StartsWith('"') ? "'" + value : Csv.WithoutFormula(value);
+        return cell.ReplaceLineEndings(" ").Replace('\t', ' ');
+    }
 
     public static string Format(string[] header, IEnumerable<string[]> rows) =>
         string.Join(Environment.NewLine, rows.Prepend(header).Select(row => string.Join('\t', row.Select(Cell))));

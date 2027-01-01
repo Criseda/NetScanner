@@ -199,6 +199,10 @@ public class CsvTests
         Assert.Equal(
             string.Join(Environment.NewLine, "nas", "'-1", "'@x y"),
             TextTable.Column(["nas", "-1", "@x\r\ny"]));
+        // A spreadsheet takes a quote in front as the start of a quoted cell.
+        Assert.Equal(
+            string.Join(Environment.NewLine, "A\tB", "'\"=1+1\"\t'\"Bob", "19\" rack\t"),
+            TextTable.Format(["A", "B"], [["\"=1+1\"", "\"Bob"], ["19\" rack", ""]]));
     }
 }
 
