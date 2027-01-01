@@ -33,8 +33,9 @@ public sealed class SavedScan
 
     public IEnumerable<HostResult> ToHosts() => Hosts.Select(h =>
     {
-        var host = new HostResult(h.IpAddress, h.Source, h.FoundAt) { IsSaved = true };
+        var host = new HostResult(h.IpAddress, h.Source, h.FoundAt);
         host.ApplyDetail(new HostDetail(h.IpAddress, h.Hostname, h.MacAddress, h.Vendor, h.Kind));
+        host.IsSaved = true;
         return host;
     });
 }

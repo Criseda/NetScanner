@@ -162,6 +162,49 @@ public class FilteredSortedViewTests
         Assert.Equal([3, 2, 1], view.View);
     }
 
+    private sealed class Row(int order)
+    {
+        public int Order = order;
+    }
+
+    /// <summary>Every change to the list costs it the selection or the scroll position.</summary>
+    [Fact]
+    public void An_update_moves_only_what_has_to_move()
+    {
+        var view = new FilteredSortedView<Row>(Comparer<Row>.Create((a, b) => a.Order.CompareTo(b.Order)));
+        Row one = new(10), two = new(20), three = new(30);
+        foreach (Row row in new[] { one, two, three })
+        {
+            view.Add(row);
+        }
+
+        int changes = 0;
+        view.View.CollectionChanged += (_, _) => changes++;
+
+        two.Order = 25;
+        view.Update(two);
+        view.Refresh();
+        Assert.Equal(0, changes);
+
+        one.Order = 27;
+        view.Update(one);
+        Assert.Equal([two, one, three], view.View);
+        Assert.Equal(2, changes); // out and in again
+
+        view.SetFilter(r => r.Order < 30);
+        Assert.Equal([two, one], view.View);
+        three.Order = 5;
+        view.Update(three);
+        Assert.Equal([three, two, one], view.View);
+        two.Order = 99;
+        view.Update(two);
+        Assert.Equal([three, one], view.View);
+
+        view.Remove(three);
+        Assert.Equal([one], view.View);
+        Assert.Equal([one, two], view.Source);
+    }
+
     [Fact]
     public void Clear_empties_both()
     {

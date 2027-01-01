@@ -99,6 +99,9 @@ public static class NetworkValidation
 
     private static string ToText(uint address) => string.Join('.', address >> 24, (address >> 16) & 255, (address >> 8) & 255, address & 255);
 
+    /// <summary>A scan of more hosts than this has to be confirmed.</summary>
+    public const long LargeScanHosts = 4096;
+
     /// <summary>Reads "1-1024", or "80" for a single port.</summary>
     public static bool TryParsePortRange(string? text, out int start, out int end, out string error)
     {

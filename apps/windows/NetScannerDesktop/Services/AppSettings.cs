@@ -210,6 +210,7 @@ public static class AppSettings
     public const string DiscoveryUsePing = "discovery.usePing";
     public const string DiscoveryResolve = "discovery.resolve";
     public const string DiscoveryShowDetails = "discovery.showDetails";
+    public const string DiscoveryRescanAtLaunch = "discovery.rescanAtLaunch";
     public const string DiscoveryRecent = "discovery.recent";
 
     public const string PortIp = "ports.ip";

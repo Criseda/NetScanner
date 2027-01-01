@@ -26,6 +26,10 @@ connection attempts, pings and questions such as "what is your name?",
 and shows you what they answer. A device can see that your computer
 contacted it.
 
+The Windows app also scans when it opens on a network that you have
+scanned before. Settings has a switch for that, **Scan when the app
+opens**. It never scans another network without being asked.
+
 To find a device's name, NetScanner may also ask the DNS server your
 computer uses, which is often your router or your internet provider.
 That request holds the device's IP address. No names are looked up when

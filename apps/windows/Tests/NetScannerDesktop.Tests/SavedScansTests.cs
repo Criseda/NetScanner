@@ -137,6 +137,30 @@ public sealed class SavedScansTests : IDisposable
         Assert.Equal("00:11:32:11:22:33", Nas().CurrentMacAddress);
     }
 
+    /// <summary>An answer from the address does not say that it is the same device.</summary>
+    [Fact]
+    public void A_saved_device_found_again_is_known_once_identified()
+    {
+        Open().Record(Home, Subnet, [Nas()]);
+        HostResult host = Open().Get(Home, Subnet)!.ToHosts().Single();
+
+        host.FoundAgain(new HostResult(host.IpAddress, "ARP", now));
+        Assert.Equal(("ARP", now, "nas", null), (host.Source, host.FoundAt, host.Hostname, host.CurrentMacAddress));
+
+        host.ApplyDetail(new HostDetail(host.IpAddress, null, "aa:bb:cc:dd:ee:ff", null, null));
+        Assert.Equal((null, "aa:bb:cc:dd:ee:ff"), (host.Hostname, host.CurrentMacAddress));
+    }
+
+    [Theory]
+    [InlineData("192.168.1.0/24", true)]
+    [InlineData("192.168.1.20/24", true)]
+    [InlineData("192.168.1.0/25", false)] // not the network, but a part of it
+    [InlineData("192.168.2.0/24", false)]
+    [InlineData("10.0.0.0/16", false)] // would have to be confirmed
+    [InlineData("", false)]
+    public void Scans_unasked_only_where_the_computer_is(string subnet, bool may) => Assert.Equal(may,
+        LocalNetwork.MayRescan(subnet, [new LocalSubnet("192.168.1.0/24", "Wi-Fi"), new LocalSubnet("10.0.0.0/16", "Ethernet")]));
+
     [Theory]
     [InlineData("")]
     [InlineData("{")]
