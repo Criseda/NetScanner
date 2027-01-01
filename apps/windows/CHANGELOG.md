@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.0.2
+
+- The first scan suggests the network with the internet connection. It
+  could suggest one of Hyper-V, WSL or VMware, because the networks were
+  sorted as text. Virtual networks are now last in the list, and VPN
+  tunnels are left out.
+- The list of networks follows the computer while the app is open, and so
+  does the suggested subnet until you change or scan it.
+- A subnet saved from the last scan is no longer suggested when it was
+  this computer's network and the computer has left it. One you typed for
+  another network stays.
+
 ## 2.0.1
 
 - The minimize, maximize and close buttons are visible when the app theme

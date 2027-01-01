@@ -51,6 +51,7 @@ yet tried it on a real machine of that kind. "–" means it does not apply.
 | Copy as text, CSV export | – | ✓ | ✓ |
 | Port results kept between launches | – | To do | ✓ |
 | Recently used subnets and hosts | – | To do | ✓ |
+| The last subnet is dropped once the computer has left that network | – | To do | ✓ |
 | Timeout for one port scan, and a warning when it makes it slow | ✓ | To do | ✓ |
 | Time left during a port scan | – | To do | ✓ |
 | Engine output, for a bug report | – | To do | ✓ |

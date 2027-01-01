@@ -197,6 +197,7 @@ public static class AppSettings
     // Well-known keys -----------------------------------------------------
 
     public const string DiscoverySubnet = "discovery.subnet";
+    public const string DiscoverySubnetAttached = "discovery.subnetAttached"; // was it this computer's own network?
     public const string DiscoveryUsePing = "discovery.usePing";
     public const string DiscoveryResolve = "discovery.resolve";
     public const string DiscoveryRecent = "discovery.recent";

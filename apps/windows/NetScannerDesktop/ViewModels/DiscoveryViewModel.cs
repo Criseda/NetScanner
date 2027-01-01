@@ -2,10 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Net.NetworkInformation;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml.Controls;
 using NetScannerDesktop.Models;
 using NetScannerDesktop.Services;
@@ -19,7 +21,7 @@ namespace NetScannerDesktop.ViewModels;
 /// </summary>
 public sealed partial class DiscoveryViewModel : ScanViewModelBase
 {
-    private readonly List<LocalSubnet> localSubnets = new();
+    private List<LocalSubnet> localSubnets = new();
     private readonly Dictionary<string, HostResult> hostsByIp = new();
     private readonly FilteredSortedView<HostResult> hostView = new(ByIp);
 
@@ -325,6 +327,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
     /// </summary>
     public void UpdateSuggestions(string filter)
     {
+        suggestionFilter = filter;
         string f = filter.Trim();
         var items = localSubnets
             .Select(s => new SubnetSuggestion(s.Cidr, s.AdapterName))
@@ -339,6 +342,61 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         foreach (SubnetSuggestion item in items)
         {
             SubnetSuggestions.Add(item);
+        }
+    }
+
+    private string suggestionFilter = string.Empty;
+
+    // Networks ---------------------------------------------------------------
+
+    /// <summary>
+    /// The subnet the app itself put in the box. While the box still holds
+    /// it, it follows the computer to another network; once the user changes
+    /// it or scans it, it is theirs and stays.
+    /// </summary>
+    private string? offeredSubnet;
+
+    private void OfferSubnet()
+    {
+        offeredSubnet = LocalNetwork.SubnetToOffer(
+            AppSettings.GetString(AppSettings.DiscoverySubnet),
+            AppSettings.GetBool(AppSettings.DiscoverySubnetAttached),
+            localSubnets, Subnet);
+        Subnet = offeredSubnet;
+    }
+
+    /// <summary>
+    /// Keeps the networks current while the app is open. Connecting raises a
+    /// burst of events, the first before the default route is there, so the
+    /// list is read once they have been quiet for a second.
+    /// </summary>
+    private void FollowNetworkChanges()
+    {
+        DispatcherQueue queue = DispatcherQueue.GetForCurrentThread();
+        DispatcherQueueTimer settled = queue.CreateTimer();
+        settled.Interval = TimeSpan.FromSeconds(1);
+        settled.IsRepeating = false;
+        settled.Tick += (_, _) => RefreshLocalSubnets();
+
+        // Raised on another thread. Start() on a running timer starts it over.
+        // The lambda is needed: WinRT cannot take a method of its own object as
+        // the callback, and throws.
+        NetworkChange.NetworkAddressChanged += (_, _) => queue.TryEnqueue(() => settled.Start());
+    }
+
+    private void RefreshLocalSubnets()
+    {
+        List<LocalSubnet> current = LocalNetwork.GetLocalSubnets();
+        if (current.SequenceEqual(localSubnets))
+        {
+            return;
+        }
+
+        localSubnets = current;
+        UpdateSuggestions(suggestionFilter);
+        if (Subnet == offeredSubnet)
+        {
+            OfferSubnet();
         }
     }
 
@@ -360,22 +418,14 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
 
         loaded = true;
         IsFirstRunTipOpen = !AppSettings.GetBool(AppSettings.SeenTeachingTip);
-        localSubnets.AddRange(LocalNetwork.GetLocalSubnets());
+        localSubnets = LocalNetwork.GetLocalSubnets();
+        FollowNetworkChanges();
         UpdateSuggestions(string.Empty);
 
-        // Restore last session: saved subnet wins, else first local net.
+        // Restore last session.
         UsePingFallback = AppSettings.GetBool(AppSettings.DiscoveryUsePing);
         IdentifyDevices = AppSettings.GetBool(AppSettings.DiscoveryResolve, true);
-        string saved = AppSettings.GetString(AppSettings.DiscoverySubnet);
-        if (!string.IsNullOrWhiteSpace(saved))
-        {
-            Subnet = saved;
-        }
-        else if (localSubnets.Count > 0)
-        {
-            Subnet = localSubnets[0].Cidr;
-        }
-
+        OfferSubnet();
         StatusText = IdleStatus();
 
         if (await ProbeEngineAsync() is not { } version)
@@ -421,7 +471,9 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
 
         ClearHosts();
         lastScan = null;
+        offeredSubnet = null;
         AppSettings.SetString(AppSettings.DiscoverySubnet, target);
+        AppSettings.SetBool(AppSettings.DiscoverySubnetAttached, LocalNetwork.IsAttached(target, localSubnets));
         AppSettings.PushRecent(AppSettings.DiscoveryRecent, target);
         UpdateSuggestions(string.Empty);
 
