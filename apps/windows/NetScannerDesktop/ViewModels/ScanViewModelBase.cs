@@ -158,7 +158,13 @@ public abstract partial class ScanViewModelBase : ObservableObject
     /// <see cref="RefreshProgress"/>), and turns cancellation and failures
     /// into a status line / error notice.
     /// </summary>
+    /// <param name="clearResults">
+    /// Called once the scan counts as running. Before that, an empty list
+    /// would hide the column headings for a moment, and one that has the focus
+    /// would lose it.
+    /// </param>
     protected async Task<ScanOutcome> RunScanAsync(
+        Action clearResults,
         Func<TimeSpan, string> progressStatus,
         Func<CancellationToken, Stopwatch, Task> scan,
         Func<TimeSpan, string> cancelledStatus)
@@ -182,6 +188,7 @@ public abstract partial class ScanViewModelBase : ObservableObject
         var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
         timer.Tick += (_, _) => RefreshProgress();
         IsScanning = true;
+        clearResults();
         Announce?.Invoke("Scan started.");
         timer.Start();
         RefreshProgress();

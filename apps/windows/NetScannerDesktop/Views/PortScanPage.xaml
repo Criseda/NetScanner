@@ -251,6 +251,7 @@
 
                         <!-- Column headers: click to sort, click again to reverse. -->
                         <Border
+                            Visibility="{x:Bind ViewModel.ShowHeadings, Mode=OneWay}"
                             Padding="{StaticResource TableRowPadding}"
                             BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
                             BorderThickness="0,0,0,1">
