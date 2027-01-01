@@ -13,7 +13,7 @@
 		from the same commit (Scripts/build-engine.ps1).
 	-->
 	<PropertyGroup>
-		<Version>2.0.1</Version>
+		<Version>2.0.2</Version>
 
 		<!--
 			Pinned to the release that matches the widely installed 1.8 runtime
