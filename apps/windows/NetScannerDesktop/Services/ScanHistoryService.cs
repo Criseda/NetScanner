@@ -23,6 +23,10 @@ public sealed class HostPortHistory
     /// <summary>Which device had the address then, if known.</summary>
     public string? MacAddress { get; set; }
 
+    /// <summary>The way to the host then. Only needed while the network is null, which is never saved.</summary>
+    [JsonIgnore]
+    public Route? Route { get; set; }
+
     public DateTime ScannedAt { get; set; } = DateTime.Now;
     public string PortRange { get; set; } = string.Empty;
 
@@ -33,7 +37,7 @@ public sealed class HostPortHistory
 /// <summary>
 /// Port results of earlier scans, kept between launches. An address is a
 /// different device on every network, so a result belongs to the network it
-/// was found on (<see cref="NetworkSnapshot.NetworkOf"/>) and is only
+/// was found on (<see cref="HostPlace.Network"/>) and is only
 /// returned there.
 /// </summary>
 public sealed class ScanHistoryService
@@ -64,30 +68,30 @@ public sealed class ScanHistoryService
         var shared = new ScanHistoryService(Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "NetScanner", "history.json"));
-        NetworkChange.NetworkAddressChanged += (_, _) => shared.ForgetUnrecognised();
+        NetworkChange.NetworkAddressChanged += (_, _) => shared.ForgetUnrecognised(Route.To);
         return shared;
     }
 
-    /// <param name="network">
-    /// Where the host was scanned, or null when that cannot be recognised. Such
-    /// a result is not saved, and only lasts until the computer's networks change.
-    /// </param>
-    /// <param name="mac">The host's MAC address, if known.</param>
-    public void Record(string ip, string? network, string? mac, string portRange, IEnumerable<PortResult> openPorts)
+    /// <summary>
+    /// Keeps the result of a scan. On a network that cannot be recognised it is
+    /// not saved, and only lasts while the way to the host stays the same.
+    /// </summary>
+    public void Record(string ip, HostPlace place, string portRange, IEnumerable<PortResult> openPorts)
     {
-        if (string.IsNullOrWhiteSpace(ip))
+        if (NetworkValidation.NormalizeIpv4(ip) is not { } cleanIp)
         {
             return;
         }
 
-        string cleanIp = ip.Trim();
         lock (sync)
         {
-            history[(network, cleanIp)] = new HostPortHistory
+            history.Remove((null, cleanIp));
+            history[(place.Network, cleanIp)] = new HostPortHistory
             {
                 IpAddress = cleanIp,
-                Network = network,
-                MacAddress = mac,
+                Network = place.Network,
+                MacAddress = place.Mac,
+                Route = place.Route,
                 ScannedAt = now(),
                 PortRange = portRange,
                 OpenPorts = openPorts.OrderBy(p => p.Port).ToList()
@@ -99,22 +103,30 @@ public sealed class ScanHistoryService
     }
 
     /// <summary>
-    /// The result for this address on this network, unless another device has
+    /// The result for this address at this place, unless another device has
     /// the address now. An unknown MAC address, then or now, proves nothing.
     /// </summary>
-    public bool TryGet(string ip, string? network, string? mac, [NotNullWhen(true)] out HostPortHistory? entry)
+    public bool TryGet(string ip, HostPlace place, [NotNullWhen(true)] out HostPortHistory? entry)
     {
+        entry = null;
+        if (NetworkValidation.NormalizeIpv4(ip) is not { } cleanIp)
+        {
+            return false;
+        }
+
         lock (sync)
         {
-            if (history.TryGetValue((network, (ip ?? string.Empty).Trim()), out entry) &&
-                !IsExpired(entry) && !AreDifferent(entry.MacAddress, mac))
+            // One without a network is the newer one (see Record). It also
+            // counts once the network has been recognised after all.
+            if (history.TryGetValue((null, cleanIp), out HostPortHistory? found)
+                    ? place.Route is not null && found.Route == place.Route
+                    : place.Network is not null && history.TryGetValue((place.Network, cleanIp), out found))
             {
-                return true;
+                entry = IsExpired(found!) || AreDifferent(found!.MacAddress, place.Mac) ? null : found;
             }
         }
 
-        entry = null;
-        return false;
+        return entry is not null;
     }
 
     public void Clear()
@@ -128,14 +140,20 @@ public sealed class ScanHistoryService
         HistoryCleared?.Invoke();
     }
 
-    /// <summary>After a network change, an unrecognised network may be another one.</summary>
-    internal void ForgetUnrecognised()
+    /// <summary>
+    /// After a network change: an unrecognised network reached in another way
+    /// may be another one. Other changes, such as WSL starting, do not matter.
+    /// </summary>
+    internal void ForgetUnrecognised(Func<string, Route?> routeTo)
     {
         lock (sync)
         {
-            foreach (var key in history.Keys.Where(k => k.Network is null).ToList())
+            foreach (var (key, entry) in history.Where(h => h.Key.Network is null).ToList())
             {
-                history.Remove(key);
+                if (routeTo(key.Ip) != entry.Route)
+                {
+                    history.Remove(key);
+                }
             }
         }
     }
@@ -155,6 +173,7 @@ public sealed class ScanHistoryService
                 return;
             }
 
+            bool isOutdated = false;
             string json = File.ReadAllText(filePath);
             foreach (HostPortHistory item in JsonSerializer.Deserialize(json, HistoryJsonContext.Default.ListHostPortHistory) ?? [])
             {
@@ -163,6 +182,16 @@ public sealed class ScanHistoryService
                 {
                     history[(item.Network, item.IpAddress)] = item;
                 }
+                else
+                {
+                    isOutdated = true;
+                }
+            }
+
+            // Forgotten means gone from the disk, too (see PRIVACY.md).
+            if (isOutdated)
+            {
+                SaveToDisk();
             }
         }
         catch

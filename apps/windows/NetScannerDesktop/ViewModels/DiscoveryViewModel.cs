@@ -383,6 +383,8 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
 
     private void RefreshLocalSubnets()
     {
+        RefreshHistoryForHosts(); // Results of the network left behind.
+
         List<LocalSubnet> current = LocalNetwork.GetLocalSubnets();
         if (current.SequenceEqual(localSubnets))
         {
@@ -450,11 +452,12 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         }
     }
 
-    private void ShowSavedPorts(HostResult host) =>
-        host.OpenPorts = ScanHistoryService.Shared.TryGet(
-            host.IpAddress, networks.NetworkOf(host.IpAddress), host.MacAddress ?? networks.MacOf(host.IpAddress), out var saved)
-            ? saved.OpenPorts
-            : null;
+    private void ShowSavedPorts(HostResult host)
+    {
+        HostPlace place = networks.PlaceOf(host.IpAddress);
+        place = place with { Mac = host.MacAddress ?? place.Mac };
+        host.OpenPorts = ScanHistoryService.Shared.TryGet(host.IpAddress, place, out var saved) ? saved.OpenPorts : null;
+    }
 
     // Commands ----------------------------------------------------------------
 

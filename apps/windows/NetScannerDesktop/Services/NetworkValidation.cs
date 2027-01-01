@@ -22,6 +22,14 @@ public static class NetworkValidation
             o.Length is >= 1 and <= 3 && o.All(char.IsAsciiDigit) && int.Parse(o) <= 255);
     }
 
+    /// <summary>
+    /// The usual way to write an address, or null when it is not valid. The
+    /// engine reads 192.168.1.010 as 192.168.1.10, while IPAddress.Parse takes
+    /// a leading zero for octal and makes it 192.168.1.8.
+    /// </summary>
+    public static string? NormalizeIpv4(string? text) =>
+        IsValidIpv4(text) ? string.Join('.', text!.Trim().Split('.').Select(int.Parse)) : null;
+
     public static bool TryParseCidr(string? text, out string error)
     {
         error = string.Empty;

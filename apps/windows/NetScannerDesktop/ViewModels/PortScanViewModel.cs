@@ -258,7 +258,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
 
         latestRequest++;
         ClearPorts();
-        string target = IpAddress.Trim();
+        string target = NetworkValidation.NormalizeIpv4(IpAddress) ?? IpAddress.Trim();
         resultTarget = target;
         resultOutcome = null;
         string range = $"{start}-{end}";
@@ -268,7 +268,8 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
         AppSettings.PushRecent(AppSettings.PortRecent, target);
         RefreshRecent();
 
-        string? network = NetworkSnapshot.Read().NetworkOf(target);
+        using var route = new RouteWatch(target);
+        string? network = NetworkSnapshot.Read().PlaceOf(target).Network;
         var portProgress = new Progress<PortResult>(port =>
         {
             AddPort(port);
@@ -291,11 +292,13 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
                     : $"{PortCountTitle} on {target} ({range}, {total}).";
 
                 // Not when the computer changed networks meanwhile: the result
-                // could be from either.
-                NetworkSnapshot after = NetworkSnapshot.Read();
-                if (after.NetworkOf(target) == network)
+                // could be from either. The router's MAC address may be known
+                // only before or after; that is no change.
+                HostPlace place = NetworkSnapshot.Read().PlaceOf(target);
+                place = place with { Network = place.Network ?? network };
+                if (!route.HasChanged && (network is null || network == place.Network))
                 {
-                    ScanHistoryService.Shared.Record(target, network, after.MacOf(target), range, OpenPorts);
+                    ScanHistoryService.Shared.Record(target, place, range, OpenPorts);
                 }
             },
             elapsed => CurrentProgress is { } at
@@ -374,7 +377,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
             return;
         }
 
-        string cleanIp = ip.Trim();
+        string cleanIp = NetworkValidation.NormalizeIpv4(ip) ?? ip.Trim();
         if (IsScanning)
         {
             if (cleanIp != resultTarget)
@@ -398,8 +401,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
         ClearPorts();
         ClearLog();
 
-        NetworkSnapshot networks = NetworkSnapshot.Read();
-        if (ScanHistoryService.Shared.TryGet(cleanIp, networks.NetworkOf(cleanIp), networks.MacOf(cleanIp), out var history))
+        if (ScanHistoryService.Shared.TryGet(cleanIp, NetworkSnapshot.Read().PlaceOf(cleanIp), out var history))
         {
             foreach (PortResult port in history.OpenPorts)
             {

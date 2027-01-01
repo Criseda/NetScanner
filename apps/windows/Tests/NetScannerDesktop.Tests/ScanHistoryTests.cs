@@ -24,7 +24,11 @@ public sealed class ScanHistoryTests : IDisposable
     private ScanHistoryService Launch() => new(FilePath, () => now);
 
     private static void Record(ScanHistoryService history, string? network, string? mac = Mac, int port = 80) =>
-        history.Record(Router, network, mac, "1-1024", [new PortResult(port)]);
+        history.Record(Router, At(network, mac), "1-1024", [new PortResult(port)]);
+
+    private static readonly Route Direct = new(4, null, "192.168.1.20");
+
+    private static HostPlace At(string? network, string? mac, Route? route = null) => new(network, mac, route ?? Direct);
 
     public void Dispose() => Directory.Delete(folder, recursive: true);
 
@@ -32,7 +36,7 @@ public sealed class ScanHistoryTests : IDisposable
     public void A_result_is_back_on_its_own_network_after_a_restart()
     {
         Record(Launch(), Home);
-        Assert.True(Launch().TryGet(Router, Home, Mac, out HostPortHistory? saved));
+        Assert.True(Launch().TryGet(Router, At(Home, Mac), out HostPortHistory? saved));
         Assert.Equal([80], saved.OpenPorts.Select(p => p.Port));
         Assert.Equal("1-1024", saved.PortRange);
         Assert.Equal(now, saved.ScannedAt);
@@ -43,8 +47,8 @@ public sealed class ScanHistoryTests : IDisposable
     {
         ScanHistoryService history = Launch();
         Record(history, Home);
-        Assert.False(history.TryGet(Router, Cafe, null, out _));
-        Assert.False(Launch().TryGet(Router, Cafe, null, out _));
+        Assert.False(history.TryGet(Router, At(Cafe, null), out _));
+        Assert.False(Launch().TryGet(Router, At(Cafe, null), out _));
     }
 
     [Fact]
@@ -55,8 +59,8 @@ public sealed class ScanHistoryTests : IDisposable
         Record(history, Cafe, mac: null, port: 443);
 
         ScanHistoryService next = Launch();
-        Assert.True(next.TryGet(Router, Home, null, out HostPortHistory? home));
-        Assert.True(next.TryGet(Router, Cafe, null, out HostPortHistory? cafe));
+        Assert.True(next.TryGet(Router, At(Home, null), out HostPortHistory? home));
+        Assert.True(next.TryGet(Router, At(Cafe, null), out HostPortHistory? cafe));
         Assert.Equal(80, home.OpenPorts.Single().Port);
         Assert.Equal(443, cafe.OpenPorts.Single().Port);
     }
@@ -71,7 +75,7 @@ public sealed class ScanHistoryTests : IDisposable
     {
         ScanHistoryService history = Launch();
         Record(history, Home, macThen);
-        Assert.Equal(expected, history.TryGet(Router, Home, macNow, out _));
+        Assert.Equal(expected, history.TryGet(Router, At(Home, macNow), out _));
     }
 
     [Fact]
@@ -79,21 +83,71 @@ public sealed class ScanHistoryTests : IDisposable
     {
         ScanHistoryService history = Launch();
         Record(history, Home);
-        Assert.False(history.TryGet(Router, null, null, out _));
+        Assert.False(history.TryGet(Router, At(null, null), out _));
     }
 
     [Fact]
-    public void A_result_of_an_unrecognised_network_lasts_until_the_network_changes()
+    public void A_result_of_an_unrecognised_network_is_not_saved()
+    {
+        ScanHistoryService history = Launch();
+        Record(history, null);
+        Assert.True(history.TryGet(Router, At(null, null), out _));
+        Assert.False(Launch().TryGet(Router, At(null, null), out _));
+    }
+
+    public static TheoryData<Route?> OtherRoutes => new()
+    {
+        new Route(9, null, "192.168.1.20"),         // another adapter
+        new Route(4, null, "192.168.1.33"),         // another address of this computer
+        new Route(4, "10.0.0.1", "192.168.1.20"),   // through a router
+        null,                                       // no way there
+    };
+
+    [Theory]
+    [MemberData(nameof(OtherRoutes))]
+    public void A_result_of_an_unrecognised_network_lasts_while_the_route_stays(Route? other)
+    {
+        ScanHistoryService history = Launch();
+        Record(history, null);
+        Assert.False(history.TryGet(Router, new HostPlace(null, null, other), out _));
+
+        history.ForgetUnrecognised(_ => Direct); // something else changed, such as WSL starting
+        Assert.True(history.TryGet(Router, At(null, null), out _));
+
+        history.ForgetUnrecognised(_ => other);
+        Assert.False(history.TryGet(Router, At(null, null), out _)); // also when the route comes back
+    }
+
+    [Fact]
+    public void Network_changes_keep_the_results_of_recognised_networks()
     {
         ScanHistoryService history = Launch();
         Record(history, Home);
-        Record(history, null);
-        Assert.True(history.TryGet(Router, null, null, out _));
-        Assert.False(Launch().TryGet(Router, null, null, out _)); // not saved
+        history.ForgetUnrecognised(_ => null);
+        Assert.True(history.TryGet(Router, At(Home, null), out _));
+    }
 
-        history.ForgetUnrecognised();
-        Assert.False(history.TryGet(Router, null, null, out _));
-        Assert.True(history.TryGet(Router, Home, null, out _));
+    [Fact]
+    public void A_result_still_shows_once_its_network_is_recognised()
+    {
+        ScanHistoryService history = Launch();
+        Record(history, Home, port: 80);
+        Record(history, null, port: 443);
+        Assert.True(history.TryGet(Router, At(Home, null), out HostPortHistory? entry));
+        Assert.Equal(443, entry.OpenPorts.Single().Port); // the newer one
+
+        Record(history, Home, port: 22);
+        Assert.True(history.TryGet(Router, At(Home, null), out entry));
+        Assert.Equal(22, entry.OpenPorts.Single().Port);
+    }
+
+    [Fact]
+    public void An_address_with_leading_zeros_is_the_same_host()
+    {
+        ScanHistoryService history = Launch();
+        history.Record("192.168.1.008", At(Home, null), "1-1024", []);
+        Assert.True(history.TryGet("192.168.1.8", At(Home, null), out _));
+        Assert.True(history.TryGet("192.168.001.08", At(Home, null), out _));
     }
 
     [Fact]
@@ -102,8 +156,18 @@ public sealed class ScanHistoryTests : IDisposable
         File.WriteAllText(FilePath,
             """[{"IpAddress":"192.168.1.1","ScannedAt":"2026-12-31T10:00:00","PortRange":"1-1024","OpenPorts":[{"Port":80}]}]""");
         ScanHistoryService history = Launch();
-        Assert.False(history.TryGet(Router, Home, null, out _));
-        Assert.False(history.TryGet(Router, null, null, out _));
+        Assert.False(history.TryGet(Router, At(Home, null), out _));
+        Assert.False(history.TryGet(Router, At(null, null), out _));
+        Assert.DoesNotContain(Router, File.ReadAllText(FilePath));
+    }
+
+    [Fact]
+    public void Opening_the_app_removes_old_results_from_the_disk()
+    {
+        Record(Launch(), Home);
+        now += ScanHistoryService.MaxAge + TimeSpan.FromMinutes(1);
+        Launch();
+        Assert.DoesNotContain(Router, File.ReadAllText(FilePath));
     }
 
     [Fact]
@@ -113,13 +177,13 @@ public sealed class ScanHistoryTests : IDisposable
         Record(history, Home);
 
         now += ScanHistoryService.MaxAge;
-        Assert.True(history.TryGet(Router, Home, null, out _));
+        Assert.True(history.TryGet(Router, At(Home, null), out _));
 
         now += TimeSpan.FromMinutes(1);
-        Assert.False(history.TryGet(Router, Home, null, out _)); // the app was open all the time
-        Assert.False(Launch().TryGet(Router, Home, null, out _));
+        Assert.False(history.TryGet(Router, At(Home, null), out _)); // the app was open all the time
+        Assert.False(Launch().TryGet(Router, At(Home, null), out _));
 
-        history.Record("192.168.1.2", Home, null, "1-1024", []);
+        history.Record("192.168.1.2", At(Home, null), "1-1024", []);
         Assert.DoesNotContain("192.168.1.1\"", File.ReadAllText(FilePath)); // nor kept in the file
     }
 
@@ -133,9 +197,9 @@ public sealed class ScanHistoryTests : IDisposable
     {
         File.WriteAllText(FilePath, content);
         ScanHistoryService history = Launch();
-        Assert.False(history.TryGet(Router, Home, null, out _));
+        Assert.False(history.TryGet(Router, At(Home, null), out _));
         Record(history, Home);
-        Assert.True(Launch().TryGet(Router, Home, null, out _));
+        Assert.True(Launch().TryGet(Router, At(Home, null), out _));
     }
 
     [Fact]
@@ -144,7 +208,7 @@ public sealed class ScanHistoryTests : IDisposable
         ScanHistoryService history = Launch();
         Record(history, Home);
         history.Clear();
-        Assert.False(history.TryGet(Router, Home, null, out _));
+        Assert.False(history.TryGet(Router, At(Home, null), out _));
         Assert.False(File.Exists(FilePath));
     }
 }
@@ -165,9 +229,9 @@ public class NetworkSnapshotTests
     [InlineData("")]
     public void Addresses_outside_any_network_are_not_recognised(string ip)
     {
-        NetworkSnapshot networks = NetworkSnapshot.Read();
-        Assert.Null(networks.NetworkOf(ip));
-        Assert.Null(networks.MacOf(ip));
+        HostPlace place = NetworkSnapshot.Read().PlaceOf(ip);
+        Assert.Null(place.Network);
+        Assert.Null(place.Mac);
     }
 
     [Fact]
@@ -177,11 +241,36 @@ public class NetworkSnapshotTests
         NetworkSnapshot networks = NetworkSnapshot.Read();
         foreach (Attachment a in LocalNetwork.Attachments().Where(a => a.Router is not null))
         {
-            if (networks.NetworkOf(a.Router!) is { } name)
+            if (networks.PlaceOf(a.Router!) is { Network: { } name } router)
             {
-                Assert.Equal($"{a.Subnet.Cidr} {networks.MacOf(a.Router!)}", name);
-                Assert.Equal(name, networks.NetworkOf(a.Address)); // this computer is on it, too
+                Assert.Equal($"{a.Subnet.Cidr} {router.Mac}", name);
+                Assert.Equal(name, networks.PlaceOf(a.Address).Network); // this computer is on it, too
             }
         }
+    }
+
+    [Theory]
+    [InlineData("192.168.1.008", "192.168.1.8")]
+    [InlineData("192.168.1.010", "192.168.1.10")] // not octal
+    [InlineData(" 10.0.0.1 ", "10.0.0.1")]
+    [InlineData("1.2.3", null)]
+    [InlineData(null, null)]
+    public void Addresses_are_written_the_way_the_engine_reads_them(string? text, string? expected) =>
+        Assert.Equal(expected, NetworkValidation.NormalizeIpv4(text));
+
+    [Theory]
+    [InlineData("192.168.1.008")]
+    [InlineData("127.0.0.08")]
+    [InlineData("255.255.255.255")]
+    [InlineData("0.0.0.0")]
+    public void Every_address_the_form_takes_can_be_looked_up(string ip) =>
+        Assert.Null(Record.Exception(() => NetworkSnapshot.Read().PlaceOf(ip)));
+
+    [Fact]
+    public void The_route_to_this_computer_itself_does_not_change()
+    {
+        using var watch = new RouteWatch("127.0.0.1");
+        Assert.Equal("127.0.0.1", Route.To("127.0.0.1")?.Source);
+        Assert.False(watch.HasChanged);
     }
 }
