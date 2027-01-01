@@ -2,8 +2,8 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Navigation;
+using NetScannerDesktop.Services;
 using NetScannerDesktop.ViewModels;
-using Windows.ApplicationModel.DataTransfer;
 
 namespace NetScannerDesktop.Views;
 
@@ -42,8 +42,6 @@ public sealed partial class SettingsPage : Page
 
     private void CopyCrashLogPath_Click(object sender, RoutedEventArgs e)
     {
-        var package = new DataPackage();
-        package.SetText(ViewModel.CrashLogPath);
-        Clipboard.SetContent(package);
+        ClipboardText.Copy(ViewModel.CrashLogPath);
     }
 }

@@ -117,16 +117,27 @@ public sealed partial class HostResult : ObservableObject
         string.IsNullOrEmpty(value) ? null : $"{label}: {value}";
 
     /// <summary>
-    /// "Copy > Everything (as a table)": the hosts table as aligned text.
-    /// Open ports go last because they can be much longer than the rest.
+    /// "Copy > Everything (as a table)", under the headings of the table.
     /// </summary>
     public static string FormatTable(IEnumerable<HostResult> hosts) => TextTable.Format(
-        ["Name", "IP address", "Manufacturer", "MAC address", "Found via", "Found at", "Open ports"],
+        ["Name", "IP address", "Manufacturer", "MAC address", "Found via", "Open ports", "Found at", "Kind"],
         hosts.Select(h => new[]
         {
             h.Hostname ?? string.Empty, h.IpAddress, h.Vendor ?? string.Empty, h.MacAddress ?? string.Empty,
-            h.Source, h.FoundAtShort, h.PortsSummaryForTable,
+            h.Source, h.PortsSummaryForTable, h.FoundAtShort, h.IsKindKnown ? h.KindLabel : string.Empty,
         }));
+
+    /// <summary>
+    /// For Export. Scripts read these columns, and the macOS app is to write
+    /// the same (<c>protocol/export/hosts.csv</c>): only add new ones, at the end.
+    /// </summary>
+    public static string FormatCsv(IEnumerable<HostResult> hosts) => Csv.Format(
+        hosts.Select(h => new[]
+        {
+            h.IpAddress, h.Hostname ?? string.Empty, h.MacAddress ?? string.Empty, h.Vendor ?? string.Empty,
+            h.Source, h.FoundAt.ToString("s"), h.PortsDetail, h.Kind ?? string.Empty,
+        }),
+        ["ip_address", "hostname", "mac_address", "vendor", "source", "found_at", "ports", "kind"]);
 
     private string PortsSummaryForTable => OpenPorts is null ? string.Empty : OpenPorts.Count > 0 ? PortsDetail : "None open";
 

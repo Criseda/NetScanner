@@ -13,6 +13,17 @@ apps can read them, whichever machine the change was made on.
 | `error.ndjson` | `ns -s 192.168.1.0/33 --json` |
 | `neighbors.ndjson` | `--neighbor-table=parent`: the request `ns` prints, then the answer the macOS app sends |
 
+The apps' Export buttons write the same columns, whichever app is used:
+
+| File | Exported after |
+| --- | --- |
+| `export/hosts.csv` | `discovery.ndjson`, with the ports of `ports.ndjson` known for 192.168.1.10 |
+| `export/ports.csv` | `ports.ndjson` |
+
+`kind` is the id the engine gives. Scripts read these files, so columns
+are only ever added, at the end. The Windows app's tests compare its
+export with them; the macOS app is to follow (#134).
+
 The devices are made up. Never paste a scan of a real network here. The
 protocol itself is described in [docs/README.md](../docs/README.md),
 under "Machine-readable output".

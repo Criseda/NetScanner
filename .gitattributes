@@ -5,3 +5,7 @@
 # The tests compare it with what ns prints, which ends lines with LF on
 # every system.
 protocol/*.ndjson text eol=lf
+
+# The tests compare these with what the apps export, and a CSV file ends
+# its lines with CRLF on every system.
+protocol/export/*.csv text eol=crlf

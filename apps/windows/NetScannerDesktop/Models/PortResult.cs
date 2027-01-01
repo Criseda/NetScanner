@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using NetScannerDesktop.Services;
 
@@ -128,7 +129,7 @@ public sealed record PortResult(
     private static string? Line(string label, string? value) =>
         string.IsNullOrEmpty(value) ? null : $"{label}: {value}";
 
-    /// <summary>"Copy > Everything (as a table)": the ports table as aligned text, under a line naming the host.</summary>
+    /// <summary>"Copy > Everything (as a table)": under the headings of the table and a line that names the host.</summary>
     public static string FormatTable(string host, IEnumerable<PortResult> ports) =>
         $"Open ports on {host}" + Environment.NewLine + TextTable.Format(
             ["Port", "Service", "Category", "IANA name", "Description"],
@@ -136,6 +137,18 @@ public sealed record PortResult(
             {
                 p.Port.ToString(), p.Service ?? string.Empty, p.CategoryLabel, p.Iana ?? string.Empty, p.DescriptionText ?? string.Empty,
             }));
+
+    /// <summary>
+    /// For Export. Scripts read these columns, and the macOS app is to write
+    /// the same (<c>protocol/export/ports.csv</c>): only add new ones, at the end.
+    /// </summary>
+    public static string FormatCsv(string host, IEnumerable<PortResult> ports) => Csv.Format(
+        ports.Select(p => new[]
+        {
+            host, p.Port.ToString(CultureInfo.InvariantCulture), p.Service ?? string.Empty,
+            p.Iana ?? string.Empty, p.CategoryLabel, p.Description ?? string.Empty,
+        }),
+        ["ip_address", "port", "service", "iana_service", "category", "description"]);
 
     /// <summary>
     /// One-line summary of a host's open ports for the Discovery table:

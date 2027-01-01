@@ -406,16 +406,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
             return;
         }
 
-        string host = ResultHost;
-        string csv = Csv.Format(
-            VisiblePorts.Select(p => new[]
-            {
-                host, p.Port.ToString(CultureInfo.InvariantCulture), p.Service ?? string.Empty,
-                p.Iana ?? string.Empty, p.CategoryLabel, p.Description ?? string.Empty,
-            }),
-            new[] { "ip_address", "port", "service", "iana_service", "category", "description" });
-
-        await SaveCsvAsync("ports", csv, $"{VisiblePorts.Count:N0} ports");
+        await SaveCsvAsync("ports", PortResult.FormatCsv(ResultHost, VisiblePorts), $"{VisiblePorts.Count:N0} ports");
     }
 
     /// <summary>

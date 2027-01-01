@@ -194,11 +194,15 @@ public class CsvTests
     public void Neutralises_formulas_in_copied_rows_and_columns()
     {
         Assert.Equal(
-            string.Join(Environment.NewLine, "A      B", "'=1+1  two lines and cells"),
+            string.Join(Environment.NewLine, "A\tB", "'=1+1\ttwo lines and cells"),
             TextTable.Format(["A", "B"], [["=1+1", "two\nlines\tand cells"]]));
         Assert.Equal(
             string.Join(Environment.NewLine, "nas", "'-1", "'@x y"),
             TextTable.Column(["nas", "-1", "@x\r\ny"]));
+        // A spreadsheet takes a quote in front as the start of a quoted cell.
+        Assert.Equal(
+            string.Join(Environment.NewLine, "A\tB", "'\"=1+1\"\t'\"Bob", "19\" rack\t"),
+            TextTable.Format(["A", "B"], [["\"=1+1\"", "\"Bob"], ["19\" rack", ""]]));
     }
 }
 
@@ -263,23 +267,20 @@ public class HostResultTests
     }
 
     [Fact]
-    public void Hosts_table_puts_open_ports_last_and_leaves_unknowns_blank()
+    public void Hosts_table_pastes_as_cells_and_leaves_unknowns_blank()
     {
         var nas = new HostResult("192.168.1.10", "TCP", DateTime.Now);
-        nas.ApplyDetail(new HostDetail("192.168.1.10", "nas", "00:11:32:11:22:33", "Synology"));
+        nas.ApplyDetail(new HostDetail("192.168.1.10", "nas", "00:11:32:11:22:33", "Synology", "nas"));
         nas.OpenPorts = [new PortResult(22, "SSH")];
         var quiet = new HostResult("192.168.1.2", "ARP", DateTime.Now);
 
-        string[] lines = HostResult.FormatTable([nas, quiet]).Split(Environment.NewLine);
-
-        Assert.Equal(3, lines.Length);
-        Assert.StartsWith("Name  IP address    Manufacturer  MAC address", lines[0]);
-        Assert.EndsWith("Open ports", lines[0]);
-        Assert.StartsWith("nas   192.168.1.10  Synology      00:11:32:11:22:33", lines[1]);
-        Assert.EndsWith("22 SSH", lines[1]);
-        // Blank name, vendor and MAC cells keep their column widths (4, 12, 17).
-        Assert.StartsWith(new string(' ', 4 + 2) + "192.168.1.2" + new string(' ', 1 + 2 + 12 + 2 + 17 + 2) + "ARP", lines[2]);
-        Assert.EndsWith(quiet.FoundAtShort, lines[2]); // never port scanned: no trailing padding
+        Assert.Equal(
+            [
+                "Name\tIP address\tManufacturer\tMAC address\tFound via\tOpen ports\tFound at\tKind",
+                $"nas\t192.168.1.10\tSynology\t00:11:32:11:22:33\tTCP\t22 SSH\t{nas.FoundAtShort}\tNetwork storage",
+                $"\t192.168.1.2\t\t\tARP\t\t{quiet.FoundAtShort}\t",
+            ],
+            HostResult.FormatTable([nas, quiet]).Split(Environment.NewLine));
     }
 
     [Theory]
@@ -334,7 +335,7 @@ public class PortResultTests
     }
 
     [Fact]
-    public void Ports_table_names_the_host_and_aligns_columns()
+    public void Ports_table_names_the_host_and_pastes_as_cells()
     {
         string[] lines = PortResult.FormatTable("192.168.1.10",
         [
@@ -346,10 +347,10 @@ public class PortResultTests
         Assert.Equal(
         [
             "Open ports on 192.168.1.10",
-            "Port   Service         Category       IANA name  Description",
-            "22     SSH             Remote access  ssh        The Secure Shell (SSH) Protocol",
-            "8123   Home Assistant  Smart home                Home Assistant web UI",
-            "40000",
+            "Port\tService\tCategory\tIANA name\tDescription",
+            "22\tSSH\tRemote access\tssh\tThe Secure Shell (SSH) Protocol",
+            "8123\tHome Assistant\tSmart home\t\tHome Assistant web UI",
+            "40000\t\t\t\t",
         ], lines);
     }
 
