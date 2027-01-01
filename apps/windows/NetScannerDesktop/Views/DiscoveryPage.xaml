@@ -236,11 +236,22 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock
-                            Text="{x:Bind ViewModel.HostCountTitle, Mode=OneWay}"
-                            Style="{StaticResource SubtitleTextBlockStyle}"
-                            TextWrapping="NoWrap"
-                            VerticalAlignment="Center" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock
+                                Text="{x:Bind ViewModel.HostCountTitle, Mode=OneWay}"
+                                Style="{StaticResource SubtitleTextBlockStyle}"
+                                TextWrapping="NoWrap"
+                                VerticalAlignment="Center" />
+                            <Border
+                                Style="{StaticResource ChipBorderStyle}"
+                                Visibility="{x:Bind ViewModel.IsShowingSaved, Mode=OneWay}"
+                                ToolTipService.ToolTip="From the last scan of this network">
+                                <TextBlock
+                                    Text="Saved"
+                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </Border>
+                        </StackPanel>
                         <TextBlock
                             x:Name="StatusLine"
                             Grid.Row="1"

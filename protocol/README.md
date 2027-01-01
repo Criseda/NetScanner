@@ -24,6 +24,11 @@ The apps' Export buttons write the same columns, whichever app is used:
 are only ever added, at the end. The Windows app's tests compare its
 export with them; the macOS app is to follow (#134).
 
+`networks.json` has cases of when a computer is on the same network as
+before. Both apps save results and show them only there, so the rule has
+to be the same. The Windows app's tests read it; the macOS app is to
+follow (#119).
+
 The devices are made up. Never paste a scan of a real network here. The
 protocol itself is described in [docs/README.md](../docs/README.md),
 under "Machine-readable output".

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The app opens with the devices that the last scan of this network found,
+  marked as saved and with their age. They are kept on this PC only, for 90
+  days, and only shown on the network they were found on, which the app
+  recognises by its router. Clear history in Settings deletes them.
 - Discovery has a details pane at the right. It shows everything about the
   selected device, with its open ports as a list, and its values can be
   selected. The button next to Export and Alt+Shift+P show and hide it, and

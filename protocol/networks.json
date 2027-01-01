@@ -1,0 +1,44 @@
+[
+  {
+    "case": "the same network",
+    "scanned_on": {"subnet": "192.168.1.0/24", "router_mac": "00:11:22:33:44:55"},
+    "now_on": {"subnet": "192.168.1.0/24", "router_mac": "00:11:22:33:44:55"},
+    "same_network": true
+  },
+  {
+    "case": "the same subnet behind another router, as at a café",
+    "scanned_on": {"subnet": "192.168.1.0/24", "router_mac": "00:11:22:33:44:55"},
+    "now_on": {"subnet": "192.168.1.0/24", "router_mac": "66:77:88:99:aa:bb"},
+    "same_network": false
+  },
+  {
+    "case": "the same router with another subnet, such as its guest network",
+    "scanned_on": {"subnet": "192.168.1.0/24", "router_mac": "00:11:22:33:44:55"},
+    "now_on": {"subnet": "192.168.2.0/24", "router_mac": "00:11:22:33:44:55"},
+    "same_network": false
+  },
+  {
+    "case": "the router's MAC address cannot be read now",
+    "scanned_on": {"subnet": "192.168.1.0/24", "router_mac": "00:11:22:33:44:55"},
+    "now_on": {"subnet": "192.168.1.0/24", "router_mac": null},
+    "same_network": false
+  },
+  {
+    "case": "it could not be read then",
+    "scanned_on": {"subnet": "192.168.1.0/24", "router_mac": null},
+    "now_on": {"subnet": "192.168.1.0/24", "router_mac": "00:11:22:33:44:55"},
+    "same_network": false
+  },
+  {
+    "case": "it cannot be read, then or now",
+    "scanned_on": {"subnet": "192.168.1.0/24", "router_mac": null},
+    "now_on": {"subnet": "192.168.1.0/24", "router_mac": null},
+    "same_network": false
+  },
+  {
+    "case": "the MAC address is written in capitals",
+    "scanned_on": {"subnet": "192.168.1.0/24", "router_mac": "AA:BB:CC:DD:EE:FF"},
+    "now_on": {"subnet": "192.168.1.0/24", "router_mac": "aa:bb:cc:dd:ee:ff"},
+    "same_network": true
+  }
+]

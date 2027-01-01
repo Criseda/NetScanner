@@ -19,7 +19,13 @@ public sealed partial class HostResult : ObservableObject
     public string Source { get; }
     public DateTime FoundAt { get; }
 
-    public string FoundAtShort => FoundAt.ToString("T");
+    /// <summary>For the table: the time, or the day when that was not today.</summary>
+    public string FoundAtShort => FoundAt.ToString(IsFromToday ? "T" : "d");
+
+    public string FoundAtText => FoundAt.ToString(IsFromToday ? "T" : "g");
+
+    /// <summary>A device from an earlier launch can be days old.</summary>
+    private bool IsFromToday => FoundAt.Date == DateTime.Today;
 
     /// <summary>
     /// Where the host was when it was found. Once the computer is on another
@@ -140,7 +146,7 @@ public sealed partial class HostResult : ObservableObject
         Line("MAC address", MacAddress),
         Line("Found via", Source),
         Line("Open ports", PortsSummaryForTable),
-        Line("Found at", FoundAtShort),
+        Line("Found at", FoundAtText),
     }.Where(line => line is not null));
 
     private static string? Line(string label, string? value) =>
@@ -154,7 +160,7 @@ public sealed partial class HostResult : ObservableObject
         hosts.Select(h => new[]
         {
             h.Hostname ?? string.Empty, h.IpAddress, h.Vendor ?? string.Empty, h.MacAddress ?? string.Empty,
-            h.Source, h.PortsSummaryForTable, h.FoundAtShort, h.IsKindKnown ? h.KindLabel : string.Empty,
+            h.Source, h.PortsSummaryForTable, h.FoundAtText, h.IsKindKnown ? h.KindLabel : string.Empty,
         }));
 
     /// <summary>
@@ -182,7 +188,7 @@ public sealed partial class HostResult : ObservableObject
         IpAddress,
         Vendor,
         OpenPorts is null ? null : HasOpenPorts ? $"open ports: {PortsSummary}" : "no open ports",
-        $"found via {Source} at {FoundAtShort}",
+        $"found via {Source} at {FoundAtText}",
         HasMacAddress ? $"MAC address {MacAddress}" : null,
     }.Where(part => !string.IsNullOrEmpty(part)));
 

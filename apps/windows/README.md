@@ -138,4 +138,4 @@ so bump it deliberately.
 - `Tests/NetScannerDesktop.Tests/` — xUnit tests for the WinUI-free code
 
 App data lives in `%LOCALAPPDATA%\NetScanner\` (`settings.json`,
-`history.json`); crash details go to `%TEMP%\NetScannerDesktop.crash.log`.
+`history.json`, `devices.json`); crash details go to `%TEMP%\NetScannerDesktop.crash.log`.

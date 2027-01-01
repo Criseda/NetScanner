@@ -1,0 +1,150 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using System.Text.Json;
+using NetScannerDesktop.Models;
+using NetScannerDesktop.Services;
+using Xunit;
+
+namespace NetScannerDesktop.Tests;
+
+public sealed class SavedScansTests : IDisposable
+{
+    private const string Home = "192.168.1.0/24 00:11:22:33:44:55";
+    private const string Cafe = "192.168.1.0/24 66:77:88:99:aa:bb";
+    private const string Subnet = "192.168.1.0/24";
+
+    private readonly string folder = Directory.CreateTempSubdirectory("netscanner-tests").FullName;
+    private DateTime now = new(2027, 1, 1, 12, 0, 0, DateTimeKind.Local);
+
+    private string FilePath => Path.Combine(folder, "devices.json");
+
+    /// <summary>As after a new launch: nothing but the file is left.</summary>
+    private SavedScans Open() => new(FilePath, () => now);
+
+    public void Dispose() => Directory.Delete(folder, recursive: true);
+
+    private static HostResult Nas(string ip = "192.168.1.10")
+    {
+        var host = new HostResult(ip, "TCP", new DateTime(2027, 1, 1, 11, 59, 0, DateTimeKind.Local));
+        host.ApplyDetail(new HostDetail(ip, "nas", "00:11:32:11:22:33", "Synology", "nas"));
+        return host;
+    }
+
+    [Fact]
+    public void Returns_the_devices_as_they_were()
+    {
+        Open().Record(Home, Subnet, [Nas(), new HostResult("192.168.1.25", "ARP", now)]);
+
+        SavedScan saved = Open().Get(Home, Subnet)!;
+        Assert.Equal(now, saved.ScannedAt);
+        HostResult[] hosts = saved.ToHosts().ToArray();
+        Assert.Equal(HostResult.FormatCsv([Nas()]), HostResult.FormatCsv(hosts[..1]));
+        Assert.Equal(("192.168.1.25", "ARP", null), (hosts[1].IpAddress, hosts[1].Source, hosts[1].Hostname));
+    }
+
+    [Fact]
+    public void Belongs_to_one_network_and_range()
+    {
+        Open().Record(Home, "192.168.1.7/24", [Nas()]);
+
+        Assert.NotNull(Open().Get(Home, Subnet)); // the same range, written in another way
+        Assert.Null(Open().Get(Cafe, Subnet));
+        Assert.Null(Open().Get(null, Subnet));
+        Assert.Null(Open().Get(Home, "192.168.1.0/28"));
+        Assert.Null(Open().Get(Home, "not a subnet"));
+    }
+
+    [Fact]
+    public void Nothing_is_saved_on_a_network_that_cannot_be_recognised()
+    {
+        Open().Record(null, Subnet, [Nas()]);
+        Assert.False(File.Exists(FilePath));
+    }
+
+    [Fact]
+    public void Only_the_last_scan_counts()
+    {
+        Open().Record(Home, Subnet, [Nas(), Nas("192.168.1.11")]);
+        Open().Record(Cafe, Subnet, [Nas()]);
+        Open().Record(Home, Subnet, [Nas()]);
+        Assert.Single(Open().Get(Home, Subnet)!.Hosts);
+
+        Open().Record(Home, Subnet, []);
+        Assert.Null(Open().Get(Home, Subnet));
+        Assert.NotNull(Open().Get(Cafe, Subnet));
+    }
+
+    [Fact]
+    public void Old_and_cleared_results_are_gone_from_the_disk()
+    {
+        Open().Record(Home, Subnet, [Nas()]);
+        now += ScanHistoryService.MaxAge + TimeSpan.FromMinutes(1);
+        Assert.Null(Open().Get(Home, Subnet));
+        Assert.DoesNotContain("nas", File.ReadAllText(FilePath));
+
+        Open().Record(Home, Subnet, [Nas()]);
+        Open().Clear();
+        Assert.False(File.Exists(FilePath));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("{")]
+    [InlineData("null")]
+    [InlineData("[null]")]
+    [InlineData("""[{"Network":"192.168.1.0/24 00:11:22:33:44:55","Subnet":"192.168.1.0/24","ScannedAt":"2027-01-01T11:00:00","Hosts":null}]""")]
+    [InlineData("""[{"Network":"192.168.1.0/24 00:11:22:33:44:55","Subnet":"192.168.1.0/24","ScannedAt":"2027-01-01T11:00:00","Hosts":[null]}]""")]
+    [InlineData("""[{"Network":"192.168.1.0/24 00:11:22:33:44:55","Subnet":"192.168.1.0/24","ScannedAt":"2027-01-01T11:00:00","Hosts":[{"IpAddress":"x"}]}]""")]
+    public void A_damaged_file_is_an_empty_one(string content)
+    {
+        File.WriteAllText(FilePath, content);
+        Assert.Null(Open().Get(Home, Subnet));
+
+        Open().Record(Home, Subnet, [Nas()]);
+        Assert.NotNull(Open().Get(Home, Subnet));
+    }
+
+    /// <summary>The cases in <c>protocol/networks.json</c>, which are for both apps.</summary>
+    [Fact]
+    public void Recognises_a_network_as_agreed()
+    {
+        using JsonDocument cases = JsonDocument.Parse(File.ReadAllText(Example("networks.json")));
+        Assert.NotEqual(0, cases.RootElement.GetArrayLength());
+        foreach (JsonElement c in cases.RootElement.EnumerateArray())
+        {
+            string? then = Id(c.GetProperty("scanned_on"));
+            Open().Clear();
+            Open().Record(then, Subnet, [Nas()]);
+            bool isShown = Open().Get(Id(c.GetProperty("now_on")), Subnet) is not null;
+            Assert.True(c.GetProperty("same_network").GetBoolean() == isShown, c.GetProperty("case").GetString());
+        }
+    }
+
+    private static string? Id(JsonElement side) =>
+        HostPlace.NetworkId(side.GetProperty("subnet").GetString()!, side.GetProperty("router_mac").GetString());
+
+    private static string Example(string file, [CallerFilePath] string thisFile = "") =>
+        Path.Combine(Path.GetDirectoryName(thisFile)!, "..", "..", "..", "..", "protocol", file);
+
+    [Theory]
+    [InlineData("192.168.1.7/24", "192.168.1.0/24", "192.168.1.1")]
+    [InlineData(" 10.0.0.0/8 ", "10.0.0.0/8", "10.0.0.1")]
+    [InlineData("192.168.1.10/31", "192.168.1.10/31", "192.168.1.10")]
+    [InlineData("192.168.1.10/32", "192.168.1.10/32", "192.168.1.10")]
+    [InlineData("nonsense", null, null)]
+    [InlineData(null, null, null)]
+    public void Reads_a_range(string? cidr, string? normalized, string? firstHost) =>
+        Assert.Equal((normalized, firstHost), (NetworkValidation.NormalizeCidr(cidr), NetworkValidation.FirstHost(cidr)));
+
+    [Theory]
+    [InlineData(-5, "just now")]
+    [InlineData(0.5, "just now")]
+    [InlineData(1, "1 minute ago")]
+    [InlineData(59.9, "59 minutes ago")]
+    [InlineData(60, "1 hour ago")]
+    [InlineData(23 * 60, "23 hours ago")]
+    [InlineData(49 * 60, "2 days ago")]
+    public void Says_how_old_it_is(double minutes, string text) => Assert.Equal(text, Age.Text(TimeSpan.FromMinutes(minutes)));
+}
