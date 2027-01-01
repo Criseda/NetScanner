@@ -71,6 +71,22 @@ public class LocalNetworkTests
     }
 
     [Fact]
+    public void A_vpn_that_looks_like_ethernet_does_not_hide_the_real_network()
+    {
+        LocalSubnet vpn = new("10.8.0.0/24", "Ethernet 2", IsVirtual: true);
+        LocalSubnet wifi = Wifi with { IsPrimary = false };
+        Assert.Equal([Wifi, vpn], LocalNetwork.InOrder(LocalNetwork.MarkPrimary([(vpn, 2), (wifi, 50)])));
+    }
+
+    [Fact]
+    public void A_virtual_switch_is_primary_when_no_real_adapter_has_a_default_route()
+    {
+        LocalSubnet external = new("192.168.1.0/24", "vEthernet (External)", IsVirtual: true);
+        Assert.Equal([external with { IsPrimary = true }, Cable, HyperV],
+            LocalNetwork.InOrder(LocalNetwork.MarkPrimary([(HyperV, null), (Cable, null), (external, 25)])));
+    }
+
+    [Fact]
     public void Without_a_default_route_no_network_is_primary()
     {
         Assert.DoesNotContain(LocalNetwork.MarkPrimary([(Cable, null), (HyperV, null)]), s => s.IsPrimary);

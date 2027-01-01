@@ -491,12 +491,12 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         var options = new SubnetScanOptions(UsePingFallback, IdentifyDevices && CanIdentifyDevices);
 
         // Created here on the UI thread: callbacks arrive on the UI thread.
-        var hostProgress = new Progress<HostResult>(host =>
+        var hostProgress = Callbacks.Create<HostResult>(host =>
         {
             AddHost(host);
             RefreshProgress();
         });
-        var detailProgress = new Progress<HostDetail>(detail =>
+        var detailProgress = Callbacks.Create<HostDetail>(detail =>
         {
             if (hostsByIp.TryGetValue(detail.IpAddress, out HostResult? host))
             {
@@ -510,8 +510,8 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
             async (token, stopwatch) =>
             {
                 SubnetScanResult result = await Scanner.ScanSubnetAsync(
-                    target, options, hostProgress, detailProgress, new Progress<string>(AppendLogLine), token,
-                    new Progress<ScanProgress>(ReportScanProgress));
+                    target, options, hostProgress, detailProgress, Callbacks.Create<string>(AppendLogLine), token,
+                    Callbacks.Create<ScanProgress>(ReportScanProgress));
 
                 string total = FormatElapsed(stopwatch.Elapsed);
                 StatusText = result.Hosts.Count == 0

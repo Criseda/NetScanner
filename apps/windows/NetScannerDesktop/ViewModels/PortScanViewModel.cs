@@ -270,7 +270,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
 
         using var route = new RouteWatch(target);
         string? network = NetworkSnapshot.Read().PlaceOf(target).Network;
-        var portProgress = new Progress<PortResult>(port =>
+        var portProgress = Callbacks.Create<PortResult>(port =>
         {
             AddPort(port);
             RefreshProgress();
@@ -283,8 +283,8 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
             async (token, stopwatch) =>
             {
                 PortScanResult result = await Scanner.ScanPortsAsync(
-                    target, start, end, portProgress, new Progress<string>(AppendLogLine), token, timeout,
-                    new Progress<ScanProgress>(ReportScanProgress));
+                    target, start, end, portProgress, Callbacks.Create<string>(AppendLogLine), token, timeout,
+                    Callbacks.Create<ScanProgress>(ReportScanProgress));
 
                 string total = FormatElapsed(stopwatch.Elapsed);
                 StatusText = result.OpenPorts.Count == 0
