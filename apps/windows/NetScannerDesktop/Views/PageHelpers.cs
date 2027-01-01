@@ -61,11 +61,53 @@ internal static class PageHelpers
     }
 
     /// <summary>
+    /// Keeps the text of a box when a key closes its list. The box then puts
+    /// back what was typed, and a text the app filled in was never typed, so
+    /// Tab, Esc and the arrow keys emptied it. Here Tab keeps what the box shows, which can be
+    /// a suggestion, and Esc goes back to what it was before one.
+    /// </summary>
+    public static void KeepText(AutoSuggestBox box)
+    {
+        string before = string.Empty;
+        box.GotFocus += (_, _) => before = box.Text;
+        box.TextChanged += (_, e) =>
+        {
+            if (e.Reason == AutoSuggestionBoxTextChangeReason.UserInput)
+            {
+                before = box.Text;
+            }
+            else if (box.IsSuggestionListOpen && box.Text.Length == 0)
+            {
+                box.Text = before; // The arrow keys went past the end of the list.
+            }
+        };
+        box.PreviewKeyDown += (_, e) =>
+        {
+            if (!box.IsSuggestionListOpen || e.Key is not (VirtualKey.Tab or VirtualKey.Escape))
+            {
+                return;
+            }
+
+            string text = e.Key == VirtualKey.Tab ? box.Text : before;
+            box.IsSuggestionListOpen = false;
+            box.Text = text;
+            e.Handled = e.Key == VirtualKey.Escape; // Only closes the list; the next one cancels a scan.
+        };
+    }
+
+    /// <summary>
     /// Plain Ctrl+C (no Shift or Alt) in a results table: copies the
     /// selected row. Ctrl+Shift+C stays the page-wide "copy the list".
     /// </summary>
     public static bool IsCopyShortcut(KeyRoutedEventArgs e) =>
         e.Key == VirtualKey.C && IsDown(VirtualKey.Control) && !IsDown(VirtualKey.Shift) && !IsDown(VirtualKey.Menu);
+
+    /// <summary>
+    /// The row a key is meant for. Tab moves the focus into a list without
+    /// selecting the row, so that one comes first.
+    /// </summary>
+    public static T? RowFor<T>(KeyRoutedEventArgs e, ListView list) where T : class =>
+        (e.OriginalSource as ListViewItem)?.Content as T ?? list.SelectedItem as T;
 
     private static bool IsDown(VirtualKey key) =>
         InputKeyboardSource.GetKeyStateForCurrentThread(key).HasFlag(CoreVirtualKeyStates.Down);

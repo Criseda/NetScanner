@@ -111,6 +111,17 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
     private static readonly IComparer<HostResult> ByIp =
         Comparer<HostResult>.Create((a, b) => IpToSortKey(a.IpAddress).CompareTo(IpToSortKey(b.IpAddress)));
 
+    protected override string ColumnName(string column) => column switch
+    {
+        "ip" => "IP address",
+        "vendor" => "manufacturer",
+        "mac" => "MAC address",
+        "source" => "how the host was found",
+        "ports" => "number of open ports",
+        "found" => "time found",
+        _ => column,
+    };
+
     protected override void ApplySort() => hostView.SetComparer(HostComparer(SortColumn, SortDescending));
 
     /// <summary>

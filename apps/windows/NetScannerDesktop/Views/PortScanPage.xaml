@@ -193,6 +193,7 @@
                         TextWrapping="NoWrap"
                         VerticalAlignment="Center" />
                     <TextBlock
+                        x:Name="StatusLine"
                         Grid.Row="1"
                         Grid.ColumnSpan="3"
                         Text="{x:Bind ViewModel.StatusText, Mode=OneWay}"
@@ -263,7 +264,7 @@
                                     <ColumnDefinition Width="{StaticResource PortDescriptionColumn}" />
                                     <ColumnDefinition Width="{StaticResource PortActionColumn}" />
                                 </Grid.ColumnDefinitions>
-                                <Button Style="{StaticResource TableHeaderButtonStyle}" Command="{x:Bind ViewModel.SortByCommand}" CommandParameter="port" AutomationProperties.Name="Sort by port">
+                                <Button Style="{StaticResource TableHeaderButtonStyle}" Command="{x:Bind ViewModel.SortByCommand}" CommandParameter="port" AutomationProperties.Name="{x:Bind ViewModel.SortLabel('port', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="Port" />
                                         <FontIcon Glyph="{x:Bind ViewModel.SortGlyph('port', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}" Style="{StaticResource TableSortGlyphStyle}" />
@@ -275,13 +276,13 @@
                                     Command="{x:Bind ViewModel.SortByCommand}"
                                     CommandParameter="service"
                                     ToolTipService.ToolTip="What usually runs on this port"
-                                    AutomationProperties.Name="Sort by service">
+                                    AutomationProperties.Name="{x:Bind ViewModel.SortLabel('service', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="Service" />
                                         <FontIcon Glyph="{x:Bind ViewModel.SortGlyph('service', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}" Style="{StaticResource TableSortGlyphStyle}" />
                                     </StackPanel>
                                 </Button>
-                                <Button Grid.Column="2" Style="{StaticResource TableHeaderButtonStyle}" Command="{x:Bind ViewModel.SortByCommand}" CommandParameter="category" AutomationProperties.Name="Sort by category">
+                                <Button Grid.Column="2" Style="{StaticResource TableHeaderButtonStyle}" Command="{x:Bind ViewModel.SortByCommand}" CommandParameter="category" AutomationProperties.Name="{x:Bind ViewModel.SortLabel('category', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="Category" />
                                         <FontIcon Glyph="{x:Bind ViewModel.SortGlyph('category', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}" Style="{StaticResource TableSortGlyphStyle}" />
@@ -293,13 +294,13 @@
                                     Command="{x:Bind ViewModel.SortByCommand}"
                                     CommandParameter="iana"
                                     ToolTipService.ToolTip="The service officially registered for this port with IANA. Unassigned: the name comes from common use."
-                                    AutomationProperties.Name="Sort by IANA name">
+                                    AutomationProperties.Name="{x:Bind ViewModel.SortLabel('iana', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="IANA name" />
                                         <FontIcon Glyph="{x:Bind ViewModel.SortGlyph('iana', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}" Style="{StaticResource TableSortGlyphStyle}" />
                                     </StackPanel>
                                 </Button>
-                                <Button Grid.Column="4" Style="{StaticResource TableHeaderButtonStyle}" Command="{x:Bind ViewModel.SortByCommand}" CommandParameter="description" AutomationProperties.Name="Sort by description">
+                                <Button Grid.Column="4" Style="{StaticResource TableHeaderButtonStyle}" Command="{x:Bind ViewModel.SortByCommand}" CommandParameter="description" AutomationProperties.Name="{x:Bind ViewModel.SortLabel('description', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="Description" />
                                         <FontIcon Glyph="{x:Bind ViewModel.SortGlyph('description', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}" Style="{StaticResource TableSortGlyphStyle}" />
@@ -356,8 +357,7 @@
                                         </Border.ContextFlyout>
                                         <Grid
                                             Padding="{StaticResource TableRowPadding}"
-                                            ColumnSpacing="{StaticResource TableColumnSpacing}"
-                                            AutomationProperties.Name="{x:Bind Display}">
+                                            ColumnSpacing="{StaticResource TableColumnSpacing}">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="{StaticResource PortNumberColumn}" />
                                                 <ColumnDefinition Width="{StaticResource PortServiceColumn}" />
@@ -408,6 +408,7 @@
                                                 HorizontalAlignment="Right"
                                                 VerticalAlignment="Center"
                                                 Content="Open"
+                                                AutomationProperties.Name="{x:Bind OpenLabel}"
                                                 Tag="{x:Bind Port}"
                                                 Visibility="{x:Bind IsWebPort}"
                                                 Click="OpenWebPort_Click"

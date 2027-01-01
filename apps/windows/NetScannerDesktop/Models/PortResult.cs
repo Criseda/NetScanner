@@ -48,19 +48,26 @@ public sealed record PortResult(
 
     public bool HasCategory => CategoryLabel.Length > 0;
 
-    /// <summary>"22 — SSH" for screen readers and copy.</summary>
-    public string Display => Service is null ? Port.ToString() : $"{Port} — {Service}";
-
     /// <summary>
-    /// The row's name for screen readers: a ListView names a row after its
-    /// item, which would otherwise read out every property of the record.
+    /// The row for screen readers: a ListView names a row after its item.
+    /// Everything in the row, in its order.
     /// </summary>
-    public override string ToString() => Display;
+    public override string ToString() => string.Join(", ", new[]
+    {
+        $"Port {Port}",
+        Service ?? (HasServiceData ? "unknown service" : null),
+        CategoryLabel,
+        IsIanaAssigned ? $"IANA name {Iana}" : ShowIanaUnassigned ? "not assigned by IANA" : null,
+        DescriptionText,
+    }.Where(part => !string.IsNullOrEmpty(part)));
 
     /// <summary>Short form for summaries: "22 SSH".</summary>
     public string ShortText => Service is null ? Port.ToString() : $"{Port} {Service}";
 
     public bool IsWebPort => Category == "web";
+
+    /// <summary>The Open button for a screen reader, which reads it without its row.</summary>
+    public string OpenLabel => $"Open port {Port} in the browser";
 
     /// <summary>Scheme for "Open in browser": HTTPS when the names say so, HTTP otherwise.</summary>
     public string WebScheme =>

@@ -96,6 +96,8 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
         portView.SetFilter(f.Length == 0 ? _ => true : p => p.Matches(f));
     }
 
+    protected override string ColumnName(string column) => column == "iana" ? "IANA name" : column;
+
     protected override void ApplySort() => portView.SetComparer(PortComparer(SortColumn, SortDescending));
 
     /// <summary>Comparer for a Port scan table column; blank cells last, ties by port number.</summary>

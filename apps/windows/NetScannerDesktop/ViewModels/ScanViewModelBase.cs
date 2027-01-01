@@ -36,6 +36,9 @@ public abstract partial class ScanViewModelBase : ObservableObject
     /// <summary>Set by the view: (suggestedName, extension, content) -> saved path or null.</summary>
     public Func<string, string, string, Task<string?>>? SaveFileAsync { get; set; }
 
+    /// <summary>Set by the view: says a message to a screen reader.</summary>
+    public Action<string>? Announce { get; set; }
+
     /// <summary>Set by the view to confirm unusually large scans.</summary>
     public Func<string, Task<bool>>? ConfirmLargeScanAsync { get; set; }
 
@@ -59,6 +62,20 @@ public abstract partial class ScanViewModelBase : ObservableObject
 
     [ObservableProperty]
     private InfoBarSeverity noticeSeverity = InfoBarSeverity.Informational;
+
+    private bool isProgressStatus;
+
+    /// <summary>
+    /// A screen reader hears every status except the running one, which
+    /// changes several times a second.
+    /// </summary>
+    partial void OnStatusTextChanged(string value)
+    {
+        if (!isProgressStatus)
+        {
+            Announce?.Invoke(value);
+        }
+    }
 
     public string LogLineCountText => log.LineCountText;
 
@@ -155,11 +172,17 @@ public abstract partial class ScanViewModelBase : ObservableObject
         scanStopwatch = stopwatch;
         phaseStartedAt = TimeSpan.Zero;
         CurrentProgress = null;
-        refreshProgress = () => StatusText = progressStatus(stopwatch.Elapsed);
+        refreshProgress = () =>
+        {
+            isProgressStatus = true;
+            StatusText = progressStatus(stopwatch.Elapsed);
+            isProgressStatus = false;
+        };
 
         var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
         timer.Tick += (_, _) => RefreshProgress();
         IsScanning = true;
+        Announce?.Invoke("Scan started.");
         timer.Start();
         RefreshProgress();
 
@@ -227,6 +250,7 @@ public abstract partial class ScanViewModelBase : ObservableObject
         }
 
         ApplySort();
+        Announce?.Invoke(SortLabel(SortColumn, SortColumn, SortDescending));
     }
 
     /// <summary>Re-sort the results for <see cref="SortColumn"/> and <see cref="SortDescending"/>.</summary>
@@ -238,6 +262,13 @@ public abstract partial class ScanViewModelBase : ObservableObject
     /// </summary>
     public string SortGlyph(string column, string sortColumn, bool descending) =>
         TableSort.Glyph(column, sortColumn, descending);
+
+    /// <summary>What a column header is called, for a screen reader. Bound as <see cref="SortGlyph"/>.</summary>
+    public string SortLabel(string column, string sortColumn, bool descending) =>
+        TableSort.Label(ColumnName(column), column == sortColumn, descending);
+
+    /// <summary>A column as it reads after "Sort by".</summary>
+    protected abstract string ColumnName(string column);
 
     // Engine log ---------------------------------------------------------------
 
@@ -289,6 +320,11 @@ public abstract partial class ScanViewModelBase : ObservableObject
         var package = new DataPackage();
         package.SetText(text);
         Clipboard.SetContent(package);
+        if (StatusText == status)
+        {
+            Announce?.Invoke(status); // copied again
+        }
+
         StatusText = status;
     }
 

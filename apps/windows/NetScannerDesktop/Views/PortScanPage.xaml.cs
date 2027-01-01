@@ -37,6 +37,8 @@ public sealed partial class PortScanPage : Page, IResponsivePage
         PageHelpers.FitTableToViewport(PortsTableScroller, PortsTable, PortsTableMinWidth);
         ViewModel.ConfirmLargeScanAsync = message => PageHelpers.ConfirmLargeScanAsync(XamlRoot, message, "Slow scan");
         ViewModel.SaveFileAsync = PageHelpers.SaveFileAsync;
+        PageHelpers.KeepText(IpBox);
+        ViewModel.Announce = message => Announcer.Say(StatusLine, message);
 
         // Page is cached; keep the badge live while a scan runs in the background.
         ViewModel.PropertyChanged += (_, e) =>
@@ -165,7 +167,7 @@ public sealed partial class PortScanPage : Page, IResponsivePage
 
     private void PortsList_KeyDown(object sender, KeyRoutedEventArgs e)
     {
-        if (PageHelpers.IsCopyShortcut(e) && PortsList.SelectedItem is PortResult port)
+        if (PageHelpers.IsCopyShortcut(e) && PageHelpers.RowFor<PortResult>(e, PortsList) is { } port)
         {
             CopyText($"{Host}:{port.Port}");
             e.Handled = true;

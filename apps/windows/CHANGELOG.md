@@ -24,6 +24,14 @@
 - The app only runs the engine it comes with. If that is missing, it says
   so, and no longer starts another program called `ns` that it finds on
   the PATH.
+- Tab, Esc and the arrow keys no longer empty the Subnet and Host boxes.
+  Scan was then off, so a scan was hard to start without a mouse.
+- Narrator reads the whole row of a device or port, and says how a table
+  is sorted, when a scan starts and ends, what was copied or saved, and
+  what is wrong with an address or port range. Before, it only read the
+  name of a device or port, and the rest was only on screen.
+- Enter on a device opens it in Port scan, as a double-click does. Ctrl+C
+  also copies a row that was reached with Tab.
 - Port results are forgotten after 90 days. Those saved by older versions
   are dropped, as they do not say which network they are from.
 

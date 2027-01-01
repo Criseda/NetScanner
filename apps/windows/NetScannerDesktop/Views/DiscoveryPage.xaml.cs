@@ -32,6 +32,8 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
         PageHelpers.FitTableToViewport(HostsTableScroller, HostsTable, HostsTableMinWidth);
         ViewModel.ConfirmLargeScanAsync = message => PageHelpers.ConfirmLargeScanAsync(XamlRoot, message);
         ViewModel.SaveFileAsync = PageHelpers.SaveFileAsync;
+        PageHelpers.KeepText(SubnetBox);
+        ViewModel.Announce = message => Announcer.Say(StatusLine, message);
 
         // Subscribed for the page's lifetime (it is cached): a scan keeps
         // running while the user is on another page, and the badge is how
@@ -115,11 +117,17 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
     private void Rows_ContextRequested(UIElement sender, ContextRequestedEventArgs e) =>
         PageHelpers.OpenRowMenu(e);
 
-    private void HostsList_KeyDown(object sender, KeyRoutedEventArgs e)
+    // Preview: a row keeps Enter to itself.
+    private void HostsList_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {
-        if (PageHelpers.IsCopyShortcut(e) && HostsList.SelectedItem is HostResult host)
+        if (PageHelpers.IsCopyShortcut(e) && PageHelpers.RowFor<HostResult>(e, HostsList) is { } host)
         {
             CopyIp(host);
+            e.Handled = true;
+        }
+        else if (e.Key == Windows.System.VirtualKey.Enter && e.OriginalSource is ListViewItem { Content: HostResult row })
+        {
+            OpenPortScan(row, scan: false); // as a double-click
             e.Handled = true;
         }
     }
