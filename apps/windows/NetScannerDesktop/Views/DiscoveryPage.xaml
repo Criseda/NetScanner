@@ -395,9 +395,9 @@
                                                     <MenuFlyoutSeparator />
                                                     <MenuFlyoutItem Text="All details" Tag="{x:Bind IpAddress}" Click="CopyAll_Click" />
                                                 </MenuFlyoutSubItem>
-                                                <!-- A guess before a port scan; then the web pages it found, filled in on opening. -->
+                                                <!-- A guess until a port scan has looked; then the web pages it found, filled in on opening. -->
                                                 <MenuFlyoutSeparator Visibility="{x:Bind HasBrowserEntry, Mode=OneWay}" />
-                                                <MenuFlyoutItem Text="Open in browser" Tag="{x:Bind IpAddress}" Click="OpenHost_Click" Visibility="{x:Bind local:PageHelpers.VisibleUnless(HasScannedPorts), Mode=OneWay}">
+                                                <MenuFlyoutItem Text="Open in browser" Tag="{x:Bind IpAddress}" Click="OpenHost_Click" Visibility="{x:Bind MayHaveWebPage, Mode=OneWay}">
                                                     <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE774;" /></MenuFlyoutItem.Icon>
                                                 </MenuFlyoutItem>
                                                 <MenuFlyoutSubItem Text="Open in browser" Tag="{x:Bind}" Visibility="{x:Bind HasWebPages, Mode=OneWay}">

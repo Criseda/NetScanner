@@ -40,8 +40,9 @@
   so it pastes into the cells of a spreadsheet. The columns are in the
   order of the table, and the kind of device comes last.
 - "Open in browser" on a device lists the web pages its port scan found,
-  on any port, and is left out when there are none. Before a port scan it
-  is one entry, for HTTP. A port has it only if it is for the web.
+  and is left out when there are none. Until a port scan has looked at
+  port 80 it is one entry, for HTTP. A port has it only if it is for the
+  web, with HTTPS as a second choice where that is not certain.
 - Double-clicking a port, or Enter, opens its web page. It copied the
   address before, which Ctrl+C and the menu still do.
 - A single port, such as 80, can be scanned. There are two presets, the

@@ -383,6 +383,9 @@
                                                 <MenuFlyoutItem Text="Open in browser" Tag="{x:Bind Port}" Click="OpenWebPort_Click" Visibility="{x:Bind IsWebPort}">
                                                     <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE774;" /></MenuFlyoutItem.Icon>
                                                 </MenuFlyoutItem>
+                                                <MenuFlyoutItem Text="Open in browser (HTTPS)" Tag="{x:Bind Port}" Click="OpenPortHttps_Click" Visibility="{x:Bind MayUseHttps}">
+                                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE72E;" /></MenuFlyoutItem.Icon>
+                                                </MenuFlyoutItem>
                                             </MenuFlyout>
                                         </Border.ContextFlyout>
                                         <Grid

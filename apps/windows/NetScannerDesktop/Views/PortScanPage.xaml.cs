@@ -145,7 +145,7 @@ public sealed partial class PortScanPage : Page, IResponsivePage
 
     private void PortsList_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
     {
-        if (PortsList.SelectedItem is PortResult port)
+        if (PageHelpers.DoubleTappedRow<PortResult>(e) is { } port)
         {
             OpenIfWeb(port);
         }
@@ -211,6 +211,14 @@ public sealed partial class PortScanPage : Page, IResponsivePage
         if (PortResultFromTag(sender) is { } port)
         {
             OpenIfWeb(port);
+        }
+    }
+
+    private void OpenPortHttps_Click(object sender, RoutedEventArgs e)
+    {
+        if (PortFromTag(sender) is int port)
+        {
+            PageHelpers.OpenInBrowser($"https://{Host}:{port}");
         }
     }
 

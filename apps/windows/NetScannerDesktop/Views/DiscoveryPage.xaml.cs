@@ -94,7 +94,7 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
     private void HostsList_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
     {
         // Only opens the page: a double-click is too easily made to start a scan.
-        if (HostsList.SelectedItem is HostResult host)
+        if (PageHelpers.DoubleTappedRow<HostResult>(e) is { } host)
         {
             OpenPortScan(host, scan: false);
         }

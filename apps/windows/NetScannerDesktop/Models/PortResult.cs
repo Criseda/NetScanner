@@ -65,7 +65,19 @@ public sealed record PortResult(
     /// <summary>Short form for summaries: "22 SSH".</summary>
     public string ShortText => Service is null ? Port.ToString() : $"{Port} {Service}";
 
-    public bool IsWebPort => Category == "web";
+    /// <summary>
+    /// Whether "Open in browser" makes sense. The engine files a few services
+    /// with a web page under what they are for, such as media: Node-RED,
+    /// Jellyfin, Deluge, Home Assistant, NATS, Envoy, RabbitMQ and Plex.
+    /// </summary>
+    public bool IsWebPort =>
+        Category == "web" || Port is 1880 or 8096 or 8112 or 8123 or 8222 or 9901 or 15672 or 32400;
+
+    /// <summary>
+    /// HTTP is only a guess on most ports: Webmin on 10000 uses HTTPS. So the
+    /// menu offers that too, except on 80.
+    /// </summary>
+    public bool MayUseHttps => IsWebPort && WebScheme == "http" && Port != 80;
 
     /// <summary>The Open button for a screen reader, which reads it without its row.</summary>
     public string OpenLabel => $"Open port {Port} in the browser";
