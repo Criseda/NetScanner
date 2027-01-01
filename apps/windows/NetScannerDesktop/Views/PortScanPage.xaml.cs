@@ -145,22 +145,31 @@ public sealed partial class PortScanPage : Page, IResponsivePage
 
     private void PortsList_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
     {
-        // One predictable action everywhere: copy host:port. Web ports
-        // also get an inline Open link.
         if (PortsList.SelectedItem is PortResult port)
         {
-            CopyText($"{Host}:{port.Port}");
+            OpenIfWeb(port);
         }
     }
 
     private void Rows_ContextRequested(UIElement sender, ContextRequestedEventArgs e) =>
         PageHelpers.OpenRowMenu(e);
 
-    private void PortsList_KeyDown(object sender, KeyRoutedEventArgs e)
+    // Preview: a row keeps Enter to itself.
+    private void PortsList_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {
         if (PageHelpers.IsCopyShortcut(e) && PageHelpers.RowFor<PortResult>(e, PortsList) is { } port)
         {
             CopyText($"{Host}:{port.Port}");
+            e.Handled = true;
+        }
+        else if (e.Key == Windows.System.VirtualKey.Enter && (e.OriginalSource as ListViewItem)?.Content is PortResult row)
+        {
+            // As a double-click. Held down, it must not open tab after tab.
+            if (!e.KeyStatus.WasKeyDown)
+            {
+                OpenIfWeb(row);
+            }
+
             e.Handled = true;
         }
     }
@@ -199,30 +208,19 @@ public sealed partial class PortScanPage : Page, IResponsivePage
 
     private void OpenWebPort_Click(object sender, RoutedEventArgs e)
     {
-        if (PortFromTag(sender) is int port)
+        if (PortResultFromTag(sender) is { } port)
         {
-            Open(PortResultFromTag(sender)?.WebScheme ?? "http", port);
+            OpenIfWeb(port);
         }
     }
 
-    private void OpenPortHttp_Click(object sender, RoutedEventArgs e)
+    private void OpenIfWeb(PortResult port)
     {
-        if (PortFromTag(sender) is int port)
+        if (port.IsWebPort)
         {
-            Open("http", port);
+            PageHelpers.OpenInBrowser(port.WebAddress(Host));
         }
     }
-
-    private void OpenPortHttps_Click(object sender, RoutedEventArgs e)
-    {
-        if (PortFromTag(sender) is int port)
-        {
-            Open("https", port);
-        }
-    }
-
-    private async void Open(string scheme, int port) =>
-        await Windows.System.Launcher.LaunchUriAsync(new Uri($"{scheme}://{Host}:{port}"));
 
     private void CopyText(string text) => ViewModel.CopyToClipboard(text, $"Copied {text} to the clipboard.");
 

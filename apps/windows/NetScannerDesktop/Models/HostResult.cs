@@ -76,12 +76,21 @@ public sealed partial class HostResult : ObservableObject
 
     /// <summary>Open ports from the last port scan of this host; null when never scanned.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasScannedPorts), nameof(HasOpenPorts), nameof(PortsSummary), nameof(PortsDetail), nameof(OpenPortCount), nameof(PortsButtonText), nameof(PortsButtonLabel), nameof(AllDetailsText))]
+    [NotifyPropertyChangedFor(nameof(HasWebPages), nameof(HasBrowserEntry), nameof(HasScannedPorts), nameof(HasOpenPorts), nameof(PortsSummary), nameof(PortsDetail), nameof(OpenPortCount), nameof(PortsButtonText), nameof(PortsButtonLabel), nameof(AllDetailsText))]
     private IReadOnlyList<PortResult>? openPorts;
 
     public bool HasScannedPorts => OpenPorts is not null;
 
     public bool HasOpenPorts => OpenPorts is { Count: > 0 };
+
+    /// <summary>The addresses of the web pages that a port scan found.</summary>
+    public IEnumerable<string> WebPages =>
+        OpenPorts is null ? [] : OpenPorts.Where(p => p.IsWebPort).OrderBy(p => p.Port).Select(p => p.WebAddress(IpAddress));
+
+    public bool HasWebPages => WebPages.Any();
+
+    /// <summary>"Open in browser" has nothing to offer once a port scan found no web page.</summary>
+    public bool HasBrowserEntry => !HasScannedPorts || HasWebPages;
 
     /// <summary>Table cell: "22 SSH, 80 HTTP, +2 more", "None open", or empty before a port scan.</summary>
     public string PortsSummary => OpenPorts is null ? string.Empty : PortResult.Summarize(OpenPorts);

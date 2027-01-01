@@ -78,6 +78,9 @@ public sealed record PortResult(
             ? "https"
             : "http";
 
+    /// <summary>"https://192.168.1.10:8443".</summary>
+    public string WebAddress(string host) => $"{WebScheme}://{host}:{Port}";
+
     /// <summary>Everything searchable about the port, for the filter box.</summary>
     public bool Matches(string filter) =>
         Port.ToString().Contains(filter, StringComparison.Ordinal) ||

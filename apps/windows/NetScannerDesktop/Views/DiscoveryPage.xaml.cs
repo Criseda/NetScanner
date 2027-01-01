@@ -208,19 +208,30 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
         }
     }
 
-    private async void OpenHttp_Click(object sender, RoutedEventArgs e)
+    /// <summary>Lists the web pages of the device, as known at this moment.</summary>
+    private void RowMenu_Opening(object? sender, object e)
     {
-        if (HostFromTag(sender) is { } host)
+        MenuFlyoutSubItem? pages = (sender as MenuFlyout)?.Items.OfType<MenuFlyoutSubItem>()
+            .FirstOrDefault(item => item.Tag is HostResult);
+        if (pages is null)
         {
-            await Windows.System.Launcher.LaunchUriAsync(new Uri($"http://{host.IpAddress}"));
+            return;
+        }
+
+        pages.Items.Clear();
+        foreach (string address in ((HostResult)pages.Tag).WebPages)
+        {
+            var item = new MenuFlyoutItem { Text = address };
+            item.Click += (_, _) => PageHelpers.OpenInBrowser(address);
+            pages.Items.Add(item);
         }
     }
 
-    private async void OpenHttps_Click(object sender, RoutedEventArgs e)
+    private void OpenHost_Click(object sender, RoutedEventArgs e)
     {
         if (HostFromTag(sender) is { } host)
         {
-            await Windows.System.Launcher.LaunchUriAsync(new Uri($"https://{host.IpAddress}"));
+            PageHelpers.OpenInBrowser($"http://{host.IpAddress}");
         }
     }
 

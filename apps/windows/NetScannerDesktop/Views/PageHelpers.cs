@@ -151,6 +151,11 @@ internal static class PageHelpers
         };
     }
 
+    public static async void OpenInBrowser(string address) =>
+        await Windows.System.Launcher.LaunchUriAsync(new Uri(address));
+
+    public static Visibility VisibleUnless(bool value) => value ? Visibility.Collapsed : Visibility.Visible;
+
     /// <summary>
     /// Plain Ctrl+C (no Shift or Alt) in a results table: copies the
     /// selected row. Ctrl+Shift+C stays the page-wide "copy the list".

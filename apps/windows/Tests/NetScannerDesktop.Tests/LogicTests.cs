@@ -541,6 +541,28 @@ public class DeviceKindTests
     }
 }
 
+public class WebPageTests
+{
+    [Fact]
+    public void A_port_scan_decides_what_can_be_opened()
+    {
+        var host = new HostResult("192.168.1.10", "TCP", DateTime.Now);
+        Assert.True(host.HasBrowserEntry); // worth a try
+        Assert.False(host.HasWebPages);
+
+        host.OpenPorts =
+        [
+            new PortResult(8443, "HTTPS Alt", Category: "web"), new PortResult(22, "SSH", Category: "remote"),
+            new PortResult(8080, "HTTP Proxy", Category: "web"),
+        ];
+        Assert.True(host.HasBrowserEntry);
+        Assert.Equal(["http://192.168.1.10:8080", "https://192.168.1.10:8443"], host.WebPages);
+
+        host.OpenPorts = [new PortResult(22, "SSH", Category: "remote")];
+        Assert.False(host.HasBrowserEntry);
+    }
+}
+
 public class HostSuggestionTests
 {
     private static HostResult Found(string ip, string? hostname = null, string? vendor = null)
