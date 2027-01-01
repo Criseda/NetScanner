@@ -305,9 +305,9 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    /// <summary>Discovery handoff: open Port scan with the IP pre-filled.</summary>
-    public void NavigateToPortScan(string ipAddress) =>
-        ContentFrame.Navigate(typeof(PortScanPage), ipAddress);
+    /// <summary>Discovery handoff: open Port scan for a device.</summary>
+    public void NavigateToPortScan(PortScanRequest request) =>
+        ContentFrame.Navigate(typeof(PortScanPage), request);
 
     /// <summary>Show result counts as native InfoBadges on the nav items.</summary>
     public void SetDiscoveryBadge(int count) => SetNavBadge("Discovery", count);

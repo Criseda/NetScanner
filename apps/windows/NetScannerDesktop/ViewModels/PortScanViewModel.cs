@@ -357,15 +357,34 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
     /// <summary>
     /// Loads a target IP, restoring any previously scanned open ports from history
     /// or resetting to an empty ready state if this IP has not been scanned yet.
+    /// A running scan is left alone: looking at a result must not end it.
     /// </summary>
     public void LoadTargetIp(string ip)
     {
-        if (string.IsNullOrWhiteSpace(ip) || IsScanning)
+        if (string.IsNullOrWhiteSpace(ip))
         {
             return;
         }
 
         string cleanIp = ip.Trim();
+        if (IsScanning)
+        {
+            if (cleanIp != resultTarget)
+            {
+                ShowNotice(
+                    $"{cleanIp} was not opened, because the scan of {resultTarget} was still running. " +
+                    "Open it again once that is done.",
+                    InfoBarSeverity.Informational);
+            }
+
+            return;
+        }
+
+        if (!IsEngineMissing)
+        {
+            HideNotice();
+        }
+
         IpAddress = cleanIp;
         ClearPorts();
         ClearLog();
@@ -388,12 +407,40 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
         }
         else
         {
-            PortRange = AppSettings.GetString(AppSettings.DefaultPortRange, DefaultPortRange);
+            PortRange = RangeFromSettings;
             resultTarget = null;
             StatusText = $"Ready to scan {cleanIp}. Press Scan or F5.";
         }
 
         NotifyEmptyStateChanged();
+    }
+
+    private static string RangeFromSettings =>
+        AppSettings.GetString(AppSettings.DefaultPortRange, DefaultPortRange);
+
+    /// <summary>
+    /// "Scan ports" on a device: scans it with the default ports. Replaces a
+    /// running scan, as on macOS.
+    /// </summary>
+    public async Task ScanHostAsync(string ip)
+    {
+        IpAddress = ip.Trim(); // LoadAsync restores the last host into an empty box
+        await LoadAsync();
+
+        // A loop, as another request may have started its scan meanwhile.
+        // The last one wins.
+        while (ScanCommand.IsRunning)
+        {
+            CancelCommand.Execute(null);
+            await ScanCommand.ExecutionTask!;
+        }
+
+        LoadTargetIp(ip);
+        PortRange = RangeFromSettings;
+        if (ScanCommand.CanExecute(null))
+        {
+            await ScanCommand.ExecuteAsync(null);
+        }
     }
 
     private bool loaded;
@@ -430,7 +477,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
             }
             else
             {
-                PortRange = AppSettings.GetString(AppSettings.DefaultPortRange, DefaultPortRange);
+                PortRange = RangeFromSettings;
             }
         }
 

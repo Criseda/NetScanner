@@ -11,6 +11,11 @@
 - A subnet saved from the last scan is no longer suggested when it was
   this computer's network and the computer has left it. One you typed for
   another network stays.
+- Scan ports on a device starts the scan at once, with the default ports
+  from Settings, and replaces a port scan that is still running. Before,
+  it only filled in the address, and during another scan it did nothing.
+- View ports, now also in the menu of a device, shows the last result
+  without scanning. If another scan is running, the page says so.
 
 ## 2.0.1
 
