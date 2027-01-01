@@ -58,7 +58,7 @@ public static class EngineOutputParser
                 "host" when Str(root, "ip") is { } ip && NetworkValidation.IsValidIpv4(ip) =>
                     new HostFoundEvent(new HostResult(ip, SourceLabel(Str(root, "source")), DateTime.Now)),
                 "host_detail" when Str(root, "ip") is { } ip =>
-                    new HostDetailEvent(new HostDetail(ip, Str(root, "hostname"), Str(root, "mac"), Str(root, "vendor"))),
+                    new HostDetailEvent(new HostDetail(ip, Str(root, "hostname"), Str(root, "mac"), Str(root, "vendor"), Str(root, "kind"))),
                 "port" when root.TryGetProperty("port", out JsonElement p) && p.TryGetInt32(out int port) && IsPort(port) =>
                     new PortFoundEvent(new PortResult(port, Str(root, "service"), Str(root, "iana"),
                         Str(root, "description"), Str(root, "category"), HasServiceData: true)),

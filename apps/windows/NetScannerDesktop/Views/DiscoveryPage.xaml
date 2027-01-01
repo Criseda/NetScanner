@@ -420,10 +420,26 @@
                                                 <ColumnDefinition Width="{StaticResource HostActionColumn}" />
                                             </Grid.ColumnDefinitions>
                                             <FontIcon
-                                                Glyph="&#xE977;"
+                                                Glyph="{x:Bind KindGlyph, Mode=OneWay}"
                                                 FontSize="16"
                                                 HorizontalAlignment="Left"
+                                                Visibility="{x:Bind IsThisPc}"
+                                                ToolTipService.ToolTip="{x:Bind KindLabel, Mode=OneWay}"
+                                                Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                            <FontIcon
+                                                Glyph="{x:Bind KindGlyph, Mode=OneWay}"
+                                                FontSize="16"
+                                                HorizontalAlignment="Left"
+                                                Visibility="{x:Bind ShowKindIcon, Mode=OneWay}"
+                                                ToolTipService.ToolTip="{x:Bind KindLabel, Mode=OneWay}"
                                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                            <FontIcon
+                                                Glyph="{x:Bind KindGlyph, Mode=OneWay}"
+                                                FontSize="16"
+                                                HorizontalAlignment="Left"
+                                                Visibility="{x:Bind ShowUnknownIcon, Mode=OneWay}"
+                                                ToolTipService.ToolTip="{x:Bind KindLabel, Mode=OneWay}"
+                                                Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
                                             <TextBlock
                                                 Grid.Column="1"
                                                 Text="{x:Bind Hostname, Mode=OneWay}"

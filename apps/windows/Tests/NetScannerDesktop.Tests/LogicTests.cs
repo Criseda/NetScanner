@@ -453,6 +453,74 @@ public class TableSortTests
     }
 }
 
+public class DeviceKindTests
+{
+    private static HostResult Host(string? kind, bool isThisPc = false)
+    {
+        var host = new HostResult("192.168.1.10", "TCP", DateTime.Now) { IsThisPc = isThisPc };
+        host.ApplyDetail(new HostDetail("192.168.1.10", null, null, null, kind));
+        return host;
+    }
+
+    [Theory]
+    [InlineData("router", "Router")]
+    [InlineData("tv", "TV")]
+    [InlineData("speaker", "Speaker")]
+    [InlineData("console", "Game console")]
+    [InlineData("camera", "Camera")]
+    [InlineData("nas", "Network storage")]
+    [InlineData("computer", "Computer")]
+    [InlineData("tablet", "Tablet")]
+    [InlineData("phone", "Phone")]
+    [InlineData("printer", "Printer")]
+    [InlineData("home", "Smart home")]
+    public void Every_kind_has_its_word_and_its_own_icon(string kind, string label)
+    {
+        HostResult host = Host(kind);
+        Assert.Equal(label, host.KindLabel);
+        Assert.NotEqual(DeviceKind.GlyphFor(null), host.KindGlyph);
+        Assert.True(host.ShowKindIcon);
+        Assert.True(host.Matches(label.ToLowerInvariant()));
+        Assert.Contains(label, host.ToString());
+        Assert.Contains($"Kind: {label}", host.AllDetailsText);
+    }
+
+    [Fact]
+    public void A_kind_this_build_does_not_know_shows_its_name()
+    {
+        HostResult host = Host("doorbell");
+        Assert.Equal("Doorbell", host.KindLabel);
+        Assert.Equal(DeviceKind.GlyphFor(null), host.KindGlyph);
+        Assert.True(host.Matches("doorbell"));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public void Without_a_kind_only_the_icon_says_so(string? kind)
+    {
+        HostResult host = Host(kind);
+        Assert.Equal("Unknown device", host.KindLabel);
+        Assert.True(host.ShowUnknownIcon);
+        Assert.False(host.ShowKindIcon);
+        Assert.False(host.Matches("unknown"));
+        Assert.DoesNotContain("Unknown", host.ToString());
+        Assert.DoesNotContain("Kind", host.AllDetailsText);
+    }
+
+    [Fact]
+    public void This_pc_has_its_own_mark()
+    {
+        HostResult host = Host("computer", isThisPc: true);
+        Assert.Equal("This PC", host.KindLabel);
+        Assert.NotEqual(Host("computer").KindGlyph, host.KindGlyph);
+        Assert.False(host.ShowKindIcon);
+        Assert.False(host.ShowUnknownIcon);
+        Assert.True(NetworkSnapshot.Empty.IsThisPc("127.0.0.1"));
+        Assert.False(NetworkSnapshot.Empty.IsThisPc("192.168.1.10"));
+    }
+}
+
 /// <summary>A ListView names each row after its item, for screen readers.</summary>
 public class RowNameTests
 {

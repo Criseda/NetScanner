@@ -25,6 +25,10 @@ public sealed class NetworkSnapshot
 
     public static NetworkSnapshot Read() => new(LocalNetwork.Attachments());
 
+    /// <summary>Whether <paramref name="ip"/> is one of this computer's own addresses.</summary>
+    public bool IsThisPc(string ip) =>
+        attachments.Any(a => a.Address == ip) || (IPAddress.TryParse(ip, out IPAddress? address) && IPAddress.IsLoopback(address));
+
     /// <summary>
     /// Where <paramref name="ip"/> is, seen from this computer. A host behind
     /// the router counts to the router's network, which decides who has that
