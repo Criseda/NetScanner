@@ -8,7 +8,6 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using NetScannerDesktop.Models;
 using NetScannerDesktop.Services;
-using Windows.ApplicationModel.DataTransfer;
 
 namespace NetScannerDesktop.ViewModels;
 
@@ -324,9 +323,7 @@ public abstract partial class ScanViewModelBase : ObservableObject
 
     public void CopyToClipboard(string text, string status)
     {
-        var package = new DataPackage();
-        package.SetText(text);
-        Clipboard.SetContent(package);
+        ClipboardText.Copy(text);
         if (StatusText == status)
         {
             Announce?.Invoke(status); // copied again

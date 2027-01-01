@@ -35,6 +35,7 @@
   recent hosts. Typing finds one by its name too.
 - The exported list of devices has a new last column, `kind`, such as
   `printer` or `router`. The other columns are as before.
+- What you copy can still be pasted after the app closes.
 - "Everything (as a table)" under Copy now has tabs between the columns,
   so it pastes into the cells of a spreadsheet. The columns are in the
   order of the table, and the kind of device comes last.
