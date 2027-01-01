@@ -92,15 +92,17 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        RectInt32 work = DisplayArea.GetFromRect(
-            new RectInt32(saved.X, saved.Y, saved.Width, saved.Height), DisplayAreaFallback.Nearest).WorkArea;
+        DisplayArea display = DisplayArea.GetFromRect(
+            new RectInt32(saved.X, saved.Y, saved.Width, saved.Height), DisplayAreaFallback.Nearest);
+        RectInt32 work = display.WorkArea;
+        int dpi = GetDpiForMonitor(Microsoft.UI.Win32Interop.GetMonitorFromDisplayId(display.DisplayId), 0, out uint dpiX, out _) == 0
+            ? (int)dpiX : (int)GetDpiForWindow(hwnd);
+        ApplyMinimumSize(dpi / 96.0);
+        ScreenArea area = saved.FitTo(new ScreenArea(work.X, work.Y, work.Width, work.Height), dpi);
 
-        // Onto the monitor first: crossing to one with another scaling
-        // resizes the window, and only then is that scaling known.
-        AppWindow.Move(new PointInt32(work.X, work.Y));
-        double scale = GetDpiForWindow(hwnd) / 96.0;
-        ApplyMinimumSize(scale);
-        ScreenArea area = saved.FitTo(new ScreenArea(work.X, work.Y, work.Width, work.Height), scale);
+        // Twice: a window that crosses to a monitor with another scaling is
+        // resized for it, on top of the size asked for.
+        AppWindow.MoveAndResize(new RectInt32(area.X, area.Y, area.Width, area.Height));
         AppWindow.MoveAndResize(new RectInt32(area.X, area.Y, area.Width, area.Height));
 
         if (saved.IsMaximized && AppWindow.Presenter is OverlappedPresenter presenter)
@@ -127,12 +129,12 @@ public sealed partial class MainWindow : Window
         DisplayArea display = DisplayArea.GetFromRect(
             new RectInt32(normal.Left, normal.Top, normal.Right - normal.Left, normal.Bottom - normal.Top),
             DisplayAreaFallback.Nearest);
-        double scale = GetDpiForWindow(hwnd) / 96.0;
         var saved = new WindowPlacement(
             normal.Left + display.WorkArea.X - display.OuterBounds.X,
             normal.Top + display.WorkArea.Y - display.OuterBounds.Y,
-            (int)Math.Round((normal.Right - normal.Left) / scale),
-            (int)Math.Round((normal.Bottom - normal.Top) / scale),
+            normal.Right - normal.Left,
+            normal.Bottom - normal.Top,
+            (int)GetDpiForWindow(hwnd),
             placement.ShowCommand == ShowMaximized ||
                 (placement.ShowCommand == ShowMinimized && (placement.Flags & RestoreToMaximized) != 0));
         AppSettings.SetString(AppSettings.WindowPlacement, saved.ToString());
@@ -150,6 +152,9 @@ public sealed partial class MainWindow : Window
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern bool GetWindowPlacement(nint hwnd, ref WINDOWPLACEMENT placement);
+
+    [System.Runtime.InteropServices.DllImport("shcore.dll")]
+    private static extern int GetDpiForMonitor(nint monitor, int type, out uint dpiX, out uint dpiY);
 
     /// <summary>Presenter minimums are physical pixels; ours are logical.</summary>
     private void ApplyMinimumSize(double scale)
