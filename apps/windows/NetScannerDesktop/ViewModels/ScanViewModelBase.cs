@@ -20,6 +20,7 @@ namespace NetScannerDesktop.ViewModels;
 public abstract partial class ScanViewModelBase : ObservableObject
 {
     protected readonly INetScannerService Scanner;
+    protected readonly ScanCallbacks Callbacks = new();
     private readonly EngineLog log = new();
     private CancellationTokenSource? runningScan;
     private Action? refreshProgress;
@@ -183,6 +184,7 @@ public abstract partial class ScanViewModelBase : ObservableObject
         finally
         {
             timer.Stop();
+            Callbacks.End();
             refreshProgress = null;
             scanStopwatch = null;
             CurrentProgress = null;
