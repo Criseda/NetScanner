@@ -43,11 +43,12 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         StatusText = "Enter a subnet to start.";
         VisibleHosts.CollectionChanged += (_, _) => NotifyEmptyStateChanged();
 
-        ScanHistoryService.HistoryUpdated += (ip, history) =>
+        ScanHistoryService.Shared.HistoryUpdated += ip =>
         {
             if (hostsByIp.TryGetValue(ip, out HostResult? host))
             {
-                host.OpenPorts = history.OpenPorts;
+                networks = NetworkSnapshot.Read();
+                ShowSavedPorts(host);
                 if (SortColumn == "ports")
                 {
                     hostView.Refresh();
@@ -55,7 +56,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
             }
         };
 
-        ScanHistoryService.HistoryCleared += () =>
+        ScanHistoryService.Shared.HistoryCleared += () =>
         {
             UpdateSuggestions(string.Empty);
             foreach (HostResult host in Hosts)
@@ -84,11 +85,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
             return;
         }
 
-        if (ScanHistoryService.TryGet(host.IpAddress, out var history) && history != null)
-        {
-            host.OpenPorts = history.OpenPorts;
-        }
-
+        ShowSavedPorts(host);
         hostView.Add(host);
         OnPropertyChanged(nameof(HostCount));
         OnPropertyChanged(nameof(HostCountTitle));
@@ -444,16 +441,26 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         CanIdentifyDevices = (await Scanner.GetCapabilitiesAsync(CancellationToken.None)).Resolve;
     }
 
+    /// <summary>The networks as last looked at, to match saved port results to hosts.</summary>
+    private NetworkSnapshot networks = NetworkSnapshot.Empty;
+
     /// <summary>
     /// Updates all discovered hosts with any port scan history recorded for them.
     /// </summary>
     public void RefreshHistoryForHosts()
     {
+        networks = NetworkSnapshot.Read();
         foreach (HostResult host in Hosts)
         {
-            host.OpenPorts = ScanHistoryService.TryGet(host.IpAddress, out var history) ? history?.OpenPorts : null;
+            ShowSavedPorts(host);
         }
     }
+
+    private void ShowSavedPorts(HostResult host) =>
+        host.OpenPorts = ScanHistoryService.Shared.TryGet(
+            host.IpAddress, networks.NetworkOf(host.IpAddress), host.MacAddress ?? networks.MacOf(host.IpAddress), out var saved)
+            ? saved.OpenPorts
+            : null;
 
     // Commands ----------------------------------------------------------------
 
@@ -476,6 +483,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         }
 
         ClearHosts();
+        networks = NetworkSnapshot.Read();
         lastScan = null;
         suggestedSubnet = null;
         AppSettings.SetString(AppSettings.DiscoverySubnet, target);
@@ -496,6 +504,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
             if (hostsByIp.TryGetValue(detail.IpAddress, out HostResult? host))
             {
                 host.ApplyDetail(detail);
+                ShowSavedPorts(host); // The MAC address may be another device's.
             }
         });
 
@@ -515,6 +524,9 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
             elapsed => CurrentProgress is { } at
                 ? $"Cancelled after {FormatElapsed(elapsed)}, {PhaseName(at.Phase)} at {at.Text} — {HostCountTitle} found."
                 : $"Cancelled after {FormatElapsed(elapsed)} — {HostCountTitle} found.");
+
+        // The sweep may have been the first to reach the router.
+        RefreshHistoryForHosts();
 
         // Names arrive after the sweep; filter and "Sort by name" need them.
         hostView.Refresh();

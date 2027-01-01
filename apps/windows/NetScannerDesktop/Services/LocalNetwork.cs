@@ -18,6 +18,9 @@ namespace NetScannerDesktop.Services;
 /// <param name="IsVirtual">Whether the adapter is software, as those of Hyper-V, WSL and VMware.</param>
 public sealed record LocalSubnet(string Cidr, string AdapterName, bool IsPrimary = false, bool IsVirtual = false);
 
+/// <summary>One of this computer's addresses, with the adapter and router it uses there.</summary>
+internal sealed record Attachment(LocalSubnet Subnet, uint AdapterIndex, string Address, string? Router);
+
 /// <summary>
 /// One entry in the subnet box dropdown: a local network (labelled with its
 /// adapter) or a recent scan (labelled "Recent").
@@ -39,9 +42,15 @@ public static class LocalNetwork
     /// <see cref="InOrder"/>). Skips loopback, link-local and VPN tunnels,
     /// which have no neighbors to discover.
     /// </summary>
-    public static List<LocalSubnet> GetLocalSubnets()
+    public static List<LocalSubnet> GetLocalSubnets() => InOrder(Attachments().Select(a => a.Subnet));
+
+    /// <summary>
+    /// The same networks as this computer is connected to them, in no order.
+    /// One reached by cable and by Wi-Fi is there twice.
+    /// </summary>
+    internal static List<Attachment> Attachments()
     {
-        var found = new List<LocalSubnet>();
+        var found = new List<Attachment>();
         uint? defaultRoute = DefaultRouteInterface();
 
         foreach (NetworkInterface adapter in NetworkInterface.GetAllNetworkInterfaces())
@@ -80,8 +89,10 @@ public static class LocalNetwork
                         continue;
                     }
 
-                    string network = NetworkAddress(address.Address, address.IPv4Mask);
-                    found.Add(new LocalSubnet($"{network}/{prefix}", adapter.Name, index == defaultRoute, isVirtual));
+                    string cidr = $"{NetworkAddress(address.Address, address.IPv4Mask)}/{prefix}";
+                    found.Add(new Attachment(
+                        new LocalSubnet(cidr, adapter.Name, index == defaultRoute, isVirtual),
+                        index, address.Address.ToString(), RouterOn(cidr, properties)));
                 }
             }
             catch (NetworkInformationException)
@@ -90,8 +101,18 @@ public static class LocalNetwork
             }
         }
 
-        return InOrder(found);
+        return found;
     }
+
+    /// <summary>With several routers, always the same one: a network is recognised by it.</summary>
+    private static string? RouterOn(string cidr, IPInterfaceProperties properties) => properties.GatewayAddresses
+        .Where(g => g.Address.AddressFamily == AddressFamily.InterNetwork)
+        .Select(g => g.Address.ToString())
+        .Where(ip => Contains(cidr, ip))
+        .MinBy(ip => NetworkKey($"{ip}/32"));
+
+    internal static bool Contains(string cidr, string ip) =>
+        NetworkKey($"{ip}/{NetworkValidation.PrefixLength(cidr)}") == NetworkKey(cidr);
 
     /// <summary>
     /// The network with the default route first, other real ones next, and

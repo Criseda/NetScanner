@@ -19,6 +19,8 @@
 		<Compile Include="$(AppDir)Services\NetScannerParser.cs" Link="App\NetScannerParser.cs" />
 		<Compile Include="$(AppDir)Services\NetworkValidation.cs" Link="App\NetworkValidation.cs" />
 		<Compile Include="$(AppDir)Services\LocalNetwork.cs" Link="App\LocalNetwork.cs" />
+		<Compile Include="$(AppDir)Services\NetworkSnapshot.cs" Link="App\NetworkSnapshot.cs" />
+		<Compile Include="$(AppDir)Services\ScanHistoryService.cs" Link="App\ScanHistoryService.cs" />
 		<Compile Include="$(AppDir)Services\FilteredSortedView.cs" Link="App\FilteredSortedView.cs" />
 		<Compile Include="$(AppDir)Services\Csv.cs" Link="App\Csv.cs" />
 		<Compile Include="$(AppDir)Services\TableSort.cs" Link="App\TableSort.cs" />

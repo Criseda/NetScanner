@@ -45,7 +45,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
         StatusText = "Enter a host to start.";
         VisiblePorts.CollectionChanged += (_, _) => NotifyEmptyStateChanged();
 
-        ScanHistoryService.HistoryCleared += () =>
+        ScanHistoryService.Shared.HistoryCleared += () =>
         {
             RefreshRecent();
             if (!IsScanning)
@@ -267,6 +267,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
         AppSettings.PushRecent(AppSettings.PortRecent, target);
         RefreshRecent();
 
+        string? network = NetworkSnapshot.Read().NetworkOf(target);
         var portProgress = new Progress<PortResult>(port =>
         {
             AddPort(port);
@@ -288,7 +289,13 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
                     ? $"No open ports on {target} ({range}, {total})."
                     : $"{PortCountTitle} on {target} ({range}, {total}).";
 
-                ScanHistoryService.Record(target, range, OpenPorts);
+                // Not when the computer changed networks meanwhile: the result
+                // could be from either.
+                NetworkSnapshot after = NetworkSnapshot.Read();
+                if (after.NetworkOf(target) == network)
+                {
+                    ScanHistoryService.Shared.Record(target, network, after.MacOf(target), range, OpenPorts);
+                }
             },
             elapsed => CurrentProgress is { } at
                 ? $"Cancelled after {FormatElapsed(elapsed)} at {at.Text} of {range} — {PortCountTitle} found."
@@ -389,7 +396,8 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
         ClearPorts();
         ClearLog();
 
-        if (ScanHistoryService.TryGet(cleanIp, out var history) && history != null)
+        NetworkSnapshot networks = NetworkSnapshot.Read();
+        if (ScanHistoryService.Shared.TryGet(cleanIp, networks.NetworkOf(cleanIp), networks.MacOf(cleanIp), out var history))
         {
             foreach (PortResult port in history.OpenPorts)
             {

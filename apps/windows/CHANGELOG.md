@@ -16,6 +16,13 @@
   it only filled in the address, and during another scan it did nothing.
 - View ports, now also in the menu of a device, shows the last result
   without scanning. If another scan is running, the page says so.
+- Saved port results only show up on the network they were found on, and
+  for the same device. Before, the ports of your router at home could
+  appear on the router of another network with the same addresses. On a
+  network that cannot be recognised, results last until the computer
+  changes networks or the app closes.
+- Port results are forgotten after 90 days. Those saved by older versions
+  are dropped, as they do not say which network they are from.
 
 ## 2.0.1
 

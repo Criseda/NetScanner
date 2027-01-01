@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
+using System.Net.NetworkInformation;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using NetScannerDesktop.Models;
@@ -14,50 +16,64 @@ namespace NetScannerDesktop.Services;
 public sealed class HostPortHistory
 {
     public string IpAddress { get; set; } = string.Empty;
+
+    /// <summary>Where it was scanned; null when that network cannot be recognised.</summary>
+    public string? Network { get; set; }
+
+    /// <summary>Which device had the address then, if known.</summary>
+    public string? MacAddress { get; set; }
+
     public DateTime ScannedAt { get; set; } = DateTime.Now;
     public string PortRange { get; set; } = string.Empty;
 
     /// <summary>Open ports with the names the engine gave them, ascending.</summary>
     public List<PortResult> OpenPorts { get; set; } = new();
-
-    /// <summary>
-    /// Port numbers only, as history.json stored them before ports had
-    /// names. Read once and folded into <see cref="OpenPorts"/> on load;
-    /// never written again.
-    /// </summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public List<int>? OpenPortNumbers { get; set; }
-
-    internal void MigrateLegacyPorts()
-    {
-        if (OpenPorts.Count == 0 && OpenPortNumbers is { Count: > 0 } numbers)
-        {
-            OpenPorts = numbers.Order().Select(p => new PortResult(p)).ToList();
-        }
-
-        OpenPortNumbers = null;
-    }
 }
 
 /// <summary>
-/// Manages persistent scan history across the application so that scanning ports
-/// for an IP persists when navigating between Discovery and Port scan, across sessions,
-/// and when switching targets.
+/// Port results of earlier scans, kept between launches. An address is a
+/// different device on every network, so a result belongs to the network it
+/// was found on (<see cref="NetworkSnapshot.NetworkOf"/>) and is only
+/// returned there.
 /// </summary>
-public static class ScanHistoryService
+public sealed class ScanHistoryService
 {
-    private static readonly Dictionary<string, HostPortHistory> History = new(StringComparer.OrdinalIgnoreCase);
-    private static readonly object SyncRoot = new();
+    /// <summary>Older results are forgotten: they say little about the device now.</summary>
+    internal static readonly TimeSpan MaxAge = TimeSpan.FromDays(90);
 
-    public static event Action<string, HostPortHistory>? HistoryUpdated;
-    public static event Action? HistoryCleared;
+    public static ScanHistoryService Shared { get; } = CreateShared();
 
-    static ScanHistoryService()
+    private readonly Dictionary<(string? Network, string Ip), HostPortHistory> history = new();
+    private readonly object sync = new();
+    private readonly string filePath;
+    private readonly Func<DateTime> now;
+
+    /// <summary>A result for this address was recorded.</summary>
+    public event Action<string>? HistoryUpdated;
+    public event Action? HistoryCleared;
+
+    internal ScanHistoryService(string filePath, Func<DateTime>? now = null)
     {
+        this.filePath = filePath;
+        this.now = now ?? (() => DateTime.Now);
         LoadFromDisk();
     }
 
-    public static void Record(string ip, string portRange, IEnumerable<PortResult> openPorts)
+    private static ScanHistoryService CreateShared()
+    {
+        var shared = new ScanHistoryService(Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "NetScanner", "history.json"));
+        NetworkChange.NetworkAddressChanged += (_, _) => shared.ForgetUnrecognised();
+        return shared;
+    }
+
+    /// <param name="network">
+    /// Where the host was scanned, or null when that cannot be recognised. Such
+    /// a result is not saved, and only lasts until the computer's networks change.
+    /// </param>
+    /// <param name="mac">The host's MAC address, if known.</param>
+    public void Record(string ip, string? network, string? mac, string portRange, IEnumerable<PortResult> openPorts)
     {
         if (string.IsNullOrWhiteSpace(ip))
         {
@@ -65,82 +81,87 @@ public static class ScanHistoryService
         }
 
         string cleanIp = ip.Trim();
-        var entry = new HostPortHistory
+        lock (sync)
         {
-            IpAddress = cleanIp,
-            ScannedAt = DateTime.Now,
-            PortRange = portRange,
-            OpenPorts = openPorts.OrderBy(p => p.Port).ToList()
-        };
-
-        lock (SyncRoot)
-        {
-            History[cleanIp] = entry;
+            history[(network, cleanIp)] = new HostPortHistory
+            {
+                IpAddress = cleanIp,
+                Network = network,
+                MacAddress = mac,
+                ScannedAt = now(),
+                PortRange = portRange,
+                OpenPorts = openPorts.OrderBy(p => p.Port).ToList()
+            };
             SaveToDisk();
         }
 
-        HistoryUpdated?.Invoke(cleanIp, entry);
+        HistoryUpdated?.Invoke(cleanIp);
     }
 
-    public static bool TryGet(string ip, out HostPortHistory? entry)
+    /// <summary>
+    /// The result for this address on this network, unless another device has
+    /// the address now. An unknown MAC address, then or now, proves nothing.
+    /// </summary>
+    public bool TryGet(string ip, string? network, string? mac, [NotNullWhen(true)] out HostPortHistory? entry)
     {
-        if (string.IsNullOrWhiteSpace(ip))
+        lock (sync)
         {
-            entry = null;
-            return false;
+            if (history.TryGetValue((network, (ip ?? string.Empty).Trim()), out entry) &&
+                !IsExpired(entry) && !AreDifferent(entry.MacAddress, mac))
+            {
+                return true;
+            }
         }
 
-        lock (SyncRoot)
-        {
-            return History.TryGetValue(ip.Trim(), out entry);
-        }
+        entry = null;
+        return false;
     }
 
-    public static IReadOnlyList<HostPortHistory> GetAll()
+    public void Clear()
     {
-        lock (SyncRoot)
+        lock (sync)
         {
-            return History.Values.OrderByDescending(h => h.ScannedAt).ToList();
-        }
-    }
-
-    public static void Clear()
-    {
-        lock (SyncRoot)
-        {
-            History.Clear();
+            history.Clear();
             DeleteDiskFile();
         }
 
         HistoryCleared?.Invoke();
     }
 
-    private static string HistoryFilePath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "NetScanner", "history.json");
+    /// <summary>After a network change, an unrecognised network may be another one.</summary>
+    internal void ForgetUnrecognised()
+    {
+        lock (sync)
+        {
+            foreach (var key in history.Keys.Where(k => k.Network is null).ToList())
+            {
+                history.Remove(key);
+            }
+        }
+    }
 
-    private static void LoadFromDisk()
+    private bool IsExpired(HostPortHistory entry) => now() - entry.ScannedAt > MaxAge;
+
+    private static bool AreDifferent(string? macThen, string? macNow) =>
+        !string.IsNullOrEmpty(macThen) && !string.IsNullOrEmpty(macNow) &&
+        !string.Equals(macThen, macNow, StringComparison.OrdinalIgnoreCase);
+
+    private void LoadFromDisk()
     {
         try
         {
-            string path = HistoryFilePath;
-            if (File.Exists(path))
+            if (!File.Exists(filePath))
             {
-                string json = File.ReadAllText(path);
-                var items = JsonSerializer.Deserialize(json, HistoryJsonContext.Default.ListHostPortHistory);
-                if (items != null)
+                return;
+            }
+
+            string json = File.ReadAllText(filePath);
+            foreach (HostPortHistory item in JsonSerializer.Deserialize(json, HistoryJsonContext.Default.ListHostPortHistory) ?? [])
+            {
+                // Up to 2.0.1 a result did not say its network. It could be from any.
+                if (!string.IsNullOrWhiteSpace(item.IpAddress) && !string.IsNullOrEmpty(item.Network) && !IsExpired(item))
                 {
-                    lock (SyncRoot)
-                    {
-                        foreach (var item in items)
-                        {
-                            if (!string.IsNullOrWhiteSpace(item.IpAddress))
-                            {
-                                item.MigrateLegacyPorts();
-                                History[item.IpAddress] = item;
-                            }
-                        }
-                    }
+                    history[(item.Network, item.IpAddress)] = item;
                 }
             }
         }
@@ -150,20 +171,20 @@ public static class ScanHistoryService
         }
     }
 
-    private static void SaveToDisk()
+    private void SaveToDisk()
     {
         try
         {
-            string path = HistoryFilePath;
-            string? dir = Path.GetDirectoryName(path);
+            string? dir = Path.GetDirectoryName(filePath);
             if (!string.IsNullOrEmpty(dir))
             {
                 Directory.CreateDirectory(dir);
             }
 
-            string json = JsonSerializer.Serialize(History.Values.ToList(), HistoryJsonContext.Default.ListHostPortHistory);
-            File.WriteAllText(path + ".tmp", json);
-            File.Move(path + ".tmp", path, overwrite: true);
+            List<HostPortHistory> kept = history.Values.Where(h => h.Network is not null && !IsExpired(h)).ToList();
+            string json = JsonSerializer.Serialize(kept, HistoryJsonContext.Default.ListHostPortHistory);
+            File.WriteAllText(filePath + ".tmp", json);
+            File.Move(filePath + ".tmp", filePath, overwrite: true);
         }
         catch
         {
@@ -171,15 +192,11 @@ public static class ScanHistoryService
         }
     }
 
-    private static void DeleteDiskFile()
+    private void DeleteDiskFile()
     {
         try
         {
-            string path = HistoryFilePath;
-            if (File.Exists(path))
-            {
-                File.Delete(path);
-            }
+            File.Delete(filePath);
         }
         catch
         {

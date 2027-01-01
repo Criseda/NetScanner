@@ -84,7 +84,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         AppSettings.SetString(AppSettings.DiscoveryRecent, string.Empty);
         AppSettings.SetString(AppSettings.PortRecent, string.Empty);
-        ScanHistoryService.Clear();
+        ScanHistoryService.Shared.Clear();
         HistoryStatus = "Cleared.";
     }
 
