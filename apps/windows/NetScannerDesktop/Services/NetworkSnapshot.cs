@@ -181,3 +181,32 @@ public sealed class RouteWatch : IDisposable
 
     public void Dispose() => NetworkChange.NetworkAddressChanged -= Check;
 }
+
+/// <summary>Where a host is while it is scanned, to keep the result with its network.</summary>
+public sealed class PlaceWatch : IDisposable
+{
+    private readonly string ip;
+    private readonly RouteWatch route;
+    private readonly string? network;
+
+    public PlaceWatch(string ip)
+    {
+        this.ip = ip;
+        route = new RouteWatch(ip);
+        network = NetworkSnapshot.Read().PlaceOf(ip).Network;
+    }
+
+    /// <summary>
+    /// Null when the computer changed networks meanwhile: the result could be
+    /// from either. The router's MAC address may be known only before or only
+    /// after; that is no change.
+    /// </summary>
+    public HostPlace? Stayed()
+    {
+        HostPlace place = NetworkSnapshot.Read().PlaceOf(ip);
+        place = place with { Network = place.Network ?? network };
+        return !route.HasChanged && (network is null || network == place.Network) ? place : null;
+    }
+
+    public void Dispose() => route.Dispose();
+}

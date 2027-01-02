@@ -5,6 +5,37 @@
     xmlns:models="using:NetScannerDesktop.Models"
     xmlns:views="using:NetScannerDesktop.Views">
 
+    <UserControl.Resources>
+        <DataTemplate x:Key="PortTemplate" x:DataType="models:PortResult">
+            <Grid ColumnSpacing="12" MinHeight="32">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="48" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock
+                    Text="{x:Bind Port}"
+                    VerticalAlignment="Center"
+                    AutomationProperties.AccessibilityView="Raw" />
+                <TextBlock
+                    Grid.Column="1"
+                    Text="{x:Bind ServiceText}"
+                    Style="{StaticResource TableCellSecondaryTextStyle}"
+                    ToolTipService.ToolTip="{x:Bind DescriptionText}"
+                    AutomationProperties.Name="{x:Bind SpokenText}" />
+                <HyperlinkButton
+                    Grid.Column="2"
+                    Padding="8,2"
+                    Content="Open"
+                    Tag="{x:Bind}"
+                    Visibility="{x:Bind IsWebPort}"
+                    AutomationProperties.Name="{x:Bind OpenLabel}"
+                    ToolTipService.ToolTip="Open in browser"
+                    Click="OpenPort_Click" />
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
+
     <Grid>
         <StackPanel
             x:Name="NoDevice"
@@ -54,44 +85,46 @@
                     Style="{StaticResource BodyStrongTextBlockStyle}"
                     Margin="0,20,0,4"
                     AutomationProperties.HeadingLevel="Level3" />
-                <TextBlock Text="{x:Bind Host.PortsNote, Mode=OneWay}" Style="{StaticResource HintTextStyle}" />
-                <ItemsRepeater x:Name="Ports" ItemsSource="{x:Bind Host.OpenPorts, Mode=OneWay}" Margin="0,4,0,0">
-                    <ItemsRepeater.ItemTemplate>
-                        <DataTemplate x:DataType="models:PortResult">
-                            <Grid ColumnSpacing="12" MinHeight="32">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="48" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock
-                                    Text="{x:Bind Port}"
-                                    VerticalAlignment="Center"
-                                    AutomationProperties.AccessibilityView="Raw" />
-                                <TextBlock
-                                    Grid.Column="1"
-                                    Text="{x:Bind ServiceText}"
-                                    Style="{StaticResource TableCellSecondaryTextStyle}"
-                                    ToolTipService.ToolTip="{x:Bind DescriptionText}"
-                                    AutomationProperties.Name="{x:Bind SpokenText}" />
-                                <HyperlinkButton
-                                    Grid.Column="2"
-                                    Padding="8,2"
-                                    Content="Open"
-                                    Tag="{x:Bind}"
-                                    Visibility="{x:Bind IsWebPort}"
-                                    AutomationProperties.Name="{x:Bind OpenLabel}"
-                                    ToolTipService.ToolTip="Open in browser"
-                                    Click="OpenPort_Click" />
-                            </Grid>
-                        </DataTemplate>
-                    </ItemsRepeater.ItemTemplate>
-                </ItemsRepeater>
+
+                <!-- The result that is kept with the device. -->
+                <StackPanel x:Name="SavedPorts">
+                    <TextBlock Text="{x:Bind Host.PortsNote, Mode=OneWay}" Style="{StaticResource HintTextStyle}" />
+                    <ItemsRepeater
+                        x:Name="Ports"
+                        ItemsSource="{x:Bind Host.OpenPorts, Mode=OneWay}"
+                        ItemTemplate="{StaticResource PortTemplate}"
+                        Margin="0,4,0,0" />
+                </StackPanel>
+
+                <!-- A scan that is running, or that did not get to the end. -->
+                <StackPanel x:Name="LivePorts" Visibility="Collapsed">
+                    <TextBlock Text="{x:Bind PortScan.StatusText, Mode=OneWay}" Style="{StaticResource HintTextStyle}" />
+                    <ProgressBar
+                        x:Name="ScanProgress"
+                        Margin="0,8,0,4"
+                        Maximum="100"
+                        Value="{x:Bind PortScan.ProgressPercent, Mode=OneWay}"
+                        IsIndeterminate="{x:Bind PortScan.IsProgressIndeterminate, Mode=OneWay}"
+                        AutomationProperties.Name="Port scan progress" />
+                    <ItemsRepeater
+                        x:Name="FoundPorts"
+                        ItemsSource="{x:Bind PortScan.Ports, Mode=OneWay}"
+                        ItemTemplate="{StaticResource PortTemplate}"
+                        Margin="0,4,0,0" />
+                </StackPanel>
+
+                <!-- One button, so that the keyboard stays on it when a scan starts or ends. -->
                 <Button
-                    Content="{x:Bind ScanText(Host.HasScannedPorts), Mode=OneWay}"
+                    x:Name="ScanButton"
                     Margin="0,12,0,0"
                     HorizontalAlignment="Stretch"
-                    Click="ScanPorts_Click" />
+                    Click="ScanButton_Click" />
+                <Button
+                    Content="Open in Port scan"
+                    Margin="0,8,0,0"
+                    HorizontalAlignment="Stretch"
+                    ToolTipService.ToolTip="For another range, and everything known about each port"
+                    Click="OpenPortScan_Click" />
             </StackPanel>
         </ScrollViewer>
     </Grid>

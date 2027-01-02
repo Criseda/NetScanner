@@ -37,7 +37,8 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
         SizeChanged += (_, e) => ApplyDetailsMode(e.NewSize.Width);
         HostsList.AddHandler(PointerPressedEvent, new PointerEventHandler((_, _) => doubleClickedOn = null), handledEventsToo: true);
         HostsList.AddHandler(PointerReleasedEvent, new PointerEventHandler(HostsList_PointerReleased), handledEventsToo: true);
-        DetailsPane.ScanPortsRequested += host => OpenPortScan(host, scan: true);
+        DetailsPane.PortScan = ViewModel.PortScan;
+        DetailsPane.OpenPortScanRequested += OpenPortScan;
         foreach (HostGroup group in ViewModel.HostGroups)
         {
             group.CollectionChanged += (_, _) =>
@@ -50,6 +51,8 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
         }
 
         ViewModel.ConfirmLargeScanAsync = message => PageHelpers.ConfirmLargeScanAsync(XamlRoot, message);
+        ViewModel.PortScan.ConfirmLargeScanAsync = message => PageHelpers.ConfirmLargeScanAsync(XamlRoot, message, "Slow scan");
+        ViewModel.PortScan.Announce = message => Announcer.Say(StatusLine, message);
         ViewModel.SaveFileAsync = PageHelpers.SaveFileAsync;
         PageHelpers.FilterWhileTyping(SubnetBox, ViewModel.UpdateSuggestions);
         PageHelpers.KeepText(SubnetBox);
@@ -167,25 +170,41 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
     {
         if (HostFromTag(sender) is { } host)
         {
-            OpenPortScan(host, scan: true);
+            ScanPorts(host);
         }
     }
 
-    private void ViewPorts_Click(object sender, RoutedEventArgs e)
+    private void OpenPortScan_Click(object sender, RoutedEventArgs e)
     {
         if (HostFromTag(sender) is { } host)
         {
-            OpenPortScan(host, scan: false);
+            OpenPortScan(host);
         }
     }
 
     /// <summary>The button in the row, which reads "View ports" once there is a result.</summary>
     private void PortsButton_Click(object sender, RoutedEventArgs e)
     {
-        if (HostFromTag(sender) is { } host)
+        if (HostFromTag(sender) is not { } host)
         {
-            OpenPortScan(host, scan: !host.HasScannedPorts);
+            return;
         }
+
+        if (host.HasScannedPorts || host.IsScanningPorts)
+        {
+            ShowDetails(host);
+        }
+        else
+        {
+            ScanPorts(host);
+        }
+    }
+
+    /// <summary>Scans the device here, in its details, so that the list stays in view.</summary>
+    private void ScanPorts(HostResult host)
+    {
+        ShowDetails(host);
+        _ = ViewModel.PortScan.ScanAsync(host);
     }
 
     // Details ------------------------------------------------------------------
@@ -311,13 +330,20 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
     }
 
     /// <summary>
-    /// Esc goes back to the row that Enter came from. Without one it is left
-    /// to the page, where it cancels the scan.
+    /// Esc cancels the port scan that shows here. Without one it goes back to
+    /// the row that Enter came from, or else is left to the page.
     /// </summary>
     private void DetailsPane_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {
         if (e.Key != Windows.System.VirtualKey.Escape)
         {
+            return;
+        }
+
+        if (ViewModel.PortScan.IsScanningFor(DetailsPane.Host))
+        {
+            ViewModel.PortScan.CancelCommand.Execute(null);
+            e.Handled = true;
             return;
         }
 
@@ -336,9 +362,9 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
         }
     }
 
-    private void OpenPortScan(HostResult host, bool scan)
+    private void OpenPortScan(HostResult host)
     {
-        var request = new PortScanRequest(host.IpAddress, host.CurrentMacAddress, scan);
+        var request = new PortScanRequest(host.IpAddress, host.CurrentMacAddress);
         if (PageHelpers.Shell is { } shell)
         {
             shell.NavigateToPortScan(request);
@@ -433,6 +459,11 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
         if (ViewModel.IsScanning)
         {
             ViewModel.CancelCommand.Execute(null);
+            args.Handled = true;
+        }
+        else if (DetailsSplit.IsPaneOpen && ViewModel.PortScan.IsScanningFor(DetailsPane.Host))
+        {
+            ViewModel.PortScan.CancelCommand.Execute(null);
             args.Handled = true;
         }
     }

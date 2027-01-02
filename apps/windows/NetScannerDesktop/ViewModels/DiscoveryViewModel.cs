@@ -48,6 +48,13 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
             group.CollectionChanged += (_, _) => NotifyEmptyStateChanged();
         }
 
+        PortScan.Changed += () =>
+        {
+            foreach (HostResult host in AllHosts)
+            {
+                host.IsScanningPorts = PortScan.IsScanningFor(host);
+            }
+        };
         PortScanViewModel.FoundHosts = () => Hosts.Where(IsOnCurrentNetwork);
 
         ScanHistoryService.Shared.HistoryUpdated += ip =>
@@ -87,6 +94,9 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
             ShowMissing([]);
         };
     }
+
+    /// <summary>The port scan of a device in the list.</summary>
+    public DevicePortScanViewModel PortScan { get; } = new();
 
     // Results ----------------------------------------------------------------
 
@@ -752,6 +762,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
 
     private void ShowSavedPorts(HostResult host)
     {
+        host.IsScanningPorts = PortScan.IsScanningFor(host); // On a row that is new since.
         HostPlace place = networks.PlaceOf(host.IpAddress);
         HostPlace foundIn = host.FoundIn ?? place;
         if (!foundIn.IsSameNetworkAs(place))

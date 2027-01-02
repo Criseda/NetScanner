@@ -126,10 +126,17 @@ public sealed partial class HostResult : ObservableObject, IDevice
 
     /// <summary>Open ports from the last port scan of this host; null when never scanned.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasWebPages), nameof(MayHaveWebPage), nameof(HasBrowserEntry), nameof(HasScannedPorts), nameof(PortsNote), nameof(HasOpenPorts), nameof(PortsSummary), nameof(PortsDetail), nameof(OpenPortCount), nameof(PortsButtonText), nameof(PortsButtonLabel), nameof(AllDetailsText))]
+    [NotifyPropertyChangedFor(nameof(HasWebPages), nameof(MayHaveWebPage), nameof(HasBrowserEntry), nameof(HasScannedPorts), nameof(PortsNote), nameof(HasOpenPorts), nameof(PortsSummary), nameof(PortsCellText), nameof(PortsDetail), nameof(OpenPortCount), nameof(PortsButtonText), nameof(PortsButtonLabel), nameof(AllDetailsText))]
     private IReadOnlyList<PortResult>? openPorts;
 
     public bool HasScannedPorts => OpenPorts is not null;
+
+    /// <summary>A scan that was started on the Discovery page is running.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PortsCellText), nameof(PortsButtonText), nameof(PortsButtonLabel))]
+    private bool isScanningPorts;
+
+    public string PortsCellText => IsScanningPorts ? "Scanning…" : PortsSummary;
 
     public bool HasOpenPorts => OpenPorts is { Count: > 0 };
 
@@ -166,7 +173,7 @@ public sealed partial class HostResult : ObservableObject, IDevice
     /// <summary>Sort key for the ports column: -1 before a port scan, so unscanned hosts sort last.</summary>
     public int OpenPortCount => OpenPorts?.Count ?? -1;
 
-    public string PortsButtonText => HasScannedPorts ? "View ports" : "Scan ports";
+    public string PortsButtonText => HasScannedPorts || IsScanningPorts ? "View ports" : "Scan ports";
 
     /// <summary>The button for a screen reader, which reads it without its row.</summary>
     public string PortsButtonLabel => $"{PortsButtonText} of {DisplayName}";
@@ -227,7 +234,7 @@ public sealed partial class HostResult : ObservableObject, IDevice
         IsKindKnown ? KindLabel : null,
         IpAddress,
         Vendor,
-        OpenPorts is null ? null : HasOpenPorts ? $"open ports: {PortsSummary}" : "no open ports",
+        IsScanningPorts ? "scanning its ports" : OpenPorts is null ? null : HasOpenPorts ? $"open ports: {PortsSummary}" : "no open ports",
         $"found via {Source} at {FoundAtText}",
         HasMacAddress ? $"MAC address {MacAddress}" : null,
     }.Where(part => !string.IsNullOrEmpty(part)));

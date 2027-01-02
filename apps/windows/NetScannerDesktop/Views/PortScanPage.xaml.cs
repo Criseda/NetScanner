@@ -1,6 +1,5 @@
 using System;
 using System.Linq;
-using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
@@ -11,11 +10,10 @@ using NetScannerDesktop.ViewModels;
 namespace NetScannerDesktop.Views;
 
 /// <summary>
-/// What Discovery asks of the Port scan page: scan this host now, or only
-/// show what is known about it.
+/// The host that Discovery asks the Port scan page to show.
 /// </summary>
 /// <param name="MacAddress">As the scan found it, to not show another device's result; null when unknown.</param>
-public sealed record PortScanRequest(string IpAddress, string? MacAddress, bool Scan);
+public sealed record PortScanRequest(string IpAddress, string? MacAddress);
 
 /// <summary>
 /// Port scan page. The XAML binds to <see cref="ViewModel"/>; this file
@@ -66,14 +64,6 @@ public sealed partial class PortScanPage : Page, IResponsivePage
     {
         base.OnNavigatedTo(e);
 
-        if (e.Parameter is PortScanRequest { Scan: true } request)
-        {
-            // A slow scan asks first, and a dialog needs the page on screen.
-            await WhenLoadedAsync();
-            await ViewModel.ScanHostAsync(request.IpAddress, request.MacAddress);
-            return;
-        }
-
         if (e.Parameter is PortScanRequest host)
         {
             ViewModel.LoadTargetIp(host.IpAddress, host.MacAddress);
@@ -81,24 +71,6 @@ public sealed partial class PortScanPage : Page, IResponsivePage
 
         await ViewModel.LoadAsync();
         UpdateBadge();
-    }
-
-    private Task WhenLoadedAsync()
-    {
-        if (IsLoaded)
-        {
-            return Task.CompletedTask;
-        }
-
-        var shown = new TaskCompletionSource();
-        Loaded += OnLoaded;
-        return shown.Task;
-
-        void OnLoaded(object sender, RoutedEventArgs e)
-        {
-            Loaded -= OnLoaded;
-            shown.SetResult();
-        }
     }
 
     private void UpdateBadge() => PageHelpers.Shell?.SetPortBadge(ViewModel.PortCount);

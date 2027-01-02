@@ -1,7 +1,9 @@
 using System;
+using System.ComponentModel;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using NetScannerDesktop.Models;
+using NetScannerDesktop.ViewModels;
 
 namespace NetScannerDesktop.Views;
 
@@ -25,7 +27,42 @@ public sealed partial class HostDetailsPane : UserControl
         set => SetValue(HostProperty, value);
     }
 
-    public event Action<HostResult>? ScanPortsRequested;
+    public event Action<HostResult>? OpenPortScanRequested;
+
+    private DevicePortScanViewModel? portScan;
+
+    /// <summary>The port scans of this page. Set once, by the page.</summary>
+    public DevicePortScanViewModel? PortScan
+    {
+        get => portScan;
+        set
+        {
+            portScan = value;
+            value!.Changed += ShowPortScan;
+            Bindings.Update();
+            ShowPortScan();
+        }
+    }
+
+    /// <summary>Shows the scan if it is of this device, and otherwise what is known of its ports.</summary>
+    private void ShowPortScan()
+    {
+        bool isShown = PortScan?.IsFor(Host) == true;
+        bool isRunning = PortScan?.IsScanningFor(Host) == true;
+        LivePorts.Visibility = isShown ? Visibility.Visible : Visibility.Collapsed;
+        SavedPorts.Visibility = isShown ? Visibility.Collapsed : Visibility.Visible;
+        ScanProgress.Visibility = isRunning ? Visibility.Visible : Visibility.Collapsed;
+        ScanButton.Content = isRunning ? "Cancel" : isShown || Host?.HasScannedPorts == true ? "Scan again" : "Scan ports";
+        ToolTipService.SetToolTip(ScanButton, isRunning ? "Cancel the port scan (Esc)" : null);
+    }
+
+    private void OnHostPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(HostResult.HasScannedPorts))
+        {
+            ShowPortScan();
+        }
+    }
 
     /// <summary>Moves the keyboard to the details, once they are there: the pane may just be opening.</summary>
     public void FocusDetails() => DispatcherQueue.TryEnqueue(
@@ -35,7 +72,11 @@ public sealed partial class HostDetailsPane : UserControl
     /// The list of ports only makes the rows that show. While the pane
     /// slides in those are few, and it does not hear when more do.
     /// </summary>
-    public void RefreshPorts() => Ports.InvalidateMeasure();
+    public void RefreshPorts()
+    {
+        Ports.InvalidateMeasure();
+        FoundPorts.InvalidateMeasure();
+    }
 
     // Not bound: a binding does not run for a device that is null.
     private static void OnHostChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
@@ -44,13 +85,36 @@ public sealed partial class HostDetailsPane : UserControl
         pane.NoDevice.Visibility = e.NewValue is null ? Visibility.Visible : Visibility.Collapsed;
         pane.Scroller.Visibility = e.NewValue is null ? Visibility.Collapsed : Visibility.Visible;
         pane.Scroller.ChangeView(null, 0, null, disableAnimation: true);
+        if (e.OldValue is HostResult before)
+        {
+            before.PropertyChanged -= pane.OnHostPropertyChanged;
+        }
+
+        if (e.NewValue is HostResult host)
+        {
+            host.PropertyChanged += pane.OnHostPropertyChanged;
+        }
+
+        pane.ShowPortScan();
     }
 
-    private void ScanPorts_Click(object sender, RoutedEventArgs e)
+    private void ScanButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (PortScan?.IsScanningFor(Host) == true)
+        {
+            PortScan.CancelCommand.Execute(null);
+        }
+        else if (Host is { } host)
+        {
+            _ = PortScan?.ScanAsync(host);
+        }
+    }
+
+    private void OpenPortScan_Click(object sender, RoutedEventArgs e)
     {
         if (Host is { } host)
         {
-            ScanPortsRequested?.Invoke(host);
+            OpenPortScanRequested?.Invoke(host);
         }
     }
 
@@ -63,6 +127,4 @@ public sealed partial class HostDetailsPane : UserControl
     }
 
     private string Title(string title) => $"Details of {title}";
-
-    private string ScanText(bool hasScannedPorts) => hasScannedPorts ? "Scan again" : "Scan ports";
 }
