@@ -310,17 +310,22 @@ final class AppModel {
 
     var canScanDevicePorts: Bool { isEngineUsable && !isWaitingForLocalNetwork && isOnListedNetwork }
 
-    /// The listed device at `ip`, if it can be scanned now. Looks at the
-    /// networks first: the Mac may have left that of the list a moment ago.
-    private func deviceToScan(at ip: IPv4) -> DiscoveredHost? {
+    /// `device` as it is listed now, if it still is and can be scanned.
+    /// Looks at the networks first: the Mac may have changed them a moment
+    /// ago, and the list with them.
+    private func deviceToScan(_ device: ListedDevice) -> DiscoveredHost? {
         refreshLocalNetworks()
-        return canScanDevicePorts ? discovery.host(ip) : nil
+        guard canScanDevicePorts, let host = discovery.host(device.host.ip),
+            device.isSame(as: ListedDevice(host, at: discovery.place))
+        else { return nil }
+        return host
     }
 
     /// Scans the ports of a device in the inspector, so the list stays in
     /// view. `confirmed` skips the question asked before a slow scan.
-    func scanPorts(of ip: IPv4, confirmed: Bool = false) {
-        guard let host = deviceToScan(at: ip) else { return }
+    func scanPorts(of device: ListedDevice, confirmed: Bool = false) {
+        guard let host = deviceToScan(device) else { return }
+        let ip = host.ip
         discovery.selection = [ip]
         inspector.isShown = true
         guard !inspector.isScanning(host) else { return }
@@ -329,13 +334,13 @@ final class AppModel {
         // as it cannot be resumed.
         let options = PortScanOptions.fromSettings(host: ip)
         if !confirmed, let warning = ScanEstimate.slowPortScanWarning(for: options.ports, timeout: options.timeout) {
-            inspector.slowScan = DeviceInspectorModel.SlowScan(host: ip, warning: warning)
+            inspector.slowScan = DeviceInspectorModel.SlowScan(device: device, warning: warning)
             return
         }
 
         afterLocalNetworkCheck(skipIfDenied: false) { [self] in
             // Access may have been granted on another network.
-            guard let host = deviceToScan(at: ip) else { return }
+            guard let host = deviceToScan(device) else { return }
             portScan.addRecentHost(ip)
             let start = portScanStart(of: ip)
             inspector.scanPorts(of: host, at: start.watch.start, options: options, with: engine) {

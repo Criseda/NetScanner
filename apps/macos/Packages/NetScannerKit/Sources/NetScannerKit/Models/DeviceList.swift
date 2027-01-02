@@ -94,16 +94,18 @@ public struct DeviceList: Sendable {
     }
 
     /// The scan was stopped or failed. A saved list stays, and so does the
-    /// time it is from. Of the devices that earlier scans did not see, those
-    /// that this one found go, or they would be listed twice.
+    /// time it is from. Of the devices listed as not seen, those that this
+    /// one found go, or they would be listed twice. None comes back: a
+    /// scan that was stopped before can have found it.
     public mutating func endScanEarly(at date: Date = .now) {
         guard let savedScan else {
             listedScan?.end(at: date, isComplete: false, identifies: false)
             return
         }
         let answered = hosts.values.filter { found.contains($0.ip) }.sorted { $0.ip < $1.ip }
-        notSeen = DeviceChanges.missing(savedScan.devices, in: answered.map(SavedDevice.init))
+        let missing = DeviceChanges.missing(savedScan.devices, in: answered.map(SavedDevice.init))
             .filter(\.isMissing).compactMap(\.host)
+        notSeen.removeAll { !missing.contains($0) }
     }
 
     /// The scan is complete: only what it found stays. `identified` is

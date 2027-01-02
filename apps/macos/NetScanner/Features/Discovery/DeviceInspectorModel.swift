@@ -21,7 +21,7 @@ final class DeviceInspectorModel {
     /// A scan that was requested and could be slow, for the question about
     /// it.
     struct SlowScan {
-        let host: IPv4
+        let device: ListedDevice
         let warning: String
     }
 

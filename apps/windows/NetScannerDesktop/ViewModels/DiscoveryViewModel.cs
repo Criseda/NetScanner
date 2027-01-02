@@ -247,14 +247,6 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         }
     }
 
-    /// <summary>
-    /// After a scan that did not finish: takes away the devices that it found
-    /// after all, or they would be listed twice.
-    /// </summary>
-    private void RemoveFoundFromMissing() => ShowMissing(
-        DeviceChanges.Missing(shownScan!.Hosts, Hosts.Where(h => foundIps.Contains(h.IpAddress)).ToList())
-            .Where(h => h.IsMissing).Select(h => h.ToHost()).ToList());
-
     private static bool IsSameDevice(HostResult a, HostResult b) => a.IpAddress == b.IpAddress && a.MacAddress == b.MacAddress;
 
     private void Refresh()
@@ -670,16 +662,21 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
             return;
         }
 
-        shownScan = saved;
         savedNote = "Press Scan to look again.";
+        ListSavedScan(saved);
+        StatusText = SavedStatus();
+        StartAging();
+    }
+
+    private void ListSavedScan(SavedScan saved)
+    {
+        ClearHosts();
+        shownScan = saved;
         IsShowingSaved = true;
         listedScan = ListedScan.From(saved, networks.PlaceOf(NetworkValidation.FirstHost(saved.Subnet)!));
         List<HostResult> hosts = saved.ToHosts().ToList();
         hosts.Where(h => !h.IsMissing).ToList().ForEach(AddHost);
         ShowMissing(hosts.Where(h => h.IsMissing).ToList());
-
-        StatusText = SavedStatus();
-        StartAging();
     }
 
     /// <summary>Keeps "5 minutes ago" true, in the status and in the summary.</summary>
@@ -974,10 +971,19 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
                 SetStatusQuietly(SavedStatus()); // "Scan failed." was just said.
             }
 
-            // As before the scan, also if the computer changed networks meanwhile.
+            bool hasMoved = HasMoved();
             lastScan = null;
-            RemoveFoundFromMissing();
-            ShowSavedScan();
+            ShowSavedScan(); // Takes the list away on another network.
+            if (IsShowingSaved && hasMoved)
+            {
+                // The computer is back. What was found can be from the other network.
+                ListSavedScan(shownScan!);
+            }
+            else if (IsShowingSaved)
+            {
+                // Those that were found after all would be listed twice.
+                ShowMissing(shownScan!.StillMissing(missingView.Source, Hosts.Where(h => foundIps.Contains(h.IpAddress)).ToList()));
+            }
         }
         else if (listedScan is not null)
         {

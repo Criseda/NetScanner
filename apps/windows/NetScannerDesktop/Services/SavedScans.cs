@@ -46,6 +46,17 @@ public sealed class SavedScan
     };
 
     public IEnumerable<HostResult> ToHosts() => Hosts.Select(h => h.ToHost());
+
+    /// <summary>
+    /// After a scan that did not finish: which of the rows that are listed as
+    /// not seen still are, next to what it found. None is added: a scan that
+    /// was stopped before can have found it.
+    /// </summary>
+    public List<HostResult> StillMissing(IEnumerable<HostResult> listed, IReadOnlyCollection<HostResult> found)
+    {
+        List<SavedHost> missing = DeviceChanges.Missing(Hosts, found).Where(h => h.IsMissing).ToList();
+        return listed.Where(row => missing.Any(h => h.IpAddress == row.IpAddress && h.MacAddress == row.MacAddress)).ToList();
+    }
 }
 
 public sealed class SavedHost : IDevice

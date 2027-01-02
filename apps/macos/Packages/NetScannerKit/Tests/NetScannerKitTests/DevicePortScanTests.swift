@@ -45,6 +45,23 @@ struct DevicePortScanTests {
         #expect(!scan.isOf(DiscoveredHost(ip: nas.ip, source: .tcp, macAddress: "00:11:32:aa:bb:cd")))
     }
 
+    /// The list changed between the click and the scan.
+    @Test func aListedDeviceIsTheSameOnItsNetworkOnly() {
+        let listed = ListedDevice(nas, at: home)
+        let sameAddress = DiscoveredHost(ip: nas.ip, source: .arp)
+        var notRecognised = home
+        notRecognised.network = nil
+        #expect(listed.isSame(as: ListedDevice(sameAddress, at: home)))
+        #expect(listed.isSame(as: ListedDevice(sameAddress, at: notRecognised)))
+
+        let cafe = HostPlace(network: "10.0.0.0/24 66:77:88:99:aa:bb", macAddress: nil, route: home.route)
+        #expect(!listed.isSame(as: ListedDevice(sameAddress, at: cafe)))
+        #expect(!listed.isSame(as: ListedDevice(sameAddress, at: nil)))
+        let printer = DiscoveredHost(ip: nas.ip, source: .arp, macAddress: "00:11:32:aa:bb:cd")
+        #expect(!listed.isSame(as: ListedDevice(printer, at: home)))
+        #expect(!listed.isSame(as: ListedDevice(DiscoveredHost(ip: IPv4(10, 0, 0, 8), source: .arp), at: home)))
+    }
+
     /// The Mac went to another network, with the same addresses.
     @Test func isNotReachedFromAnotherNetwork() {
         func networks(router: String?, index: Int = 4) -> NetworkSnapshot {

@@ -1,3 +1,4 @@
+import NetScannerKit
 import SwiftUI
 
 /// The Scan menu, so every scan action has a menu item.
@@ -42,9 +43,10 @@ private struct DeviceItems: View {
 
     var body: some View {
         let device = model.selectedDevice
+        let place = model.discovery.place
 
         Button("Scan Ports of Selected Device", systemImage: "door.left.hand.open") {
-            if let device { model.scanPorts(of: device.ip) }
+            if let device { model.scanPorts(of: ListedDevice(device, at: place)) }
         }
         .disabled(device == nil || !model.canScanDevicePorts)
 

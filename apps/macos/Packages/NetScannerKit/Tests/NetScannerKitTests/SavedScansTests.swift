@@ -339,6 +339,32 @@ struct SavedScansTests {
         #expect(stopped(at: otherIP, macAddress: otherMAC).notSeen.map(\.ip) == [phoneIP])
     }
 
+    /// The second scan is stopped before it finds the phone that the first
+    /// one found, whose row is still listed.
+    @Test func twoStoppedScansListNoDeviceTwice() {
+        let (before, now) = (IPv4(192, 168, 1, 30), IPv4(192, 168, 1, 31))
+        let mac = "02:00:00:00:00:30"
+        let gone = DiscoveredHost(ip: IPv4(192, 168, 1, 40), source: .arp, foundAt: clock.now)
+        let phone = DiscoveredHost(ip: before, source: .arp, foundAt: clock.now, macAddress: mac)
+        launch().record([nas(), phone, gone], of: subnet, on: home)
+        launch().record([nas()], of: subnet, on: home)
+        var list = DeviceList()
+        list.show(launch().scan(of: subnet, on: home))
+        #expect(list.notSeen.map(\.ip) == [before, gone.ip])
+
+        list.startScan(of: subnet, updating: true)
+        _ = apply(.hostFound(now, .arp), to: &list)
+        _ = apply(.hostDetail(HostDetail(ip: now, hostname: nil, macAddress: mac, vendor: nil)), to: &list)
+        list.endScanEarly()
+        #expect(list.notSeen.map(\.ip) == [gone.ip])
+
+        list.startScan(of: subnet, updating: true)
+        _ = apply(.hostFound(nas().ip, .arp), to: &list)
+        list.endScanEarly()
+        #expect(list.hosts[now]?.macAddress == mac)
+        #expect(list.notSeen.map(\.ip) == [gone.ip])
+    }
+
     /// On another network, the Mac can get the address of a listed printer.
     @Test func marksThisMacByItsAddressesOfThen() {
         let (then, later) = (IPv4(192, 168, 1, 20), IPv4(192, 168, 1, 21))

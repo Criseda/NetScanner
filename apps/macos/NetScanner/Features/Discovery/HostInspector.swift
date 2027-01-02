@@ -12,7 +12,7 @@ struct HostInspector: View {
     /// False once the Mac has left the network of the list.
     let isOnItsNetwork: Bool
     let canScanPorts: Bool
-    let scanPorts: (IPv4) -> Void
+    let scanPorts: (DiscoveredHost) -> Void
     let openInPortScan: (IPv4) -> Void
 
     var body: some View {
@@ -42,7 +42,7 @@ private struct HostDetails: View {
     let inspector: DeviceInspectorModel
     let isOnItsNetwork: Bool
     let canScanPorts: Bool
-    let scanPorts: (IPv4) -> Void
+    let scanPorts: (DiscoveredHost) -> Void
     let openInPortScan: (IPv4) -> Void
 
     var body: some View {
@@ -77,7 +77,7 @@ private struct HostDetails: View {
 
             OpenPortsSection(
                 host: host, inspector: inspector, isOnItsNetwork: isOnItsNetwork, canScan: canScanPorts,
-                scan: { scanPorts(host.ip) }, openInPortScan: { openInPortScan(host.ip) })
+                scan: { scanPorts(host) }, openInPortScan: { openInPortScan(host.ip) })
         }
         .formStyle(.grouped)
     }

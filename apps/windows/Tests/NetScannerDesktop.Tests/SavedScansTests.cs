@@ -117,8 +117,14 @@ public sealed class SavedScansTests : IDisposable
 
         var found = new HostResult(ip, "ARP", now);
         found.ApplyDetail(new HostDetail(ip, null, mac, null, null));
-        IEnumerable<SavedHost> missing = DeviceChanges.Missing(Open().Get(Home, Subnet)!.Hosts, [found]).Where(h => h.IsMissing);
-        Assert.Equal(isMissing ? ["192.168.1.30"] : [], missing.Select(h => h.IpAddress));
+        SavedScan saved = Open().Get(Home, Subnet)!;
+        List<HostResult> listed = saved.ToHosts().Where(h => h.IsMissing).ToList();
+        listed = saved.StillMissing(listed, [found]);
+        Assert.Equal(isMissing ? ["192.168.1.30"] : [], listed.Select(h => h.IpAddress));
+
+        // The next scan is stopped before it finds the device, whose row is still there.
+        listed = saved.StillMissing(listed, [Nas()]);
+        Assert.Equal(isMissing ? ["192.168.1.30"] : [], listed.Select(h => h.IpAddress));
     }
 
     [Fact]
