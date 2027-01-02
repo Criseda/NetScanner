@@ -17,16 +17,6 @@
         <KeyboardAccelerator Key="C" Modifiers="Control,Shift" Invoked="CopyAccelerator_Invoked" />
     </Page.KeyboardAccelerators>
 
-    <Page.Resources>
-        <!-- Port table columns, shared by the header row and every port row. -->
-        <GridLength x:Key="PortNumberColumn">64</GridLength>
-        <GridLength x:Key="PortServiceColumn">1.1*</GridLength>
-        <GridLength x:Key="PortCategoryColumn">124</GridLength>
-        <GridLength x:Key="PortIanaColumn">140</GridLength>
-        <GridLength x:Key="PortDescriptionColumn">2*</GridLength>
-        <GridLength x:Key="PortActionColumn">64</GridLength>
-    </Page.Resources>
-
     <!-- The page always fits the window; only the table scrolls. -->
     <Grid x:Name="RootGrid">
         <Grid.RowDefinitions>
@@ -252,20 +242,9 @@
                     Padding="{StaticResource TableRowPadding}"
                     BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
                     BorderThickness="0,0,0,1">
-                    <Grid ColumnSpacing="{StaticResource TableColumnSpacing}">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="{StaticResource PortNumberColumn}" />
-                            <ColumnDefinition Width="{StaticResource PortServiceColumn}" />
-                            <ColumnDefinition Width="{StaticResource PortCategoryColumn}" />
-                            <ColumnDefinition Width="{StaticResource PortIanaColumn}" />
-                            <ColumnDefinition Width="{StaticResource PortDescriptionColumn}" />
-                            <ColumnDefinition Width="{StaticResource PortActionColumn}" />
-                        </Grid.ColumnDefinitions>
+                    <local:TableHeader x:Name="PortsHeader" Columns="{x:Bind local:PortScanPage.Columns}">
                         <Button Style="{StaticResource TableHeaderButtonStyle}" Command="{x:Bind ViewModel.SortByCommand}" CommandParameter="port" AutomationProperties.Name="{x:Bind ViewModel.SortLabel('port', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="Port" />
-                                <FontIcon Glyph="{x:Bind ViewModel.SortGlyph('port', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}" Style="{StaticResource TableSortGlyphStyle}" />
-                            </StackPanel>
+                            <TextBlock Style="{StaticResource TableHeaderTextStyle}"><Run Text="Port" /><Run Text="  " /><Run Text="{x:Bind ViewModel.SortGlyph('port', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}" FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="10" /></TextBlock>
                         </Button>
                         <Button
                             Grid.Column="1"
@@ -274,16 +253,10 @@
                             CommandParameter="service"
                             ToolTipService.ToolTip="What usually runs on this port"
                             AutomationProperties.Name="{x:Bind ViewModel.SortLabel('service', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="Service" />
-                                <FontIcon Glyph="{x:Bind ViewModel.SortGlyph('service', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}" Style="{StaticResource TableSortGlyphStyle}" />
-                            </StackPanel>
+                            <TextBlock Style="{StaticResource TableHeaderTextStyle}"><Run Text="Service" /><Run Text="  " /><Run Text="{x:Bind ViewModel.SortGlyph('service', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}" FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="10" /></TextBlock>
                         </Button>
                         <Button Grid.Column="2" Style="{StaticResource TableHeaderButtonStyle}" Command="{x:Bind ViewModel.SortByCommand}" CommandParameter="category" AutomationProperties.Name="{x:Bind ViewModel.SortLabel('category', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="Category" />
-                                <FontIcon Glyph="{x:Bind ViewModel.SortGlyph('category', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}" Style="{StaticResource TableSortGlyphStyle}" />
-                            </StackPanel>
+                            <TextBlock Style="{StaticResource TableHeaderTextStyle}"><Run Text="Category" /><Run Text="  " /><Run Text="{x:Bind ViewModel.SortGlyph('category', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}" FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="10" /></TextBlock>
                         </Button>
                         <Button
                             Grid.Column="3"
@@ -292,18 +265,12 @@
                             CommandParameter="iana"
                             ToolTipService.ToolTip="The service officially registered for this port with IANA. Unassigned: the name comes from common use."
                             AutomationProperties.Name="{x:Bind ViewModel.SortLabel('iana', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="IANA name" />
-                                <FontIcon Glyph="{x:Bind ViewModel.SortGlyph('iana', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}" Style="{StaticResource TableSortGlyphStyle}" />
-                            </StackPanel>
+                            <TextBlock Style="{StaticResource TableHeaderTextStyle}"><Run Text="IANA name" /><Run Text="  " /><Run Text="{x:Bind ViewModel.SortGlyph('iana', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}" FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="10" /></TextBlock>
                         </Button>
                         <Button Grid.Column="4" Style="{StaticResource TableHeaderButtonStyle}" Command="{x:Bind ViewModel.SortByCommand}" CommandParameter="description" AutomationProperties.Name="{x:Bind ViewModel.SortLabel('description', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="Description" />
-                                <FontIcon Glyph="{x:Bind ViewModel.SortGlyph('description', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}" Style="{StaticResource TableSortGlyphStyle}" />
-                            </StackPanel>
+                            <TextBlock Style="{StaticResource TableHeaderTextStyle}"><Run Text="Description" /><Run Text="  " /><Run Text="{x:Bind ViewModel.SortGlyph('description', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}" FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="10" /></TextBlock>
                         </Button>
-                    </Grid>
+                    </local:TableHeader>
                 </Border>
 
                 <!--
@@ -357,48 +324,45 @@
                     <ListView.ItemTemplate>
                         <DataTemplate x:DataType="models:PortResult">
                             <Border Style="{StaticResource TableRowBorderStyle}">
-                                <Grid
-                                    Padding="{StaticResource TableRowPadding}"
-                                    ColumnSpacing="{StaticResource TableColumnSpacing}">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="{StaticResource PortNumberColumn}" />
-                                        <ColumnDefinition Width="{StaticResource PortServiceColumn}" />
-                                        <ColumnDefinition Width="{StaticResource PortCategoryColumn}" />
-                                        <ColumnDefinition Width="{StaticResource PortIanaColumn}" />
-                                        <ColumnDefinition Width="{StaticResource PortDescriptionColumn}" />
-                                        <ColumnDefinition Width="{StaticResource PortActionColumn}" />
-                                    </Grid.ColumnDefinitions>
+                                <local:TableRowPanel
+                                    Columns="{x:Bind local:PortScanPage.Columns}"
+                                    Margin="{StaticResource TableRowPadding}">
                                     <TextBlock Text="{x:Bind Port}" Style="{StaticResource TableCellStrongTextStyle}" />
-                                    <TextBlock
-                                        Grid.Column="1"
-                                        Text="{x:Bind Service}"
-                                        Visibility="{x:Bind HasService}"
-                                        ToolTipService.ToolTip="{x:Bind Service}"
-                                        Style="{StaticResource TableCellTextStyle}" />
-                                    <TextBlock
-                                        Grid.Column="1"
-                                        Text="Unknown"
-                                        Visibility="{x:Bind ShowServicePlaceholder}"
-                                        ToolTipService.ToolTip="No known service uses this port."
-                                        Style="{StaticResource TableCellPlaceholderTextStyle}" />
-                                    <Border Grid.Column="2" Visibility="{x:Bind HasCategory}" Style="{StaticResource ChipBorderStyle}">
+                                    <Grid Grid.Column="1">
                                         <TextBlock
-                                            Text="{x:Bind CategoryLabel}"
-                                            Style="{StaticResource CaptionTextBlockStyle}"
-                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                    </Border>
-                                    <TextBlock
-                                        Grid.Column="3"
-                                        Text="{x:Bind Iana}"
-                                        Visibility="{x:Bind IsIanaAssigned}"
-                                        ToolTipService.ToolTip="{x:Bind Iana}"
-                                        Style="{StaticResource TableCellSecondaryTextStyle}" />
-                                    <TextBlock
-                                        Grid.Column="3"
-                                        Text="Unassigned"
-                                        Visibility="{x:Bind ShowIanaUnassigned}"
-                                        ToolTipService.ToolTip="IANA has not registered a service for this port; the name above comes from common use."
-                                        Style="{StaticResource TableCellPlaceholderTextStyle}" />
+                                            Text="{x:Bind Service}"
+                                            Visibility="{x:Bind HasService}"
+                                            ToolTipService.ToolTip="{x:Bind Service}"
+                                            Style="{StaticResource TableCellTextStyle}" />
+                                        <TextBlock
+                                            Text="Unknown"
+                                            Visibility="{x:Bind ShowServicePlaceholder}"
+                                            ToolTipService.ToolTip="No known service uses this port."
+                                            Style="{StaticResource TableCellPlaceholderTextStyle}" />
+                                    </Grid>
+                                    <Grid Grid.Column="2">
+                                        <Border Visibility="{x:Bind HasCategory}" Style="{StaticResource ChipBorderStyle}">
+                                            <TextBlock
+                                                Text="{x:Bind CategoryLabel}"
+                                                ToolTipService.ToolTip="{x:Bind CategoryLabel}"
+                                                TextWrapping="NoWrap"
+                                                TextTrimming="CharacterEllipsis"
+                                                Style="{StaticResource CaptionTextBlockStyle}"
+                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        </Border>
+                                    </Grid>
+                                    <Grid Grid.Column="3">
+                                        <TextBlock
+                                            Text="{x:Bind Iana}"
+                                            Visibility="{x:Bind IsIanaAssigned}"
+                                            ToolTipService.ToolTip="{x:Bind Iana}"
+                                            Style="{StaticResource TableCellSecondaryTextStyle}" />
+                                        <TextBlock
+                                            Text="Unassigned"
+                                            Visibility="{x:Bind ShowIanaUnassigned}"
+                                            ToolTipService.ToolTip="IANA has not registered a service for this port; the name above comes from common use."
+                                            Style="{StaticResource TableCellPlaceholderTextStyle}" />
+                                    </Grid>
                                     <TextBlock
                                         Grid.Column="4"
                                         Text="{x:Bind DescriptionText}"
@@ -415,7 +379,7 @@
                                         Visibility="{x:Bind IsWebPort}"
                                         Click="OpenWebPort_Click"
                                         ToolTipService.ToolTip="Open in browser" />
-                                </Grid>
+                                </local:TableRowPanel>
                             </Border>
                         </DataTemplate>
                     </ListView.ItemTemplate>

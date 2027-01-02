@@ -62,7 +62,8 @@ yet tried it on a real machine of that kind. "–" means it does not apply.
 | Column headings hidden until there are results | – | To do | ✓ |
 | Details of the selected device | – | ✓ | ✓ |
 | Selecting several rows | – | ✓ | ✓ |
-| Resizing, moving and hiding columns | – | ✓ | To do |
+| Resizing and hiding columns | – | ✓ | ✓ |
+| Moving columns | – | ✓ | To do |
 | Scan Ports runs in the details, without leaving Discovery | – | To do | ✓ |
 | Scan Ports starts the scan at once | – | ✓ | ✓ |
 | Open in browser: one HTTP entry before a port scan | – | To do | ✓ |

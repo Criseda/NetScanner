@@ -30,6 +30,7 @@
 		<Compile Include="$(AppDir)Services\RememberedRows.cs" Link="App\RememberedRows.cs" />
 		<Compile Include="$(AppDir)Services\Csv.cs" Link="App\Csv.cs" />
 		<Compile Include="$(AppDir)Services\ScanCallbacks.cs" Link="App\ScanCallbacks.cs" />
+		<Compile Include="$(AppDir)Services\TableColumns.cs" Link="App\TableColumns.cs" />
 		<Compile Include="$(AppDir)Services\TableSort.cs" Link="App\TableSort.cs" />
 		<Compile Include="$(AppDir)Services\TextTable.cs" Link="App\TextTable.cs" />
 		<Compile Include="$(AppDir)Services\ScanEstimate.cs" Link="App\ScanEstimate.cs" />

@@ -212,11 +212,13 @@ public static class AppSettings
     public const string DiscoveryShowDetails = "discovery.showDetails";
     public const string DiscoveryRescanAtLaunch = "discovery.rescanAtLaunch";
     public const string DiscoveryRecent = "discovery.recent";
+    public const string DiscoveryColumns = "discovery.columns";
 
     public const string PortIp = "ports.ip";
     public const string PortRange = "ports.range";
     public const string PortTimeout = "ports.timeout";
     public const string PortRecent = "ports.recent";
+    public const string PortColumns = "ports.columns";
 
     public const string DefaultPortRange = "defaults.portRange";
     public const string DefaultTimeout = "defaults.timeoutMs";

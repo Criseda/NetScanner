@@ -22,22 +22,6 @@
 
     <Page.Resources>
         <CollectionViewSource x:Name="GroupedHosts" IsSourceGrouped="True" Source="{x:Bind ViewModel.HostGroups}" />
-
-        <!--
-            Host table columns, shared by the header row and every host row
-            so they always line up. Fixed widths for values of known length,
-            stars for names that vary. Below HostsTableMinWidth the table
-            scrolls sideways instead of squeezing columns.
-        -->
-        <GridLength x:Key="HostIconColumn">20</GridLength>
-        <GridLength x:Key="HostNameColumn">1.5*</GridLength>
-        <GridLength x:Key="HostIpColumn">120</GridLength>
-        <GridLength x:Key="HostVendorColumn">1.2*</GridLength>
-        <GridLength x:Key="HostMacColumn">136</GridLength>
-        <GridLength x:Key="HostSourceColumn">68</GridLength>
-        <GridLength x:Key="HostPortsColumn">1.1*</GridLength>
-        <GridLength x:Key="HostFoundColumn">72</GridLength>
-        <GridLength x:Key="HostActionColumn">92</GridLength>
     </Page.Resources>
 
     <!--
@@ -287,41 +271,18 @@
                         Padding="{StaticResource TableRowPadding}"
                         BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
                         BorderThickness="0,0,0,1">
-                        <Grid ColumnSpacing="{StaticResource TableColumnSpacing}">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="{StaticResource HostIconColumn}" />
-                                <ColumnDefinition Width="{StaticResource HostNameColumn}" />
-                                <ColumnDefinition Width="{StaticResource HostIpColumn}" />
-                                <ColumnDefinition Width="{StaticResource HostVendorColumn}" />
-                                <ColumnDefinition Width="{StaticResource HostMacColumn}" />
-                                <ColumnDefinition Width="{StaticResource HostSourceColumn}" />
-                                <ColumnDefinition Width="{StaticResource HostPortsColumn}" />
-                                <ColumnDefinition Width="{StaticResource HostFoundColumn}" />
-                                <ColumnDefinition Width="{StaticResource HostActionColumn}" />
-                            </Grid.ColumnDefinitions>
+                        <local:TableHeader x:Name="HostsHeader" Columns="{x:Bind local:DiscoveryPage.Columns}">
                             <Button Grid.Column="1" Style="{StaticResource TableHeaderButtonStyle}" Command="{x:Bind ViewModel.SortByCommand}" CommandParameter="name" AutomationProperties.Name="{x:Bind ViewModel.SortLabel('name', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="Name" />
-                                    <FontIcon Glyph="{x:Bind ViewModel.SortGlyph('name', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}" Style="{StaticResource TableSortGlyphStyle}" />
-                                </StackPanel>
+                                <TextBlock Style="{StaticResource TableHeaderTextStyle}"><Run Text="Name" /><Run Text="  " /><Run Text="{x:Bind ViewModel.SortGlyph('name', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}" FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="10" /></TextBlock>
                             </Button>
                             <Button Grid.Column="2" Style="{StaticResource TableHeaderButtonStyle}" Command="{x:Bind ViewModel.SortByCommand}" CommandParameter="ip" AutomationProperties.Name="{x:Bind ViewModel.SortLabel('ip', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="IP address" />
-                                    <FontIcon Glyph="{x:Bind ViewModel.SortGlyph('ip', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}" Style="{StaticResource TableSortGlyphStyle}" />
-                                </StackPanel>
+                                <TextBlock Style="{StaticResource TableHeaderTextStyle}"><Run Text="IP address" /><Run Text="  " /><Run Text="{x:Bind ViewModel.SortGlyph('ip', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}" FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="10" /></TextBlock>
                             </Button>
                             <Button Grid.Column="3" Style="{StaticResource TableHeaderButtonStyle}" Command="{x:Bind ViewModel.SortByCommand}" CommandParameter="vendor" AutomationProperties.Name="{x:Bind ViewModel.SortLabel('vendor', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="Manufacturer" />
-                                    <FontIcon Glyph="{x:Bind ViewModel.SortGlyph('vendor', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}" Style="{StaticResource TableSortGlyphStyle}" />
-                                </StackPanel>
+                                <TextBlock Style="{StaticResource TableHeaderTextStyle}"><Run Text="Manufacturer" /><Run Text="  " /><Run Text="{x:Bind ViewModel.SortGlyph('vendor', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}" FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="10" /></TextBlock>
                             </Button>
                             <Button Grid.Column="4" Style="{StaticResource TableHeaderButtonStyle}" Command="{x:Bind ViewModel.SortByCommand}" CommandParameter="mac" AutomationProperties.Name="{x:Bind ViewModel.SortLabel('mac', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="MAC address" />
-                                    <FontIcon Glyph="{x:Bind ViewModel.SortGlyph('mac', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}" Style="{StaticResource TableSortGlyphStyle}" />
-                                </StackPanel>
+                                <TextBlock Style="{StaticResource TableHeaderTextStyle}"><Run Text="MAC address" /><Run Text="  " /><Run Text="{x:Bind ViewModel.SortGlyph('mac', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}" FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="10" /></TextBlock>
                             </Button>
                             <Button
                                 Grid.Column="5"
@@ -330,10 +291,7 @@
                                 CommandParameter="source"
                                 ToolTipService.ToolTip="How the device was first seen: TCP probe, mDNS or SSDP reply, the ARP table (quiet on TCP) or ICMP ping"
                                 AutomationProperties.Name="{x:Bind ViewModel.SortLabel('source', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="Found via" />
-                                    <FontIcon Glyph="{x:Bind ViewModel.SortGlyph('source', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}" Style="{StaticResource TableSortGlyphStyle}" />
-                                </StackPanel>
+                                <TextBlock Style="{StaticResource TableHeaderTextStyle}"><Run Text="Found via" /><Run Text="  " /><Run Text="{x:Bind ViewModel.SortGlyph('source', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}" FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="10" /></TextBlock>
                             </Button>
                             <Button
                                 Grid.Column="6"
@@ -342,18 +300,12 @@
                                 CommandParameter="ports"
                                 ToolTipService.ToolTip="From the last port scan of each device"
                                 AutomationProperties.Name="{x:Bind ViewModel.SortLabel('ports', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="Open ports" />
-                                    <FontIcon Glyph="{x:Bind ViewModel.SortGlyph('ports', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}" Style="{StaticResource TableSortGlyphStyle}" />
-                                </StackPanel>
+                                <TextBlock Style="{StaticResource TableHeaderTextStyle}"><Run Text="Open ports" /><Run Text="  " /><Run Text="{x:Bind ViewModel.SortGlyph('ports', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}" FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="10" /></TextBlock>
                             </Button>
                             <Button Grid.Column="7" Style="{StaticResource TableHeaderButtonStyle}" Command="{x:Bind ViewModel.SortByCommand}" CommandParameter="found" AutomationProperties.Name="{x:Bind ViewModel.SortLabel('found', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="Found at" />
-                                    <FontIcon Glyph="{x:Bind ViewModel.SortGlyph('found', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}" Style="{StaticResource TableSortGlyphStyle}" />
-                                </StackPanel>
+                                <TextBlock Style="{StaticResource TableHeaderTextStyle}"><Run Text="Found at" /><Run Text="  " /><Run Text="{x:Bind ViewModel.SortGlyph('found', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}" FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="10" /></TextBlock>
                             </Button>
-                        </Grid>
+                        </local:TableHeader>
                     </Border>
 
                     <!--
@@ -451,21 +403,10 @@
                         <ListView.ItemTemplate>
                             <DataTemplate x:DataType="models:HostResult">
                                 <Border Style="{StaticResource TableRowBorderStyle}">
-                                    <Grid
+                                    <local:TableRowPanel
+                                        Columns="{x:Bind local:DiscoveryPage.Columns}"
                                         Opacity="{x:Bind RowOpacity, Mode=OneWay}"
-                                        Padding="{StaticResource TableRowPadding}"
-                                        ColumnSpacing="{StaticResource TableColumnSpacing}">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="{StaticResource HostIconColumn}" />
-                                            <ColumnDefinition Width="{StaticResource HostNameColumn}" />
-                                            <ColumnDefinition Width="{StaticResource HostIpColumn}" />
-                                            <ColumnDefinition Width="{StaticResource HostVendorColumn}" />
-                                            <ColumnDefinition Width="{StaticResource HostMacColumn}" />
-                                            <ColumnDefinition Width="{StaticResource HostSourceColumn}" />
-                                            <ColumnDefinition Width="{StaticResource HostPortsColumn}" />
-                                            <ColumnDefinition Width="{StaticResource HostFoundColumn}" />
-                                            <ColumnDefinition Width="{StaticResource HostActionColumn}" />
-                                        </Grid.ColumnDefinitions>
+                                        Margin="{StaticResource TableRowPadding}">
                                         <FontIcon
                                             Glyph="{x:Bind KindGlyph, Mode=OneWay}"
                                             FontSize="16"
@@ -529,6 +470,9 @@
                                         <Border Grid.Column="5" Style="{StaticResource ChipBorderStyle}">
                                             <TextBlock
                                                 Text="{x:Bind Source, Mode=OneWay}"
+                                                ToolTipService.ToolTip="{x:Bind Source, Mode=OneWay}"
+                                                TextWrapping="NoWrap"
+                                                TextTrimming="CharacterEllipsis"
                                                 Style="{StaticResource CaptionTextBlockStyle}"
                                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                         </Border>
@@ -551,7 +495,7 @@
                                             AutomationProperties.Name="{x:Bind PortsButtonLabel, Mode=OneWay}"
                                             Tag="{x:Bind}"
                                             Click="PortsButton_Click" />
-                                    </Grid>
+                                    </local:TableRowPanel>
                                 </Border>
                             </DataTemplate>
                         </ListView.ItemTemplate>

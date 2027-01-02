@@ -10,6 +10,12 @@
   results saved by an earlier version do not have it: for a few devices,
   such as Home Assistant and Plex, the command is back after the next scan
   of their ports.
+- The columns of both tables can be resized: drag the edge of a heading, or
+  double-click it to fit the column to its content. A right-click on the
+  headings lists the columns to show or hide, and has Reset columns. With the
+  keyboard, Ctrl+Left and Ctrl+Right on a heading change its width, and
+  Shift+F10 opens that menu. The app remembers the columns of each table.
+  Copied rows, tables and exported files still have every column.
 - Several devices or ports can be selected, with Ctrl+click, Shift+click
   and Ctrl+A. The menu of a row is for all of them: it copies their rows or
   one column, and opens the web pages of up to 10 ports. With several

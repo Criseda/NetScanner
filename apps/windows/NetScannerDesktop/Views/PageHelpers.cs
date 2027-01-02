@@ -260,13 +260,19 @@ internal static class PageHelpers
     public static Thickness EmptyStateMargin(bool showHeadings) => new(8, showHeadings ? 36 : 0, 8, 0);
 
     /// <summary>
-    /// Keep a results table exactly as wide as its horizontal scroller, but
-    /// never narrower than <paramref name="minWidth"/>: star columns share
-    /// the full width on a big window, and a small one scrolls sideways
-    /// instead of crushing the columns. (A scroller measures its content
-    /// with unlimited width, so without this the table would size to its
-    /// longest text rather than to the window.)
+    /// Connects the columns of a results table to its headings, its width and
+    /// the settings. The table is as wide as its horizontal scroller, or wider
+    /// if the columns need that, and then it scrolls sideways. (A scroller
+    /// measures its content with unlimited width, so without this the table
+    /// would size to its longest text rather than to the window.)
     /// </summary>
-    public static void FitTableToViewport(ScrollViewer scroller, FrameworkElement table, double minWidth) =>
-        scroller.SizeChanged += (_, e) => table.Width = Math.Max(minWidth, e.NewSize.Width);
+    public static void SetUpColumns(
+        TableColumns columns, string settingsKey, ScrollViewer scroller, FrameworkElement table, TableHeader header, ListView list)
+    {
+        columns.Load(AppSettings.GetString(settingsKey));
+        header.List = list;
+        header.Edited += () => AppSettings.SetString(settingsKey, columns.Save());
+        columns.Changed += () => table.Width = columns.TableWidth;
+        scroller.SizeChanged += (_, e) => columns.SetViewport(e.NewSize.Width);
+    }
 }
