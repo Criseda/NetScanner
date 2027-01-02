@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -131,18 +132,52 @@ public sealed class SavedScansTests : IDisposable
         foreach (JsonElement c in cases.RootElement.EnumerateArray())
         {
             string name = c.GetProperty("case").GetString()!;
-            SavedHost[] found = Devices(c.GetProperty("found"))!;
-            var missing = DeviceChanges.Apply(
-                Devices(c.GetProperty("known")), Devices(c.GetProperty("known_from_other_ranges"))!, found, now);
+            Open().Clear();
+            foreach (JsonElement earlier in c.GetProperty("earlier_scans").EnumerateArray())
+            {
+                Scan(earlier);
+                now += TimeSpan.FromHours(1);
+            }
 
+            var (found, missing) = Scan(c.GetProperty("scan"));
             Assert.True(Texts(c, "new").SequenceEqual(found.Where(h => h.FirstSeen == now).Select(h => h.IpAddress)), name);
             Assert.True(Texts(c, "not_seen").SequenceEqual(missing.Select(h => h.IpAddress)), name);
         }
     }
 
-    private static SavedHost[]? Devices(JsonElement list) => list.ValueKind == JsonValueKind.Null ? null : list.EnumerateArray()
-        .Select(d => new SavedHost { IpAddress = d.GetProperty("ip").GetString()!, MacAddress = d.GetProperty("mac").GetString() })
-        .ToArray();
+    private (HostResult[] Found, IReadOnlyList<HostResult> Missing) Scan(JsonElement scan)
+    {
+        HostResult[] found = scan.GetProperty("found").EnumerateArray().Select(d =>
+        {
+            var host = new HostResult(d.GetProperty("ip").GetString()!, "TCP", now);
+            host.ApplyDetail(new HostDetail(host.IpAddress, null, d.GetProperty("mac").GetString(), null, null));
+            return host;
+        }).ToArray();
+        return (found, Open().Record(Home, scan.GetProperty("range").GetString()!, found, scan.GetProperty("ping").GetBoolean()));
+    }
+
+    /// <summary>Then there is nothing to compare with, and not everything is new.</summary>
+    [Fact]
+    public void A_range_whose_devices_are_all_forgotten_is_forgotten()
+    {
+        Open().Record(Home, Subnet, [Nas()]);
+        now += TimeSpan.FromDays(60);
+        Assert.Single(Open().Record(Home, Subnet, []));
+        now += TimeSpan.FromDays(35);
+        Assert.Null(Open().Get(Home, Subnet));
+
+        HostResult nas = Nas();
+        Open().Record(Home, Subnet, [nas]);
+        Assert.Null(nas.FirstSeen);
+    }
+
+    [Theory]
+    [InlineData("192.168.1.0/24", "192.168.1.200", true)]
+    [InlineData("192.168.1.0/24", "192.168.2.1", false)]
+    [InlineData("192.168.1.50/32", "192.168.1.50", true)]
+    [InlineData("0.0.0.0/0", "192.168.2.1", true)]
+    public void Knows_what_a_range_covers(string cidr, string ip, bool covers) =>
+        Assert.Equal(covers, NetworkValidation.Contains(cidr, ip));
 
     private static string[] Texts(JsonElement c, string property) =>
         c.GetProperty(property).EnumerateArray().Select(t => t.GetString()!).ToArray();

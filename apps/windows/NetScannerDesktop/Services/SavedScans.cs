@@ -17,6 +17,13 @@ public sealed class SavedScan
 
     public string Subnet { get; set; } = string.Empty;
     public DateTime ScannedAt { get; set; }
+
+    /// <summary>
+    /// All scans of it so far used ping, which misses what the usual method
+    /// finds. Those devices are no news when that is used for the first time.
+    /// </summary>
+    public bool IsPingOnly { get; set; }
+
     public List<SavedHost> Hosts { get; set; } = [];
 
     public static SavedScan From(string network, string subnet, DateTime scannedAt, IEnumerable<HostResult> hosts, IEnumerable<SavedHost> missing) => new()
@@ -28,7 +35,7 @@ public sealed class SavedScan
         {
             IpAddress = h.IpAddress, Source = h.Source, FoundAt = h.FoundAt,
             Hostname = h.Hostname, MacAddress = h.MacAddress, Vendor = h.Vendor, Kind = h.Kind,
-            FirstSeen = h.FirstSeen,
+            FirstSeen = h.FirstSeen, EarlierMacAddress = h.EarlierMacAddress,
         }).Concat(missing).ToList(),
     };
 
@@ -45,6 +52,7 @@ public sealed class SavedHost : IDevice
     public string? Vendor { get; set; }
     public string? Kind { get; set; }
     public DateTime? FirstSeen { get; set; }
+    public string? EarlierMacAddress { get; set; }
 
     /// <summary>The last scan did not see it. <see cref="FoundAt"/> is when one last did.</summary>
     public bool IsMissing { get; set; }
@@ -96,7 +104,7 @@ public sealed class SavedScans
     /// this one did not see is kept, and returned. Devices that are new to the
     /// network get their <see cref="HostResult.FirstSeen"/>.
     /// </summary>
-    public IReadOnlyList<HostResult> Record(string? network, string subnet, IReadOnlyCollection<HostResult> hosts)
+    public IReadOnlyList<HostResult> Record(string? network, string subnet, IReadOnlyCollection<HostResult> hosts, bool usedPing = false)
     {
         if (network is null || NetworkValidation.NormalizeCidr(subnet) is not { } range)
         {
@@ -109,13 +117,19 @@ public sealed class SavedScans
             return [];
         }
 
-        SavedScan? last = scans.FirstOrDefault(s => s.Network == network && s.Subnet == range);
-        List<SavedHost> elsewhere = scans.Where(s => s.Network == network && s != last).SelectMany(s => s.Hosts).ToList();
-        List<SavedHost> missing = DeviceChanges.Apply(last?.Hosts, elsewhere, hosts, now());
+        List<SavedScan> ofNetwork = scans.Where(s => s.Network == network).ToList();
+        SavedScan? last = ofNetwork.FirstOrDefault(s => s.Subnet == range);
+        List<SavedHost> missing = DeviceChanges.Apply(
+            last?.Hosts ?? [],
+            ofNetwork.Where(s => s != last).SelectMany(s => s.Hosts).ToList(),
+            hosts,
+            ip => ofNetwork.Any(s => (usedPing || !s.IsPingOnly) && NetworkValidation.Contains(s.Subnet, ip)),
+            now());
         missing.ForEach(h => h.IsMissing = true);
 
         scans.RemoveAll(s => s == last);
         SavedScan scan = SavedScan.From(network, range, now(), hosts, missing);
+        scan.IsPingOnly = usedPing && last?.IsPingOnly != false;
         if (scan.Hosts.Count > 0)
         {
             scans.Add(scan);
@@ -176,6 +190,7 @@ public sealed class SavedScans
 
             // A device that stays away is forgotten as well.
             int forgotten = usable.Sum(s => s.Hosts.RemoveAll(h => now() - h.FoundAt > ScanHistoryService.MaxAge));
+            usable.RemoveAll(s => s.Hosts.Count == 0);
             if (usable.Count < all.Count || forgotten > 0)
             {
                 Save(usable);

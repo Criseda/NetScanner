@@ -83,6 +83,10 @@ public static class NetworkValidation
     public static string? FirstHost(string? cidr) => Network(cidr) is var (address, prefix)
         ? ToText(prefix >= 31 ? address : address + 1) : null;
 
+    /// <summary>Whether an address is in the subnet.</summary>
+    public static bool Contains(string cidr, string ip) => Network(cidr) is var (address, prefix) &&
+        Network($"{ip}/{prefix}") is var (ofIp, _) && ofIp == address;
+
     private static (uint Address, int Prefix)? Network(string? cidr)
     {
         if (string.IsNullOrWhiteSpace(cidr) || !TryParseCidr(cidr, out _))

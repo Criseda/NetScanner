@@ -1,194 +1,541 @@
 [
   {
-    "case": "the first scan of a range has nothing to compare with",
-    "known": null,
-    "known_from_other_ranges": [],
-    "found": [
-      {"ip": "192.168.1.1", "mac": "00:11:22:33:44:01"},
-      {"ip": "192.168.1.2", "mac": null}
-    ],
-    "new": [],
-    "not_seen": []
-  },
-  {
-    "case": "a range scanned for the first time, on a network known from another range",
-    "known": null,
-    "known_from_other_ranges": [
-      {"ip": "192.168.1.1", "mac": "00:11:22:33:44:01"}
-    ],
-    "found": [
-      {"ip": "192.168.1.1", "mac": "00:11:22:33:44:01"},
-      {"ip": "192.168.1.200", "mac": "00:11:22:33:44:02"}
-    ],
+    "case": "the first scan has nothing to compare with",
+    "earlier_scans": [],
+    "scan": {
+      "range": "192.168.1.0/24",
+      "ping": false,
+      "found": [
+        {"ip": "192.168.1.1", "mac": "00:11:22:33:44:01"},
+        {"ip": "192.168.1.2", "mac": null}
+      ]
+    },
     "new": [],
     "not_seen": []
   },
   {
     "case": "nothing changed",
-    "known": [
-      {"ip": "192.168.1.1", "mac": "00:11:22:33:44:01"},
-      {"ip": "192.168.1.2", "mac": null}
+    "earlier_scans": [
+      {
+        "range": "192.168.1.0/24",
+        "ping": false,
+        "found": [
+          {"ip": "192.168.1.1", "mac": "00:11:22:33:44:01"},
+          {"ip": "192.168.1.2", "mac": null}
+        ]
+      }
     ],
-    "known_from_other_ranges": [],
-    "found": [
-      {"ip": "192.168.1.1", "mac": "00:11:22:33:44:01"},
-      {"ip": "192.168.1.2", "mac": null}
-    ],
+    "scan": {
+      "range": "192.168.1.0/24",
+      "ping": false,
+      "found": [
+        {"ip": "192.168.1.1", "mac": "00:11:22:33:44:01"},
+        {"ip": "192.168.1.2", "mac": null}
+      ]
+    },
     "new": [],
     "not_seen": []
   },
   {
     "case": "one more, and one less",
-    "known": [
-      {"ip": "192.168.1.1", "mac": "00:11:22:33:44:01"},
-      {"ip": "192.168.1.2", "mac": "00:11:22:33:44:02"}
+    "earlier_scans": [
+      {
+        "range": "192.168.1.0/24",
+        "ping": false,
+        "found": [
+          {"ip": "192.168.1.1", "mac": "00:11:22:33:44:01"},
+          {"ip": "192.168.1.2", "mac": "00:11:22:33:44:02"}
+        ]
+      }
     ],
-    "known_from_other_ranges": [],
-    "found": [
-      {"ip": "192.168.1.1", "mac": "00:11:22:33:44:01"},
-      {"ip": "192.168.1.3", "mac": "00:11:22:33:44:03"}
-    ],
+    "scan": {
+      "range": "192.168.1.0/24",
+      "ping": false,
+      "found": [
+        {"ip": "192.168.1.1", "mac": "00:11:22:33:44:01"},
+        {"ip": "192.168.1.3", "mac": "00:11:22:33:44:03"}
+      ]
+    },
     "new": ["192.168.1.3"],
     "not_seen": ["192.168.1.2"]
   },
   {
+    "case": "nothing answered",
+    "earlier_scans": [
+      {
+        "range": "192.168.1.0/24",
+        "ping": false,
+        "found": [
+          {"ip": "192.168.1.1", "mac": "00:11:22:33:44:01"},
+          {"ip": "192.168.1.2", "mac": null}
+        ]
+      }
+    ],
+    "scan": {
+      "range": "192.168.1.0/24",
+      "ping": false,
+      "found": []
+    },
+    "new": [],
+    "not_seen": ["192.168.1.1", "192.168.1.2"]
+  },
+  {
+    "case": "back after it was not seen",
+    "earlier_scans": [
+      {
+        "range": "192.168.1.0/24",
+        "ping": false,
+        "found": [
+          {"ip": "192.168.1.1", "mac": "00:11:22:33:44:01"},
+          {"ip": "192.168.1.2", "mac": "00:11:22:33:44:02"}
+        ]
+      },
+      {
+        "range": "192.168.1.0/24",
+        "ping": false,
+        "found": [
+          {"ip": "192.168.1.1", "mac": "00:11:22:33:44:01"}
+        ]
+      }
+    ],
+    "scan": {
+      "range": "192.168.1.0/24",
+      "ping": false,
+      "found": [
+        {"ip": "192.168.1.1", "mac": "00:11:22:33:44:01"},
+        {"ip": "192.168.1.2", "mac": "00:11:22:33:44:02"}
+      ]
+    },
+    "new": [],
+    "not_seen": []
+  },
+  {
     "case": "the router gave a device another address",
-    "known": [
-      {"ip": "192.168.1.2", "mac": "00:11:22:33:44:02"}
+    "earlier_scans": [
+      {
+        "range": "192.168.1.0/24",
+        "ping": false,
+        "found": [
+          {"ip": "192.168.1.2", "mac": "00:11:22:33:44:02"}
+        ]
+      }
     ],
-    "known_from_other_ranges": [],
-    "found": [
-      {"ip": "192.168.1.7", "mac": "00:11:22:33:44:02"}
-    ],
+    "scan": {
+      "range": "192.168.1.0/24",
+      "ping": false,
+      "found": [
+        {"ip": "192.168.1.7", "mac": "00:11:22:33:44:02"}
+      ]
+    },
     "new": [],
     "not_seen": []
   },
   {
     "case": "an address went to another device",
-    "known": [
-      {"ip": "192.168.1.2", "mac": "00:11:22:33:44:02"}
+    "earlier_scans": [
+      {
+        "range": "192.168.1.0/24",
+        "ping": false,
+        "found": [
+          {"ip": "192.168.1.2", "mac": "00:11:22:33:44:02"}
+        ]
+      }
     ],
-    "known_from_other_ranges": [],
-    "found": [
-      {"ip": "192.168.1.2", "mac": "00:11:22:33:44:03"}
-    ],
+    "scan": {
+      "range": "192.168.1.0/24",
+      "ping": false,
+      "found": [
+        {"ip": "192.168.1.2", "mac": "00:11:22:33:44:03"}
+      ]
+    },
     "new": ["192.168.1.2"],
     "not_seen": ["192.168.1.2"]
   },
   {
     "case": "two devices swapped addresses",
-    "known": [
-      {"ip": "192.168.1.2", "mac": "00:11:22:33:44:02"},
-      {"ip": "192.168.1.3", "mac": "00:11:22:33:44:03"}
+    "earlier_scans": [
+      {
+        "range": "192.168.1.0/24",
+        "ping": false,
+        "found": [
+          {"ip": "192.168.1.2", "mac": "00:11:22:33:44:02"},
+          {"ip": "192.168.1.3", "mac": "00:11:22:33:44:03"}
+        ]
+      }
     ],
-    "known_from_other_ranges": [],
-    "found": [
-      {"ip": "192.168.1.2", "mac": "00:11:22:33:44:03"},
-      {"ip": "192.168.1.3", "mac": "00:11:22:33:44:02"}
-    ],
+    "scan": {
+      "range": "192.168.1.0/24",
+      "ping": false,
+      "found": [
+        {"ip": "192.168.1.2", "mac": "00:11:22:33:44:03"},
+        {"ip": "192.168.1.3", "mac": "00:11:22:33:44:02"}
+      ]
+    },
     "new": [],
     "not_seen": []
   },
   {
-    "case": "without a MAC address now, the address decides",
-    "known": [
-      {"ip": "192.168.1.2", "mac": "00:11:22:33:44:02"}
+    "case": "MAC addresses compare without regard to case",
+    "earlier_scans": [
+      {
+        "range": "192.168.1.0/24",
+        "ping": false,
+        "found": [
+          {"ip": "192.168.1.2", "mac": "aa:bb:cc:dd:ee:ff"}
+        ]
+      }
     ],
-    "known_from_other_ranges": [],
-    "found": [
-      {"ip": "192.168.1.2", "mac": null}
-    ],
+    "scan": {
+      "range": "192.168.1.0/24",
+      "ping": false,
+      "found": [
+        {"ip": "192.168.1.9", "mac": "AA:BB:CC:DD:EE:FF"}
+      ]
+    },
     "new": [],
     "not_seen": []
   },
   {
-    "case": "without a MAC address before, the address decides",
-    "known": [
-      {"ip": "192.168.1.2", "mac": null}
+    "case": "without a MAC address now, the IP address decides",
+    "earlier_scans": [
+      {
+        "range": "192.168.1.0/24",
+        "ping": false,
+        "found": [
+          {"ip": "192.168.1.2", "mac": "00:11:22:33:44:02"}
+        ]
+      }
     ],
-    "known_from_other_ranges": [],
-    "found": [
-      {"ip": "192.168.1.2", "mac": "00:11:22:33:44:02"}
-    ],
+    "scan": {
+      "range": "192.168.1.0/24",
+      "ping": false,
+      "found": [
+        {"ip": "192.168.1.2", "mac": null}
+      ]
+    },
     "new": [],
     "not_seen": []
   },
   {
-    "case": "without MAC addresses, another address is another device",
-    "known": [
-      {"ip": "192.168.1.2", "mac": null}
+    "case": "without a MAC address before, the IP address decides",
+    "earlier_scans": [
+      {
+        "range": "192.168.1.0/24",
+        "ping": false,
+        "found": [
+          {"ip": "192.168.1.2", "mac": null}
+        ]
+      }
     ],
-    "known_from_other_ranges": [],
-    "found": [
-      {"ip": "192.168.1.3", "mac": null}
+    "scan": {
+      "range": "192.168.1.0/24",
+      "ping": false,
+      "found": [
+        {"ip": "192.168.1.2", "mac": "00:11:22:33:44:02"}
+      ]
+    },
+    "new": [],
+    "not_seen": []
+  },
+  {
+    "case": "without MAC addresses, another IP address is another device",
+    "earlier_scans": [
+      {
+        "range": "192.168.1.0/24",
+        "ping": false,
+        "found": [
+          {"ip": "192.168.1.2", "mac": null}
+        ]
+      }
     ],
+    "scan": {
+      "range": "192.168.1.0/24",
+      "ping": false,
+      "found": [
+        {"ip": "192.168.1.3", "mac": null}
+      ]
+    },
     "new": ["192.168.1.3"],
     "not_seen": ["192.168.1.2"]
   },
   {
-    "case": "MAC addresses compare without regard to case",
-    "known": [
-      {"ip": "192.168.1.2", "mac": "aa:bb:cc:dd:ee:ff"}
+    "case": "a MAC address is remembered through a scan without any",
+    "earlier_scans": [
+      {
+        "range": "192.168.1.0/24",
+        "ping": false,
+        "found": [
+          {"ip": "192.168.1.2", "mac": "00:11:22:33:44:02"}
+        ]
+      },
+      {
+        "range": "192.168.1.0/24",
+        "ping": false,
+        "found": [
+          {"ip": "192.168.1.2", "mac": null}
+        ]
+      }
     ],
-    "known_from_other_ranges": [],
-    "found": [
-      {"ip": "192.168.1.9", "mac": "AA:BB:CC:DD:EE:FF"}
-    ],
+    "scan": {
+      "range": "192.168.1.0/24",
+      "ping": false,
+      "found": [
+        {"ip": "192.168.1.7", "mac": "00:11:22:33:44:02"}
+      ]
+    },
     "new": [],
     "not_seen": []
   },
   {
-    "case": "devices behind a repeater share its MAC address, so the address decides",
-    "known": [
-      {"ip": "192.168.1.20", "mac": "00:11:22:33:44:04"},
-      {"ip": "192.168.1.21", "mac": "00:11:22:33:44:04"}
+    "case": "and tells that the address went to another device",
+    "earlier_scans": [
+      {
+        "range": "192.168.1.0/24",
+        "ping": false,
+        "found": [
+          {"ip": "192.168.1.2", "mac": "00:11:22:33:44:02"}
+        ]
+      },
+      {
+        "range": "192.168.1.0/24",
+        "ping": false,
+        "found": [
+          {"ip": "192.168.1.2", "mac": null}
+        ]
+      }
     ],
-    "known_from_other_ranges": [],
-    "found": [
-      {"ip": "192.168.1.20", "mac": "00:11:22:33:44:04"},
-      {"ip": "192.168.1.22", "mac": "00:11:22:33:44:04"}
+    "scan": {
+      "range": "192.168.1.0/24",
+      "ping": false,
+      "found": [
+        {"ip": "192.168.1.2", "mac": "00:11:22:33:44:03"}
+      ]
+    },
+    "new": ["192.168.1.2"],
+    "not_seen": ["192.168.1.2"]
+  },
+  {
+    "case": "one answer without a MAC address is not two devices that had the address",
+    "earlier_scans": [
+      {
+        "range": "192.168.1.0/24",
+        "ping": false,
+        "found": [
+          {"ip": "192.168.1.2", "mac": "00:11:22:33:44:02"}
+        ]
+      },
+      {
+        "range": "192.168.1.0/24",
+        "ping": false,
+        "found": [
+          {"ip": "192.168.1.2", "mac": "00:11:22:33:44:03"}
+        ]
+      }
     ],
+    "scan": {
+      "range": "192.168.1.0/24",
+      "ping": false,
+      "found": [
+        {"ip": "192.168.1.2", "mac": null}
+      ]
+    },
+    "new": [],
+    "not_seen": ["192.168.1.2"]
+  },
+  {
+    "case": "devices behind a repeater share its MAC address, so the IP address decides",
+    "earlier_scans": [
+      {
+        "range": "192.168.1.0/24",
+        "ping": false,
+        "found": [
+          {"ip": "192.168.1.20", "mac": "00:11:22:33:44:04"},
+          {"ip": "192.168.1.21", "mac": "00:11:22:33:44:04"}
+        ]
+      }
+    ],
+    "scan": {
+      "range": "192.168.1.0/24",
+      "ping": false,
+      "found": [
+        {"ip": "192.168.1.20", "mac": "00:11:22:33:44:04"},
+        {"ip": "192.168.1.22", "mac": "00:11:22:33:44:04"}
+      ]
+    },
     "new": ["192.168.1.22"],
     "not_seen": ["192.168.1.21"]
   },
   {
-    "case": "known from a scan of another range of the network",
-    "known": [
-      {"ip": "192.168.1.1", "mac": "00:11:22:33:44:01"}
+    "case": "the first scan of a larger range: what it adds was never looked at",
+    "earlier_scans": [
+      {
+        "range": "192.168.1.0/28",
+        "ping": false,
+        "found": [
+          {"ip": "192.168.1.5", "mac": "00:11:22:33:44:05"}
+        ]
+      }
     ],
-    "known_from_other_ranges": [
-      {"ip": "192.168.1.5", "mac": "00:11:22:33:44:05"}
+    "scan": {
+      "range": "192.168.1.0/24",
+      "ping": false,
+      "found": [
+        {"ip": "192.168.1.5", "mac": "00:11:22:33:44:05"},
+        {"ip": "192.168.1.200", "mac": "00:11:22:33:44:06"}
+      ]
+    },
+    "new": [],
+    "not_seen": []
+  },
+  {
+    "case": "the first scan of a smaller range, which a larger one had covered",
+    "earlier_scans": [
+      {
+        "range": "192.168.1.0/24",
+        "ping": false,
+        "found": [
+          {"ip": "192.168.1.1", "mac": "00:11:22:33:44:01"}
+        ]
+      }
     ],
-    "found": [
-      {"ip": "192.168.1.1", "mac": "00:11:22:33:44:01"},
-      {"ip": "192.168.1.5", "mac": "00:11:22:33:44:05"}
+    "scan": {
+      "range": "192.168.1.50/32",
+      "ping": false,
+      "found": [
+        {"ip": "192.168.1.50", "mac": "00:11:22:33:44:06"}
+      ]
+    },
+    "new": ["192.168.1.50"],
+    "not_seen": []
+  },
+  {
+    "case": "known from the scan of another range",
+    "earlier_scans": [
+      {
+        "range": "192.168.1.0/24",
+        "ping": false,
+        "found": [
+          {"ip": "192.168.1.1", "mac": "00:11:22:33:44:01"}
+        ]
+      },
+      {
+        "range": "192.168.1.200/32",
+        "ping": false,
+        "found": [
+          {"ip": "192.168.1.200", "mac": "00:11:22:33:44:06"}
+        ]
+      }
     ],
+    "scan": {
+      "range": "192.168.1.0/24",
+      "ping": false,
+      "found": [
+        {"ip": "192.168.1.1", "mac": "00:11:22:33:44:01"},
+        {"ip": "192.168.1.200", "mac": "00:11:22:33:44:06"}
+      ]
+    },
     "new": [],
     "not_seen": []
   },
   {
     "case": "a device of another range is not missed here",
-    "known": [
-      {"ip": "192.168.1.1", "mac": "00:11:22:33:44:01"}
+    "earlier_scans": [
+      {
+        "range": "192.168.1.192/26",
+        "ping": false,
+        "found": [
+          {"ip": "192.168.1.200", "mac": "00:11:22:33:44:06"}
+        ]
+      },
+      {
+        "range": "192.168.1.0/28",
+        "ping": false,
+        "found": [
+          {"ip": "192.168.1.1", "mac": "00:11:22:33:44:01"}
+        ]
+      }
     ],
-    "known_from_other_ranges": [
-      {"ip": "192.168.1.200", "mac": "00:11:22:33:44:06"}
-    ],
-    "found": [
-      {"ip": "192.168.1.1", "mac": "00:11:22:33:44:01"}
-    ],
+    "scan": {
+      "range": "192.168.1.0/28",
+      "ping": false,
+      "found": [
+        {"ip": "192.168.1.1", "mac": "00:11:22:33:44:01"}
+      ]
+    },
     "new": [],
     "not_seen": []
   },
   {
-    "case": "nothing answered",
-    "known": [
-      {"ip": "192.168.1.1", "mac": "00:11:22:33:44:01"},
-      {"ip": "192.168.1.2", "mac": null}
+    "case": "ping misses devices, so what the usual method adds is not new",
+    "earlier_scans": [
+      {
+        "range": "192.168.1.0/24",
+        "ping": true,
+        "found": [
+          {"ip": "192.168.1.1", "mac": "00:11:22:33:44:01"}
+        ]
+      }
     ],
-    "known_from_other_ranges": [],
-    "found": [],
+    "scan": {
+      "range": "192.168.1.0/24",
+      "ping": false,
+      "found": [
+        {"ip": "192.168.1.1", "mac": "00:11:22:33:44:01"},
+        {"ip": "192.168.1.2", "mac": "00:11:22:33:44:02"}
+      ]
+    },
     "new": [],
-    "not_seen": ["192.168.1.1", "192.168.1.2"]
+    "not_seen": []
+  },
+  {
+    "case": "new for a second ping scan",
+    "earlier_scans": [
+      {
+        "range": "192.168.1.0/24",
+        "ping": true,
+        "found": [
+          {"ip": "192.168.1.1", "mac": "00:11:22:33:44:01"}
+        ]
+      }
+    ],
+    "scan": {
+      "range": "192.168.1.0/24",
+      "ping": true,
+      "found": [
+        {"ip": "192.168.1.1", "mac": "00:11:22:33:44:01"},
+        {"ip": "192.168.1.2", "mac": "00:11:22:33:44:02"}
+      ]
+    },
+    "new": ["192.168.1.2"],
+    "not_seen": []
+  },
+  {
+    "case": "new, as a usual scan came before the ping scan",
+    "earlier_scans": [
+      {
+        "range": "192.168.1.0/24",
+        "ping": false,
+        "found": [
+          {"ip": "192.168.1.1", "mac": "00:11:22:33:44:01"}
+        ]
+      },
+      {
+        "range": "192.168.1.0/24",
+        "ping": true,
+        "found": [
+          {"ip": "192.168.1.1", "mac": "00:11:22:33:44:01"}
+        ]
+      }
+    ],
+    "scan": {
+      "range": "192.168.1.0/24",
+      "ping": false,
+      "found": [
+        {"ip": "192.168.1.1", "mac": "00:11:22:33:44:01"},
+        {"ip": "192.168.1.2", "mac": "00:11:22:33:44:02"}
+      ]
+    },
+    "new": ["192.168.1.2"],
+    "not_seen": []
   }
 ]

@@ -31,7 +31,8 @@ to be the same. The Windows app's tests read it; the macOS app is to
 follow (#119).
 
 `device-changes.json` has cases of which devices are new after a scan, and
-which were not seen. `known` is null before the first scan of a range.
+which were not seen, given the earlier scans of that network in order.
+`ping` is true for a scan with `--ping`.
 Here too the Windows app's tests read it, and the macOS app is to follow
 (#121).
 

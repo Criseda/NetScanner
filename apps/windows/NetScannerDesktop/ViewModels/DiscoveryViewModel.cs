@@ -59,8 +59,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
                 hosts.ForEach(ShowSavedPorts);
                 if (SortColumn == "ports")
                 {
-                    hostView.Refresh();
-                    missingView.Refresh();
+                    Refresh();
                 }
             }
         };
@@ -147,15 +146,10 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
             saved.IsThisPc = networks.IsThisPc(saved.IpAddress);
             hostView.Update(saved);
         }
-        else if (missingView.Source.FirstOrDefault(h => h.IpAddress == found.IpAddress) is { } missing)
-        {
-            missingView.Remove(missing);
-            missing.IsMissing = false;
-            missing.FoundAgain(found);
-            AddHost(missing);
-        }
         else
         {
+            // One that was not seen before can be another device that had the
+            // address. It stays where it is until this one is identified.
             AddHost(found);
         }
     }
@@ -191,25 +185,53 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
     /// <summary>Lists the devices that were not seen. Rows that are there already stay.</summary>
     private void ShowMissing(IReadOnlyList<HostResult> devices)
     {
-        static bool IsSame(HostResult a, HostResult b) => a.IpAddress == b.IpAddress && a.MacAddress == b.MacAddress;
-
-        foreach (HostResult row in missingView.Source.Where(row => !devices.Any(d => IsSame(d, row))).ToList())
+        foreach (HostResult row in missingView.Source.Where(row => !devices.Any(d => IsSameDevice(d, row))).ToList())
         {
             missingView.Remove(row);
         }
 
-        foreach (HostResult device in devices.Where(d => !missingView.Source.Any(row => IsSame(d, row))).ToList())
+        foreach (HostResult device in devices.Where(d => !missingView.Source.Any(row => IsSameDevice(d, row))).ToList())
         {
             ShowSavedPorts(device);
             missingView.Add(device);
         }
     }
 
+    private static bool IsSameDevice(HostResult a, HostResult b) => a.IpAddress == b.IpAddress && a.MacAddress == b.MacAddress;
+
+    /// <summary>
+    /// The list is being filled again, for which it loses its selection. Not
+    /// the user's doing, also if the selected row is still there.
+    /// </summary>
+    public bool IsRefilling { get; private set; }
+
+    private void Refresh() => Refill(() =>
+    {
+        hostView.Refresh();
+        missingView.Refresh();
+    });
+
+    private void Refill(Action fill)
+    {
+        IsRefilling = true;
+        try
+        {
+            fill();
+        }
+        finally
+        {
+            IsRefilling = false;
+        }
+    }
+
     private void ClearHosts()
     {
         hostsByIp.Clear();
-        hostView.Clear();
-        missingView.Clear();
+        Refill(() =>
+        {
+            hostView.Clear();
+            missingView.Clear();
+        });
         OnPropertyChanged(nameof(HostCount));
         OnPropertyChanged(nameof(HostCountTitle));
     }
@@ -221,8 +243,11 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
     {
         string f = value.Trim();
         Func<HostResult, bool> filter = f.Length == 0 ? _ => true : h => h.Matches(f);
-        hostView.SetFilter(filter);
-        missingView.SetFilter(filter);
+        Refill(() =>
+        {
+            hostView.SetFilter(filter);
+            missingView.SetFilter(filter);
+        });
     }
 
     private static readonly IComparer<HostResult> ByIp =
@@ -242,8 +267,11 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
     protected override void ApplySort()
     {
         IComparer<HostResult> comparer = HostComparer(SortColumn, SortDescending);
-        hostView.SetComparer(comparer);
-        missingView.SetComparer(comparer);
+        Refill(() =>
+        {
+            hostView.SetComparer(comparer);
+            missingView.SetComparer(comparer);
+        });
     }
 
     /// <summary>
@@ -805,6 +833,11 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
             if (hostsByIp.TryGetValue(detail.IpAddress, out HostResult? host))
             {
                 host.ApplyDetail(detail);
+                if (host.HasMacAddress && missingView.Source.FirstOrDefault(h => IsSameDevice(h, host)) is { } back)
+                {
+                    missingView.Remove(back);
+                }
+
                 ShowSavedPorts(host); // The MAC address may be another device's.
                 hostView.Update(host);
             }
@@ -846,7 +879,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
                 // The sweep may have been the first to reach the router.
                 RefreshHistoryForHosts();
 
-                ShowMissing(isComplete && mayRecord && !HasMoved() ? SavedScans.Shared.Record(NetworkOf(target), target, Hosts) : []);
+                ShowMissing(isComplete && mayRecord && !HasMoved() ? SavedScans.Shared.Record(NetworkOf(target), target, Hosts, options.UsePing) : []);
 
                 int newCount = Hosts.Count(h => h.IsNew);
                 StatusText = result.Hosts.Count == 0
@@ -885,8 +918,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         }
 
         // Names arrive after the sweep; filter and "Sort by name" need them.
-        hostView.Refresh();
-        missingView.Refresh();
+        Refresh();
         NotifyEmptyStateChanged();
     }
 

@@ -47,6 +47,8 @@ public sealed partial class HostResult : ObservableObject, IDevice
     [NotifyPropertyChangedFor(nameof(IsNew), nameof(StatusText), nameof(AllDetailsText))]
     private DateTime? firstSeen;
 
+    public string? EarlierMacAddress { get; set; }
+
     public bool IsNew => !IsMissing && FirstSeen is { } seen && DateTime.Now - seen < DeviceChanges.NewFor;
 
     /// <summary>Known from an earlier scan. The last one did not see it, which does not say that it is gone.</summary>

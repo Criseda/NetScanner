@@ -10,6 +10,13 @@ public interface IDevice
     string IpAddress { get; }
     string? MacAddress { get; }
 
+    /// <summary>
+    /// The one it had when it was last identified, for a device whose MAC
+    /// address the last scan did not get. Without it, one scan with "Identify
+    /// devices" off would make every device a stranger to the next.
+    /// </summary>
+    string? EarlierMacAddress { get; set; }
+
     /// <summary>When it first showed up on its network; null for one that was there from the first scan on.</summary>
     DateTime? FirstSeen { get; set; }
 }
@@ -31,49 +38,81 @@ public static class DeviceChanges
     /// Sets <see cref="IDevice.FirstSeen"/> of what was found, and returns the
     /// known devices of the range that were not.
     /// </summary>
-    /// <param name="known">
-    /// The devices of this range so far. Null when it was never scanned: then
-    /// there is nothing to compare with, and nothing is new.
-    /// </param>
+    /// <param name="known">The devices of this range so far, those that the last scan saw first.</param>
     /// <param name="elsewhere">Devices known from scans of other ranges of the same network.</param>
+    /// <param name="wasLookedAt">
+    /// Whether an earlier scan would have found a device at this address. If
+    /// not, one that was never seen there says nothing.
+    /// </param>
     public static List<T> Apply<T>(
-        IReadOnlyCollection<T>? known, IReadOnlyCollection<T> elsewhere, IReadOnlyCollection<IDevice> found, DateTime now)
-        where T : IDevice
+        IReadOnlyCollection<T> known, IReadOnlyCollection<T> elsewhere, IReadOnlyCollection<IDevice> found,
+        Func<string, bool> wasLookedAt, DateTime now)
+        where T : class, IDevice
     {
         HashSet<string> shared = SharedMacs(found);
-        shared.UnionWith(SharedMacs(known ?? []));
+        shared.UnionWith(SharedMacs(known));
+        Dictionary<IDevice, T> here = Match(known, found, shared);
+        Dictionary<IDevice, T> there = Match(elsewhere, found.Where(d => !here.ContainsKey(d)).ToList(), shared);
 
         foreach (IDevice device in found)
         {
-            T? before = (known ?? []).Concat(elsewhere).FirstOrDefault(k => IsSame(k, device, shared));
-            device.FirstSeen = before is not null ? before.FirstSeen : known is null ? null : now;
+            T? before = here.GetValueOrDefault(device) ?? there.GetValueOrDefault(device);
+            device.EarlierMacAddress = string.IsNullOrEmpty(device.MacAddress) && before is not null ? MacOf(before) : null;
+            device.FirstSeen = before is not null ? before.FirstSeen : wasLookedAt(device.IpAddress) ? now : null;
         }
 
-        return (known ?? []).Where(k => !found.Any(device => IsSame(k, device, shared))).ToList();
+        // Nothing but its address is known of some. If that answered, it is not missing.
+        HashSet<string> answered = found.Select(d => d.IpAddress).ToHashSet();
+        HashSet<T> seen = here.Values.ToHashSet();
+        return known.Where(k => !seen.Contains(k) && !(MacOf(k) is null && answered.Contains(k.IpAddress))).ToList();
     }
 
     /// <summary>
-    /// The MAC address decides when both are known, as IP addresses change
-    /// hands. One that several addresses have does not tell them apart: a
-    /// Wi-Fi repeater can answer with its own for every device behind it.
+    /// Finds the known device that each found one is. The MAC address decides
+    /// when both are known, as IP addresses change hands. One that several
+    /// addresses have does not tell them apart: a Wi-Fi repeater can answer
+    /// with its own for every device behind it. A found device is one known
+    /// one at most, or another that had its address would be lost.
     /// </summary>
-    private static bool IsSame(IDevice a, IDevice b, HashSet<string> sharedMacs)
+    private static Dictionary<IDevice, T> Match<T>(
+        IReadOnlyCollection<T> known, IReadOnlyCollection<IDevice> found, HashSet<string> sharedMacs) where T : class, IDevice
     {
-        if (!string.IsNullOrEmpty(a.MacAddress) && !string.IsNullOrEmpty(b.MacAddress))
+        var matches = new Dictionary<IDevice, T>();
+        var byMac = new Dictionary<string, T>(StringComparer.OrdinalIgnoreCase);
+        foreach (T k in known)
         {
-            if (!a.MacAddress.Equals(b.MacAddress, StringComparison.OrdinalIgnoreCase))
+            if (MacOf(k) is { } mac && !sharedMacs.Contains(mac))
             {
-                return false;
-            }
-
-            if (!sharedMacs.Contains(a.MacAddress))
-            {
-                return true;
+                byMac.TryAdd(mac, k);
             }
         }
 
-        return a.IpAddress == b.IpAddress;
+        foreach (IDevice device in found)
+        {
+            if (!string.IsNullOrEmpty(device.MacAddress) && byMac.TryGetValue(device.MacAddress, out T? k))
+            {
+                matches[device] = k;
+            }
+        }
+
+        HashSet<T> taken = matches.Values.ToHashSet();
+        ILookup<string, T> byIp = known.Where(k => !taken.Contains(k)).ToLookup(k => k.IpAddress);
+        foreach (IDevice device in found.Where(d => !matches.ContainsKey(d)))
+        {
+            if (byIp[device.IpAddress].FirstOrDefault(k =>
+                !taken.Contains(k) && !ScanHistoryService.AreDifferent(MacOf(k), device.MacAddress)) is { } same)
+            {
+                matches[device] = same;
+                taken.Add(same);
+            }
+        }
+
+        return matches;
     }
+
+    private static string? MacOf(IDevice device) =>
+        !string.IsNullOrEmpty(device.MacAddress) ? device.MacAddress
+        : !string.IsNullOrEmpty(device.EarlierMacAddress) ? device.EarlierMacAddress : null;
 
     private static HashSet<string> SharedMacs(IEnumerable<IDevice> devices) => devices
         .Where(d => !string.IsNullOrEmpty(d.MacAddress))
@@ -81,7 +120,4 @@ public static class DeviceChanges
         .Where(g => g.Count() > 1)
         .Select(g => g.Key)
         .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-    private static HashSet<string> SharedMacs<T>(IReadOnlyCollection<T> devices) where T : IDevice =>
-        SharedMacs(devices.Cast<IDevice>());
 }

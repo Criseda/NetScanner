@@ -64,6 +64,10 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
             {
                 UpdateBadge();
             }
+            else if (e.PropertyName == nameof(DiscoveryViewModel.IsScanning) && selected is not null && HostsList.SelectedItem is null)
+            {
+                QueueReselect();
+            }
         };
     }
 
@@ -202,8 +206,9 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
         }
         else if (!isReselecting)
         {
-            // Either the user took the selection away, or the row went.
-            bool isThere = e.RemovedItems.OfType<HostResult>().Any(ViewModel.ListedHosts.Contains);
+            // Either the user took the selection away, which takes Ctrl, or the list did.
+            bool isThere = !ViewModel.IsRefilling && PageHelpers.IsDown(Windows.System.VirtualKey.Control) &&
+                e.RemovedItems.OfType<HostResult>().Any(ViewModel.ListedHosts.Contains);
             selected = isThere ? null : selected;
             QueueReselect();
         }
@@ -222,15 +227,24 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
             isReselecting = false;
             if (HostsList.SelectedItem is null)
             {
-                // After a new scan, the row with its address.
                 HostResult? host = selected is null ? null
                     : ViewModel.ListedHosts.FirstOrDefault(h => h == selected)
-                        ?? ViewModel.ListedHosts.FirstOrDefault(h => h.IpAddress == selected.IpAddress);
+                        ?? ViewModel.ListedHosts.Where(IsProbablySelected).OrderByDescending(h => h.MacAddress == selected.MacAddress).FirstOrDefault();
                 HostsList.SelectedItem = host;
                 DetailsPane.Host = host;
             }
         });
     }
+
+    /// <summary>
+    /// After a new scan: whether a row is the device that was selected, by its
+    /// address. One that was not seen may have lost that to another device,
+    /// which only shows once the scan has identified it.
+    /// </summary>
+    private bool IsProbablySelected(HostResult row) =>
+        row.IpAddress == selected!.IpAddress &&
+        !ScanHistoryService.AreDifferent(row.MacAddress, selected.MacAddress) &&
+        (!selected.IsMissing || row.HasMacAddress || !ViewModel.IsScanning);
 
     private void ShowDetails(HostResult host)
     {

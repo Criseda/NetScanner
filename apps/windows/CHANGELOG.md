@@ -6,8 +6,8 @@
   New, for a day. Those known from earlier scans that did not answer are
   listed below the others, under "Not seen in this scan", with the time
   they were last seen, for up to 90 days. That does not say that they are
-  gone: a quiet device can miss a scan. The first scan of a range marks
-  nothing.
+  gone: a quiet device can miss a scan. Nothing is new at an address that
+  was never scanned before.
 - The exported list of devices and the copied table include the devices
   that were not seen, and have a new last column: `status` is `new`,
   `not_seen` or empty.
