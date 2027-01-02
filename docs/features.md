@@ -58,8 +58,8 @@ yet tried it on a real machine of that kind. "–" means it does not apply.
 | Port scans with service names | ✓ | ✓ | ✓ |
 | Kind of device (`host_detail.kind`), as an icon | ✓ | ✓ | ✓ |
 | The router recognised from the default route | ✓ | Check | Check |
-| A device without a hostname is called after its manufacturer | – | To do | ✓ |
-| Column headings hidden until there are results | – | To do | ✓ |
+| A device without a hostname is called after its manufacturer | – | Check | ✓ |
+| Column headings hidden until there are results | – | Check | ✓ |
 | Details of the selected device | – | ✓ | ✓ |
 | Summary of the network in the details, while no device is selected | – | To do | ✓ |
 | Selecting several rows | – | ✓ | ✓ |
@@ -67,7 +67,7 @@ yet tried it on a real machine of that kind. "–" means it does not apply.
 | Moving columns | – | ✓ | To do |
 | Scan Ports runs in the details, without leaving Discovery | – | To do | ✓ |
 | Scan Ports starts the scan at once | – | ✓ | ✓ |
-| Open in browser: one HTTP entry before a port scan | – | To do | ✓ |
+| Open in browser: one HTTP entry before a port scan | – | Check | ✓ |
 | Open in browser: every open web port after one | – | ✓ | ✓ |
 | Which ports have a web page, and if it is HTTPS (`port.web`) | ✓ | Check | ✓ |
 | The other of HTTP and HTTPS in the menu of a port | – | Check | Check |
@@ -87,6 +87,7 @@ yet tried it on a real machine of that kind. "–" means it does not apply.
 | Timeout for one port scan, and a warning when it makes it slow | ✓ | Check | ✓ |
 | Time left during a port scan | – | Check | ✓ |
 | The window opens as it was closed | – | ✓ | ✓ |
-| A button to the releases page, not in a version a store updates | – | To do | ✓ |
-| The agreed words | – | To do | ✓ |
+| A button to the releases page, not in a version a store updates | – | Check | ✓ |
+| The agreed words | – | Check | ✓ |
+| Every action in the menu bar | – | Check | – |
 | Copy diagnostics for a bug report, with or without names and addresses | – | To do | ✓ |

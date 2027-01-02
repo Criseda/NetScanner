@@ -23,7 +23,7 @@ public enum InputError: LocalizedError, Equatable, Sendable {
             String(localized: "The prefix length must be between /0 and /32.", bundle: .module)
         case .subnetTooLarge(let hostCount):
             String(
-                localized: "Too large (\(hostCount.formatted()) hosts). Use a /16 or smaller.",
+                localized: "Too large (\(hostCount.formatted()) addresses). Use a /16 or smaller.",
                 bundle: .module)
         case .invalidPortRange:
             String(localized: "Use a port or a range, like 80 or 1-1024.", bundle: .module)

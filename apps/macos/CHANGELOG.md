@@ -16,7 +16,8 @@
   when a device was found (`found_at`), its kind, and in a list of ports the
   address of the device they belong to. `status` is there, but still empty.
 - Copied rows of devices also say when each was found and what kind of
-  device it is, and "None open" after a port scan that found nothing.
+  device it is ("This Mac" for this one), and "None open" after a port scan
+  that found nothing.
 - A device's name that starts with a `"` also gets a `'` in front in copied
   rows. A spreadsheet took it as the start of a quoted cell, which could
   hide a formula or swallow the cells after it. An accent right after such a
@@ -37,6 +38,24 @@
   bottom of the window no longer changes its width while the numbers
   change.
 - Opening Settings no longer saves the default ports as your own choice.
+- A device without a hostname is called after its manufacturer, such as
+  "Espressif device", or else after what it is, such as "Phone". It is in
+  gray, since it is not a name the device has: copied rows, the CSV file
+  and sorting still use the hostname only. Search finds it, and finds
+  this Mac as "This Mac".
+- The menu bar has what was only in the toolbar or in a row's menu:
+  Export as CSV… (⇧⌘E), Copy All Results, Copy Address, Copy Name, Copy
+  MAC Address, Scan Ports, Open in Browser, the discovery method and
+  Identify Devices. What does not apply is disabled.
+- "Open in Browser" is there before a port scan too, and opens the
+  device's address with HTTP. After one it lists every open web port, as
+  before, and only goes away when port 80 was scanned and no web page
+  was found.
+- The column headings are hidden until there are results.
+- Settings has a button that opens the page with the releases of this app.
+- The same words as in the Windows app: a scan finds "devices", and looks
+  at "addresses". "No Devices Found" also says to check the subnet and to
+  try ICMP Ping.
 
 ## 2.0.0
 

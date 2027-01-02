@@ -17,13 +17,15 @@ public struct DiscoveredHost: Identifiable, Hashable, Sendable {
     public var kind: DeviceKind?
     /// Open ports from the latest port scan; nil when never scanned.
     public var openPorts: [OpenPort]?
+    /// The ports that scan looked at; nil when never scanned, or unknown.
+    public var scannedPorts: PortRange?
 
     public var id: IPv4 { ip }
 
     public init(
         ip: IPv4, source: HostSource, foundAt: Date = .now,
         hostname: String? = nil, macAddress: String? = nil, vendor: String? = nil,
-        kind: DeviceKind? = nil, openPorts: [OpenPort]? = nil
+        kind: DeviceKind? = nil, openPorts: [OpenPort]? = nil, scannedPorts: PortRange? = nil
     ) {
         self.ip = ip
         self.source = source
@@ -33,10 +35,40 @@ public struct DiscoveredHost: Identifiable, Hashable, Sendable {
         self.vendor = vendor
         self.kind = kind
         self.openPorts = openPorts
+        self.scannedPorts = scannedPorts
     }
 
-    /// What a person calls this device: its name when known, else the IP.
-    public var displayName: String { hostname ?? ip.description }
+    /// The kind of device in words. The app knows which device is this
+    /// Mac; the engine does not say.
+    public func kindLabel(isThisMac: Bool = false) -> String {
+        isThisMac ? String(localized: "This Mac", bundle: .module) : kind?.label ?? DeviceKind.unknownLabel
+    }
+
+    /// Shown in place of a missing hostname; see ``DeviceName``.
+    public func nameWithoutHostname(isThisMac: Bool = false) -> String {
+        DeviceName.withoutHostname(vendor: vendor, kindLabel: kindLabel(isThisMac: isThisMac))
+    }
+
+    /// The web pages that a port scan found.
+    public var webPages: [URL] {
+        (openPorts ?? []).filter(\.isWeb).compactMap { $0.webURL(host: ip) }
+    }
+
+    /// The device's address with plain HTTP, where a web page would most
+    /// likely be. Nil when one is known, or when a port scan has looked at
+    /// port 80 and found none.
+    public var possibleWebPage: URL? {
+        let lookedAtHTTP = openPorts != nil && scannedPorts?.contains(80) == true
+        return webPages.isEmpty && !lookedAtHTTP ? URL(string: "http://\(ip)") : nil
+    }
+
+    /// Whether "Open in Browser" has anything to offer.
+    public var hasBrowserEntry: Bool { !webPages.isEmpty || possibleWebPage != nil }
+
+    public mutating func apply(_ result: PortScanResult) {
+        openPorts = result.openPorts
+        scannedPorts = result.scannedPorts
+    }
 
     public mutating func apply(_ detail: HostDetail) {
         hostname = detail.hostname
@@ -45,12 +77,17 @@ public struct DiscoveredHost: Identifiable, Hashable, Sendable {
         kind = detail.kind
     }
 
-    /// Everything searchable about the host, for the search field.
-    public func matches(_ query: String) -> Bool {
-        ip.description.contains(query)
-            || [hostname, macAddress, vendor, kind?.label, source.label].contains {
-                $0?.localizedStandardContains(query) ?? false
-            }
+    /// Everything searchable about the host, for the search field. What
+    /// the Name column shows is found even when it is not a hostname.
+    public func matches(_ query: String, isThisMac: Bool = false) -> Bool {
+        let texts = [
+            hostname ?? nameWithoutHostname(isThisMac: isThisMac),
+            // Shown even when it has a hostname, as the help of its icon.
+            isThisMac ? kindLabel(isThisMac: true) : nil,
+            macAddress, vendor, kind?.label, source.label,
+        ]
+        return ip.description.contains(query)
+            || texts.contains { $0?.localizedStandardContains(query) ?? false }
             || (openPorts?.contains { $0.matches(query) } ?? false)
     }
 }

@@ -17,7 +17,10 @@ struct NetScannerApp: App {
                 ) { _ in model.checkLocalNetworkAccess() }
         }
         .defaultSize(width: 1_100, height: 680)
-        .commands { ScanCommands(model: model) }
+        .commands {
+            ResultCommands(model: model)
+            ScanCommands(model: model)
+        }
 
         Settings {
             SettingsView()

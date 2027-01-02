@@ -11,6 +11,9 @@
         }
       }
     },
+    "%@ device" : {
+
+    },
     "%lld of %lld" : {
       "localizations" : {
         "en" : {
@@ -33,7 +36,7 @@
     "Category" : {
 
     },
-    "Checking quiet hosts" : {
+    "Checking quiet devices" : {
 
     },
     "Database" : {
@@ -150,7 +153,13 @@
     "The timeout must be between 1 and 60000 ms." : {
 
     },
-    "Too large (%@ hosts). Use a /16 or smaller." : {
+    "This Mac" : {
+
+    },
+    "Too large (%@ addresses). Use a /16 or smaller." : {
+
+    },
+    "Unknown device" : {
 
     },
     "Use a port or a range, like 80 or 1-1024." : {

@@ -23,7 +23,7 @@ public enum ResultExport {
         ]
     }
 
-    private static func row(_ host: DiscoveredHost) -> [String] {
+    private static func row(_ host: DiscoveredHost, isThisMac: Bool) -> [String] {
         [
             host.hostname ?? "", host.ip.description, host.vendor ?? "", host.macAddress ?? "",
             host.source.label,
@@ -31,7 +31,7 @@ public enum ResultExport {
             host.openPorts.map { $0.summary(limit: $0.count) } ?? "",
             // With the day, as rows may be pasted and read much later.
             host.foundAt.formatted(date: .numeric, time: .standard),
-            host.kind?.label ?? "",
+            isThisMac || host.kind != nil ? host.kindLabel(isThisMac: isThisMac) : "",
         ]
     }
 
@@ -61,9 +61,13 @@ public enum ResultExport {
     }
 
     /// Tab-separated, so it pastes into Numbers or a spreadsheet as cells
-    /// and still reads fine in a note.
-    public static func tabSeparated(_ hosts: some Sequence<DiscoveredHost>) -> String {
-        tabSeparated(headers: hostHeaders, rows: hosts.map(row))
+    /// and still reads fine in a note. `ownAddresses` are those of this Mac,
+    /// whose kind is "This Mac" as on screen. A file has the engine's kind.
+    public static func tabSeparated(
+        _ hosts: some Sequence<DiscoveredHost>, ownAddresses: Set<IPv4> = []
+    ) -> String {
+        tabSeparated(
+            headers: hostHeaders, rows: hosts.map { row($0, isThisMac: ownAddresses.contains($0.ip)) })
     }
 
     // MARK: Ports

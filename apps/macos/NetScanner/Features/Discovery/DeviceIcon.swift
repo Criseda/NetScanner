@@ -1,7 +1,7 @@
 import NetScannerKit
 import SwiftUI
 
-/// The symbol for a host's kind of device, or for this Mac.
+/// What kind of device it is, as a symbol, or for this Mac.
 struct DeviceIcon: View {
     let host: DiscoveredHost
     let isThisMac: Bool
@@ -20,6 +20,6 @@ struct DeviceIcon: View {
     }
 
     private var label: String {
-        isThisMac ? String(localized: "This Mac") : host.kind?.label ?? String(localized: "Unknown device")
+        host.kindLabel(isThisMac: isThisMac)
     }
 }

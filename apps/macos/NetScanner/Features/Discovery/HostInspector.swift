@@ -1,7 +1,7 @@
 import NetScannerKit
 import SwiftUI
 
-/// Details of the selected host, in the window's inspector.
+/// Details of the selected device, in the window's inspector.
 struct HostInspector: View {
     let hosts: [DiscoveredHost]
     let isThisMac: (IPv4) -> Bool
@@ -12,11 +12,11 @@ struct HostInspector: View {
         case 0:
             ContentUnavailableView(
                 "No Selection", systemImage: "cursorarrow.click",
-                description: Text("Select a host to see its details."))
+                description: Text("Select a device to see its details."))
         case 1:
             HostDetails(host: hosts[0], isThisMac: isThisMac(hosts[0].ip), scanPorts: scanPorts)
         default:
-            ContentUnavailableView("\(hosts.count) Hosts Selected", systemImage: "square.stack.3d.up")
+            ContentUnavailableView("\(hosts.count) Devices Selected", systemImage: "square.stack.3d.up")
         }
     }
 }
@@ -33,14 +33,12 @@ private struct HostDetails: View {
                     DeviceIcon(host: host, isThisMac: isThisMac)
                         .font(.system(size: 36))
                         .padding(.bottom, 4)
-                    Text(host.displayName)
+                    Text(host.hostname ?? host.nameWithoutHostname(isThisMac: isThisMac))
                         .font(.title3.bold())
                         .multilineTextAlignment(.center)
-                    if host.hostname != nil {
-                        Text(host.ip.description)
-                            .foregroundStyle(.secondary)
-                            .monospacedDigit()
-                    }
+                    Text(host.ip.description)
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
                 }
                 .frame(maxWidth: .infinity)
                 .textSelection(.enabled)

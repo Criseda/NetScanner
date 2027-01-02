@@ -26,9 +26,16 @@ struct DiscoveryEmptyState: View {
             ContentUnavailableView {
                 Label(stopped ? "Scan Stopped" : "No Devices Found", systemImage: "wifi.exclamationmark")
             } description: {
-                Text("If macOS asked whether NetScanner may find devices on your local network, it needs that permission. You can turn it on in Privacy & Security.")
+                if stopped {
+                    Text("It stopped before any device was found.")
+                } else {
+                    Text("Nothing answered on this subnet. Check the subnet, or try the ICMP Ping method in Options.")
+                    Text("NetScanner also needs Local Network access, which you can turn on in Privacy & Security.")
+                }
             } actions: {
-                Button("Open Privacy Settings", action: SystemActions.openLocalNetworkSettings)
+                if !stopped {
+                    Button("Open Privacy Settings", action: SystemActions.openLocalNetworkSettings)
+                }
                 Button("Scan Again", action: scan)
             }
 

@@ -36,8 +36,34 @@ private struct GeneralSettings: View {
                 Text("Leave the timeout empty to let NetScanner learn the right wait from each host’s answers (100–500 ms). Set one in milliseconds only for links slower than that.")
                     .foregroundStyle(.secondary)
             }
+            UpdatesSection()
         }
         .formStyle(.grouped)
+    }
+}
+
+/// Where new versions are listed. The app contacts nothing by itself, so
+/// it cannot tell whether there is one.
+private struct UpdatesSection: View {
+    /// This app's releases. The repository's releases page also has those
+    /// of the engine and the Windows app, hence the search.
+    private static let releasesPage = URL(
+        string: "https://github.com/Criseda/NetScanner/releases?q=%22NetScanner+for+macOS%22&expanded=true")
+
+    var body: some View {
+        // The App Store updates the version that came from it.
+        if let releasesPage = Self.releasesPage, !Bundle.main.isFromAppStore {
+            Section {
+                LabeledContent("New versions") {
+                    Button("Open Releases Page") { SystemActions.open(releasesPage) }
+                }
+            } header: {
+                Text("Updates")
+            } footer: {
+                Text("NetScanner doesn’t look for new versions by itself. The releases page lists them.")
+                    .foregroundStyle(.secondary)
+            }
+        }
     }
 }
 
@@ -133,6 +159,12 @@ private struct AboutSettings: View {
 }
 
 extension Bundle {
+    /// The App Store puts a receipt into every app it installs.
+    fileprivate var isFromAppStore: Bool {
+        FileManager.default.fileExists(
+            atPath: bundleURL.appending(path: "Contents/_MASReceipt/receipt").path(percentEncoded: false))
+    }
+
     /// "0.1.0 (1)"
     fileprivate var versionDescription: String {
         let version = object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"

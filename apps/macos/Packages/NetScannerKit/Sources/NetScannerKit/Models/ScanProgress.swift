@@ -28,7 +28,7 @@ public enum ScanPhase: Hashable, Sendable {
     public var label: String {
         switch self {
         case .sweep: String(localized: "Sweeping", bundle: .module)
-        case .arp: String(localized: "Checking quiet hosts", bundle: .module)
+        case .arp: String(localized: "Checking quiet devices", bundle: .module)
         case .identify: String(localized: "Identifying devices", bundle: .module)
         case .ports: String(localized: "Probing ports", bundle: .module)
         case .other(let id): id.prefix(1).uppercased() + id.dropFirst()
