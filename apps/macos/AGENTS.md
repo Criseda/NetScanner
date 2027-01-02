@@ -210,7 +210,7 @@ Like the engine, every user-facing change gets an entry under
   `.buttonStyle(.glassProminent)` for the one primary action per
   window. Content (tables, text) is never glass.
 - Every action is reachable from the keyboard and the menu bar
-  (⌘R scan, ⌘. stop, ⌘F search, ⌘C copy rows) and has an accessibility
+  (⌘R scan, ⌘. stop, ⌘F search, ⌘C copy rows, ⇧⌘E export) and has an accessibility
   label. Respect Reduce Motion, Reduce Transparency, Increase Contrast,
   Dynamic Type sizes and Dark Mode; test each when touching visuals.
 - Plain language. Explain what a scan does and why something failed in

@@ -44,6 +44,16 @@ final class DiscoveryModel {
 
     var hostCount: Int { hostsByIP.count }
 
+    /// Headings over nothing make the window look emptier than it is.
+    /// They are back once a scan starts, so the first row does not jump,
+    /// and stay when a search finds nothing.
+    var showsColumnHeaders: Bool { hostCount > 0 || activity.isRunning }
+
+    /// This Mac's own addresses, so that a search for "This Mac" finds it.
+    var ownAddresses: Set<IPv4> = [] {
+        didSet { if ownAddresses != oldValue { refreshVisibleHosts() } }
+    }
+
     var searchText = "" {
         didSet { refreshVisibleHosts() }
     }
@@ -60,6 +70,22 @@ final class DiscoveryModel {
 
     func host(_ ip: IPv4) -> DiscoveredHost? { hostsByIP[ip] }
 
+    /// Rows of the table for the clipboard, with this Mac called that.
+    func rowsText(of hosts: [DiscoveredHost]) -> String {
+        ResultExport.tabSeparated(hosts, ownAddresses: ownAddresses)
+    }
+
+    func copyRows(of hosts: [DiscoveredHost]) {
+        SystemActions.copy(rowsText(of: hosts))
+    }
+
+    /// The results being exported, while the save panel is open.
+    var exportedCSV: CSVDocument?
+
+    func exportCSV() {
+        exportedCSV = CSVDocument(text: ResultExport.csv(visibleHosts))
+    }
+
     // MARK: Lifecycle
 
     init(defaultSubnet: Subnet?) {
@@ -74,7 +100,7 @@ final class DiscoveryModel {
     /// session, so they survive a rediscovery.
     func scan(
         with engine: ScanEngine, confirmed: Bool = false,
-        knownPorts: @escaping (IPv4) -> [OpenPort]?
+        knownPorts: @escaping (IPv4) -> PortScanResult?
     ) {
         guard case .success(let subnet) = validatedSubnet else { return }
         guard confirmed || subnet.usableHostCount <= Subnet.confirmationHostCount else {
@@ -98,20 +124,22 @@ final class DiscoveryModel {
     }
 
     /// Records a finished port scan on the host it was for, if listed.
-    func record(openPorts: [OpenPort], for ip: IPv4) {
+    func record(_ result: PortScanResult, for ip: IPv4) {
         guard hostsByIP[ip] != nil else { return }
-        hostsByIP[ip]?.openPorts = openPorts
+        hostsByIP[ip]?.apply(result)
         refreshVisibleHosts()
     }
 
     // MARK: - Private
 
-    private func apply(_ batch: [EngineEvent], knownPorts: (IPv4) -> [OpenPort]?) {
+    private func apply(_ batch: [EngineEvent], knownPorts: (IPv4) -> PortScanResult?) {
         var changed = false
         for event in batch {
             switch event {
             case .hostFound(let ip, let source) where hostsByIP[ip] == nil:
-                hostsByIP[ip] = DiscoveredHost(ip: ip, source: source, openPorts: knownPorts(ip))
+                var host = DiscoveredHost(ip: ip, source: source)
+                if let result = knownPorts(ip) { host.apply(result) }
+                hostsByIP[ip] = host
                 changed = true
             case .hostDetail(let detail):
                 hostsByIP[detail.ip]?.apply(detail)
@@ -125,7 +153,10 @@ final class DiscoveryModel {
 
     private func refreshVisibleHosts() {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        let matching = query.isEmpty ? Array(hostsByIP.values) : hostsByIP.values.filter { $0.matches(query) }
+        let matching =
+            query.isEmpty
+            ? Array(hostsByIP.values)
+            : hostsByIP.values.filter { $0.matches(query, isThisMac: ownAddresses.contains($0.ip)) }
         visibleHosts = matching.sorted(using: sortOrder)
     }
 

@@ -6,7 +6,6 @@ struct PortScanView: View {
     @Environment(AppModel.self) private var app
     /// Read here so that the options follow a change in Settings.
     @AppStorage(PortScanDefaults.timeoutKey) private var defaultTimeout = ""
-    @State private var exportedCSV: CSVDocument?
     @SceneStorage("portScan.columns") private var columns = TableColumnCustomization<OpenPort>()
 
     private var model: PortScanModel { app.portScan }
@@ -25,7 +24,7 @@ struct PortScanView: View {
             .navigationSubtitle(subtitle)
             .searchable(text: $model.searchText, prompt: "Search ports")
             .toolbar { toolbar }
-            .csvExporter($exportedCSV, defaultFilename: "Open ports \(model.scannedHost?.description ?? "")")
+            .csvExporter($model.exportedCSV, defaultFilename: "Open ports \(model.scannedHost?.description ?? "")")
     }
 
     // MARK: Toolbar
@@ -39,6 +38,7 @@ struct PortScanView: View {
                 hostText: $model.hostText, rangeText: $model.rangeText,
                 error: model.validatedOptions.error,
                 knownHosts: app.discovery.visibleHosts.sorted(using: HostComparator(.ip)),
+                isThisMac: app.isThisMac,
                 recentHosts: model.recentHosts.excluding(app.discovery.visibleHosts),
                 clearRecentHosts: model.clearRecentHosts,
                 submit: app.startScan)
@@ -59,10 +59,7 @@ struct PortScanView: View {
                 Button("Copy All Ports") {
                     SystemActions.copy(ResultExport.tabSeparated(model.visiblePorts))
                 }
-                Button("Export as CSV…") {
-                    guard let host = model.scannedHost else { return }
-                    exportedCSV = CSVDocument(text: ResultExport.csv(model.visiblePorts, host: host))
-                }
+                Button("Export as CSV…", action: model.exportCSV)
             }
             .disabled(model.visiblePorts.isEmpty)
         }
@@ -112,6 +109,7 @@ private struct PortScanForm: View {
     @Binding var rangeText: String
     let error: InputError?
     let knownHosts: [DiscoveredHost]
+    let isThisMac: (IPv4) -> Bool
     /// Hosts scanned before that are not among `knownHosts`.
     let recentHosts: [IPv4]
     let clearRecentHosts: () -> Void
@@ -121,7 +119,7 @@ private struct PortScanForm: View {
         HStack(spacing: 6) {
             Menu {
                 if !knownHosts.isEmpty {
-                    Section("Discovered Hosts") {
+                    Section("Discovered Devices") {
                         ForEach(knownHosts) { host in
                             Button(title(of: host)) { hostText = host.ip.description }
                         }
@@ -137,15 +135,15 @@ private struct PortScanForm: View {
                     Button("Clear Recent Hosts", action: clearRecentHosts)
                 }
                 if knownHosts.isEmpty, recentHosts.isEmpty {
-                    Text("Run a discovery scan to list hosts here")
+                    Text("Run a discovery scan to list devices here")
                 }
             } label: {
-                Label("Hosts", systemImage: "desktopcomputer")
+                Label("Devices", systemImage: "desktopcomputer")
             }
             .menuIndicator(.hidden)
             .labelStyle(.iconOnly)
             .fixedSize()
-            .help("Choose a discovered or recent host")
+            .help("Choose a discovered device or a recent host")
 
             TextField("Host", text: $hostText, prompt: Text(verbatim: "192.168.1.1"))
                 .accessibilityLabel("Host")
@@ -185,10 +183,10 @@ private struct PortScanForm: View {
         .padding(.horizontal, 8)
     }
 
-    /// The address, and what the device is called when that is known.
+    /// The address and the name that the device has on Discovery, also
+    /// without a hostname.
     private func title(of host: DiscoveredHost) -> String {
-        let address = host.ip.description
-        return host.displayName == address ? address : "\(address) — \(host.displayName)"
+        "\(host.ip) — \(host.hostname ?? host.nameWithoutHostname(isThisMac: isThisMac(host.ip)))"
     }
 }
 

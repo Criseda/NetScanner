@@ -49,14 +49,15 @@ final class AppModel {
     /// waiting for the user; it starts once they answer.
     private(set) var isWaitingForLocalNetwork = false
 
-    /// Open ports from every finished port scan this session, by host.
-    private var portHistory: [IPv4: [OpenPort]] = [:]
+    /// The result of the last finished port scan of each host this session.
+    private var portHistory: [IPv4: PortScanResult] = [:]
 
     init(engine: ScanEngine = .bundled) {
         self.engine = engine
         let networks = LocalNetworks.current()
         localNetworks = networks
         discovery = DiscoveryModel(defaultSubnet: networks.first?.subnet)
+        discovery.ownAddresses = Set(networks.map(\.address))
     }
 
     /// Checks that the bundled engine runs, once at launch.
@@ -92,6 +93,7 @@ final class AppModel {
 
     func refreshLocalNetworks() {
         localNetworks = LocalNetworks.current()
+        discovery.ownAddresses = Set(localNetworks.map(\.address))
     }
 
     // MARK: Scans
@@ -150,9 +152,9 @@ final class AppModel {
     /// before a scan that a long timeout makes slow.
     func startPortScan(confirmed: Bool = false) {
         afterLocalNetworkCheck(skipIfDenied: false) { [self] in
-            portScan.scan(with: engine, confirmed: confirmed) { [weak self] host, ports in
-                self?.portHistory[host] = ports
-                self?.discovery.record(openPorts: ports, for: host)
+            portScan.scan(with: engine, confirmed: confirmed) { [weak self] host, result in
+                self?.portHistory[host] = result
+                self?.discovery.record(result, for: host)
             }
         }
     }

@@ -1,7 +1,7 @@
 import NetScannerKit
 import SwiftUI
 
-/// The discovered hosts: sortable, searchable, multi-select, with
+/// The discovered devices: sortable, searchable, multi-select, with
 /// customizable columns.
 struct HostTable: View {
     @Bindable var model: DiscoveryModel
@@ -20,7 +20,13 @@ struct HostTable: View {
                     // As wide as the widest symbol, so the names line up.
                     DeviceIcon(host: host, isThisMac: isThisMac(host.ip))
                         .frame(width: 22)
-                    OptionalText(host.hostname)
+                    if let hostname = host.hostname {
+                        Text(hostname)
+                    } else {
+                        // Secondary, so it does not pass for a real name.
+                        Text(host.nameWithoutHostname(isThisMac: isThisMac(host.ip)))
+                            .foregroundStyle(.secondary)
+                    }
                 }
             }
             .width(min: 120, ideal: 180)
@@ -57,6 +63,7 @@ struct HostTable: View {
             .width(min: 100, ideal: 180)
             .customizationID("ports")
         }
+        .tableColumnHeaders(model.showsColumnHeaders ? .automatic : .hidden)
         // Stripes behind an empty-state message read as clutter.
         .alternatingRowBackgrounds(model.visibleHosts.isEmpty ? .disabled : .enabled)
         .contextMenu(forSelectionType: IPv4.self) { selection in
@@ -65,7 +72,7 @@ struct HostTable: View {
             showDetails()
         }
         .onCopyCommand {
-            [NSItemProvider(object: ResultExport.tabSeparated(model.selectedHosts) as NSString)]
+            [NSItemProvider(object: model.rowsText(of: model.selectedHosts) as NSString)]
         }
     }
 
@@ -75,17 +82,7 @@ struct HostTable: View {
         if let host = hosts.first, hosts.count == 1 {
             Button("Scan Ports", systemImage: "door.left.hand.open") { scanPorts(host.ip) }
             Button("Show Details", systemImage: "info.circle", action: showDetails)
-
-            let webPorts = host.openPorts?.filter(\.isWeb) ?? []
-            if !webPorts.isEmpty {
-                Menu("Open in Browser", systemImage: "safari") {
-                    ForEach(webPorts) { port in
-                        if let url = port.webURL(host: host.ip) {
-                            Button(url.absoluteString) { SystemActions.open(url) }
-                        }
-                    }
-                }
-            }
+            OpenInBrowserItem(host: host)
             Divider()
             Button("Copy IP Address") { SystemActions.copy(host.ip.description) }
             if let hostname = host.hostname {
@@ -97,7 +94,26 @@ struct HostTable: View {
         }
         if !hosts.isEmpty {
             Button(hosts.count == 1 ? "Copy Row" : "Copy \(hosts.count) Rows") {
-                SystemActions.copy(ResultExport.tabSeparated(hosts))
+                model.copyRows(of: hosts)
+            }
+        }
+    }
+}
+
+/// "Open in Browser" for one device: every open web port with its address,
+/// or a single item while there may be a page that no port scan looked for.
+struct OpenInBrowserItem: View {
+    let host: DiscoveredHost
+
+    var body: some View {
+        let pages = host.webPages
+        if let page = host.possibleWebPage {
+            Button("Open in Browser", systemImage: "safari") { SystemActions.open(page) }
+        } else if !pages.isEmpty {
+            Menu("Open in Browser", systemImage: "safari") {
+                ForEach(pages, id: \.self) { page in
+                    Button(page.absoluteString) { SystemActions.open(page) }
+                }
             }
         }
     }

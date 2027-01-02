@@ -42,9 +42,9 @@ The `ns` command-line scanner is in the same tap:
 - **Port scan**: open TCP ports with service names, categories and IANA
   assignments, and one-click "Open in Browser" for web services.
 - Sortable, searchable tables with customizable columns, an inspector
-  for host details, copy as text, and CSV export.
+  for device details, copy as text, and CSV export.
 - Keyboard shortcuts: ⌘R scan, ⌘. stop, ⌘1 / ⌘2 switch screens,
-  ⌘F search.
+  ⌘F search, ⇧⌘E export. Actions are in the menu bar too.
 
 ## Build
 

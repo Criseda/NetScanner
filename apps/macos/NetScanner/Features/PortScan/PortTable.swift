@@ -46,6 +46,7 @@ struct PortTable: View {
             .width(min: 150, ideal: 300)
             .customizationID("description")
         }
+        .tableColumnHeaders(model.showsColumnHeaders ? .automatic : .hidden)
         // Stripes behind an empty-state message read as clutter.
         .alternatingRowBackgrounds(model.visiblePorts.isEmpty ? .disabled : .enabled)
         .contextMenu(forSelectionType: UInt16.self) { selection in

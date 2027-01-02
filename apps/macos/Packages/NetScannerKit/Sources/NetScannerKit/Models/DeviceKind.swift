@@ -83,5 +83,8 @@ public enum DeviceKind: Hashable, Sendable {
     }
 
     /// For a device whose kind nobody knows.
+    public static var unknownLabel: String { String(localized: "Unknown device", bundle: .module) }
+
+    /// For a device whose kind nobody knows.
     public static let unknownSymbolName = "questionmark.square.dashed"
 }

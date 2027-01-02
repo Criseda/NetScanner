@@ -43,6 +43,9 @@ private struct CSVExporter: ViewModifier {
             ) { result in
                 failureReason = ResultExport.failureReason(result)
             }
+            // The document can outlive the screen. Left set, an unfinished
+            // export would come back with old results on the next visit.
+            .onDisappear { document = nil }
             .alert(
                 "The File Was Not Saved",
                 isPresented: Binding(get: { failureReason != nil }, set: { if !$0 { failureReason = nil } }),

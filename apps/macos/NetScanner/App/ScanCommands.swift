@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The Scan menu, so every scan action has a menu item and a shortcut.
+/// The Scan menu, so every scan action has a menu item.
 struct ScanCommands: Commands {
     let model: AppModel
 
@@ -16,12 +16,46 @@ struct ScanCommands: Commands {
 
             Divider()
 
+            DeviceItems(model: model)
+
+            Divider()
+
+            DiscoveryOptionItems(model: model.discovery)
+                .disabled(model.section != .discovery)
+
+            Divider()
+
             ForEach(Array(AppModel.Section.allCases.enumerated()), id: \.element) { index, section in
                 Button(String(localized: section.title), systemImage: section.symbolName) {
                     model.section = section
                 }
                 .keyboardShortcut(KeyEquivalent(Character(String(index + 1))))
             }
+        }
+    }
+}
+
+/// What can be done with the selected device, or with the web ports
+/// selected on Port Scan.
+private struct DeviceItems: View {
+    let model: AppModel
+
+    var body: some View {
+        let device = model.selectedDevice
+
+        Button("Scan Ports of Selected Device", systemImage: "door.left.hand.open") {
+            if let device { model.scanPorts(of: device.ip) }
+        }
+        .disabled(device == nil || !model.isEngineUsable)
+
+        if let device, device.hasBrowserEntry {
+            OpenInBrowserItem(host: device)
+        } else {
+            let pages = model.selectedPortPages
+            Button("Open in Browser", systemImage: "safari") {
+                for page in pages { SystemActions.open(page) }
+            }
+            .disabled(pages.isEmpty)
         }
     }
 }

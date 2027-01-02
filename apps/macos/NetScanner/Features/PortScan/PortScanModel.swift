@@ -61,6 +61,9 @@ final class PortScanModel {
 
     var portCount: Int { portsByNumber.count }
 
+    /// As on Discovery: no headings over an empty table.
+    var showsColumnHeaders: Bool { portCount > 0 || activity.isRunning }
+
     var searchText = "" {
         didSet { refreshVisiblePorts() }
     }
@@ -75,15 +78,23 @@ final class PortScanModel {
         visiblePorts.filter { selection.contains($0.port) }
     }
 
+    /// The results being exported, while the save panel is open.
+    var exportedCSV: CSVDocument?
+
+    func exportCSV() {
+        guard let scannedHost else { return }
+        exportedCSV = CSVDocument(text: ResultExport.csv(visiblePorts, host: scannedHost))
+    }
+
     // MARK: Lifecycle
 
     /// Starts a scan of the form's host and ports, replacing the results.
-    /// `completion` gets every open port once the scan finishes (not
-    /// when it is stopped or fails), so other screens can show them.
+    /// `completion` gets the result once the scan finishes (not
+    /// when it is stopped or fails), so other screens can show it.
     /// `confirmed` skips the question asked before a slow scan.
     func scan(
         with engine: ScanEngine, confirmed: Bool = false,
-        completion: @escaping (IPv4, [OpenPort]) -> Void
+        completion: @escaping (IPv4, PortScanResult) -> Void
     ) {
         guard case .success(let options) = validatedOptions else { return }
         guard confirmed || slowScanWarning == nil else {
@@ -100,7 +111,11 @@ final class PortScanModel {
             guard let self else { return }
             apply(batch)
             if batch.contains(where: \.isPortScanSummary) {
-                completion(options.host, portsByNumber.values.sorted { $0.port < $1.port })
+                completion(
+                    options.host,
+                    PortScanResult(
+                        openPorts: portsByNumber.values.sorted { $0.port < $1.port },
+                        scannedPorts: options.ports))
             }
         }
     }

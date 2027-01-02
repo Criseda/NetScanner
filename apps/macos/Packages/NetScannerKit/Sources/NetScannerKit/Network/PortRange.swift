@@ -33,6 +33,10 @@ public struct PortRange: Hashable, Sendable {
         self.init(UInt16(numbers[0]), UInt16(numbers[numbers.count - 1]))
     }
 
+    public func contains(_ port: UInt16) -> Bool {
+        (lowerBound...upperBound).contains(port)
+    }
+
     public var count: Int { Int(upperBound) - Int(lowerBound) + 1 }
 
     /// The form `ns -p` takes: always two ends.

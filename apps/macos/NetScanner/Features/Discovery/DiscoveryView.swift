@@ -1,11 +1,10 @@
 import NetScannerKit
 import SwiftUI
 
-/// Find live hosts on a subnet (`ns -s`).
+/// Find the devices on a subnet (`ns -s`).
 struct DiscoveryView: View {
     @Environment(AppModel.self) private var app
     @State private var showsInspector = false
-    @State private var exportedCSV: CSVDocument?
     @SceneStorage("discovery.columns") private var columns = TableColumnCustomization<DiscoveredHost>()
 
     private var model: DiscoveryModel { app.discovery }
@@ -26,7 +25,7 @@ struct DiscoveryView: View {
         }
         .navigationTitle("Discovery")
         .navigationSubtitle(subtitle)
-        .searchable(text: $model.searchText, prompt: "Search hosts")
+        .searchable(text: $model.searchText, prompt: "Search devices")
         .toolbar { toolbar }
         .inspector(isPresented: $showsInspector) {
             HostInspector(
@@ -40,7 +39,7 @@ struct DiscoveryView: View {
         } message: {
             Text("Large sweeps take longer and send many probes. Make sure you are allowed to scan this network.")
         }
-        .csvExporter($exportedCSV, defaultFilename: "Hosts \(model.scannedSubnet?.description ?? "")")
+        .csvExporter($model.exportedCSV, defaultFilename: "Devices \(model.scannedSubnet?.description ?? "")")
     }
 
     // MARK: Toolbar
@@ -58,12 +57,7 @@ struct DiscoveryView: View {
 
         ToolbarItem(placement: .principal) {
             Menu("Options", systemImage: "slider.horizontal.3") {
-                Picker("Method", selection: $model.method) {
-                    Text("TCP, Multicast and ARP").tag(DiscoveryOptions.Method.standard)
-                    Text("ICMP Ping").tag(DiscoveryOptions.Method.ping)
-                }
-                .pickerStyle(.inline)
-                Toggle("Identify Devices", isOn: $model.identifyDevices)
+                DiscoveryOptionItems(model: model)
             }
             .help("Discovery method and device identification")
         }
@@ -76,19 +70,15 @@ struct DiscoveryView: View {
 
         ToolbarItem {
             Menu("Export", systemImage: "square.and.arrow.up") {
-                Button("Copy All Hosts") {
-                    SystemActions.copy(ResultExport.tabSeparated(model.visibleHosts))
-                }
-                Button("Export as CSV…") {
-                    exportedCSV = CSVDocument(text: ResultExport.csv(model.visibleHosts))
-                }
+                Button("Copy All Devices") { model.copyRows(of: model.visibleHosts) }
+                Button("Export as CSV…", action: model.exportCSV)
             }
             .disabled(model.visibleHosts.isEmpty)
         }
 
         ToolbarItem {
             Button("Inspector", systemImage: "sidebar.trailing") { showsInspector.toggle() }
-                .help("Show or hide host details")
+                .help("Show or hide device details")
         }
     }
 
@@ -99,16 +89,16 @@ struct DiscoveryView: View {
         case .idle, .failed:
             return ""
         case .running:
-            return .inflected("^[\(model.hostCount) host](inflect: true) found")
+            return .inflected("^[\(model.hostCount) device](inflect: true) found")
         case .finished(let elapsed, let stopped):
-            let summary = String.inflected("^[\(model.hostCount) host](inflect: true) in \(elapsed.formattedSeconds)")
+            let summary = String.inflected("^[\(model.hostCount) device](inflect: true) in \(elapsed.formattedSeconds)")
             return stopped ? String(localized: "\(summary), stopped") : summary
         }
     }
 
     private var largeScanTitle: String {
         let count = (try? model.validatedSubnet.get())?.usableHostCount ?? 0
-        return String(localized: "Scan \(count.formatted()) hosts?")
+        return String(localized: "Scan \(count.formatted()) addresses?")
     }
 
     @ViewBuilder
@@ -127,6 +117,20 @@ struct DiscoveryView: View {
                     scan: app.startScan)
             }
         }
+    }
+}
+
+/// How to discover devices, for the toolbar's Options and the Scan menu.
+struct DiscoveryOptionItems: View {
+    @Bindable var model: DiscoveryModel
+
+    var body: some View {
+        Picker("Discovery Method", selection: $model.method) {
+            Text("TCP, Multicast and ARP").tag(DiscoveryOptions.Method.standard)
+            Text("ICMP Ping").tag(DiscoveryOptions.Method.ping)
+        }
+        .pickerStyle(.inline)
+        Toggle("Identify Devices", isOn: $model.identifyDevices)
     }
 }
 
