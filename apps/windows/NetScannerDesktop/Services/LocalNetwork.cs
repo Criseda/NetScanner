@@ -164,6 +164,24 @@ public static class LocalNetwork
         .Where(ip => Contains(cidr, ip))
         .MinBy(ip => NetworkKey($"{ip}/32"));
 
+    /// <summary>
+    /// The connection to a range, which is the one of the adapter that leads
+    /// there. Null when that is another one, such as a VPN that took over a
+    /// part of the network. While <paramref name="adapter"/> is not known, a
+    /// range is on a network that it is inside of, but a larger range is on
+    /// none: a virtual network can happen to lie in one behind the router.
+    /// </summary>
+    internal static Attachment? On(string cidr, IEnumerable<Attachment> attachments, uint? adapter) => attachments
+        .Where(a => NetworkValidation.NormalizeCidr(cidr) is { } range &&
+            (adapter is null
+                ? IsInside(range, a.Subnet.Cidr)
+                : a.AdapterIndex == adapter && (IsInside(range, a.Subnet.Cidr) || IsInside(a.Subnet.Cidr, range))))
+        .OrderBy(a => a.Subnet.IsVirtual)
+        .FirstOrDefault();
+
+    private static bool IsInside(string cidr, string larger) =>
+        NetworkValidation.PrefixLength(cidr) >= NetworkValidation.PrefixLength(larger) && Contains(larger, cidr.Split('/')[0]);
+
     internal static bool Contains(string cidr, string ip) =>
         NetworkKey($"{ip}/{NetworkValidation.PrefixLength(cidr)}") == NetworkKey(cidr);
 

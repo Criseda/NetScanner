@@ -63,6 +63,19 @@ public sealed class NetworkSnapshot
         return new HostPlace(network, neighbor == address ? Neighbor(via.AdapterIndex, address) : null, route);
     }
 
+    /// <summary>
+    /// How this computer is connected to a range it is on, or to a part of it;
+    /// null for one that is behind a router. Of a cable and Wi-Fi on the same
+    /// network, the one that Windows uses.
+    /// </summary>
+    internal Attachment? AttachmentOf(string cidr)
+    {
+        uint? adapter = NetworkValidation.FirstHost(cidr) is { } first ? Route.To(first)?.Adapter : null;
+
+        // To an address of its own, this computer goes over the loopback adapter.
+        return LocalNetwork.On(cidr, attachments, adapter == NetworkInterface.LoopbackInterfaceIndex ? null : adapter);
+    }
+
     /// <summary>The MAC address in Windows' neighbor table, as "00:11:22:33:44:55".</summary>
     private static string? Neighbor(uint adapter, string ip)
     {

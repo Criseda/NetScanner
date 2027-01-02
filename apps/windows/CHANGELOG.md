@@ -30,6 +30,12 @@
   at the bottom. Method and Identify devices are under Options, which says
   so when they are not as usual. Scan turns into Stop while a scan runs.
   The explanations are on the empty pages only.
+- While no device is selected, the details show a summary of the network:
+  how many devices there are, how many are new or unidentified, when the
+  last scan was, and the name of the network, the address of this PC, the
+  router and the address range. What is not known is left out, such as what
+  is new after the first scan of a network, or the router of a range that
+  this PC is not on.
 - "Copy diagnostics" under About in Settings, and in the message when a scan
   fails, copies what a bug report needs: the versions of the app, its engine
   and Windows, and the output of the last scan. It can leave out the names,
