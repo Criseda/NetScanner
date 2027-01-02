@@ -9,6 +9,9 @@ struct ScanStatusCapsule: View {
     let progress: ScanProgress?
     /// What is being scanned, e.g. "192.168.1.0/24".
     let target: String
+    /// Port scans show the time left when this is given; the phases of a
+    /// discovery are too short for it.
+    var tracker: ProgressTracker?
     /// The scan is held until the user answers the Local Network prompt.
     var waitingForPermission = false
 
@@ -25,11 +28,15 @@ struct ScanStatusCapsule: View {
                     .controlSize(.small)
                 Text("\(progress.phase.label) \(target)")
                     .lineLimit(1)
-                Text(progress.countText)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-                    .contentTransition(.numericText())
-                    .animation(.default, value: progress.done)
+                SteadyWidthText(progress.countText, widest: [progress.widestCountText])
+                if progress.phase == .ports, let tracker {
+                    // Once a second, so that it also counts down between
+                    // two progress events.
+                    TimelineView(.periodic(from: tracker.phaseStarted, by: 1)) { _ in
+                        SteadyWidthText(
+                            tracker.timeLeftText(at: .now), widest: ScanProgress.widestTimeLeftTexts)
+                    }
+                }
             } else {
                 ProgressView()
                     .controlSize(.small)
@@ -46,6 +53,31 @@ struct ScanStatusCapsule: View {
     }
 }
 
+/// Changing text that always takes the room of the widest one it can
+/// show, so that the capsule keeps its size while the numbers change.
+private struct SteadyWidthText: View {
+    let text: String
+    let widest: [String]
+
+    init(_ text: String, widest: [String]) {
+        self.text = text
+        self.widest = widest
+    }
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            ForEach(widest, id: \.self) { Text($0).hidden() }
+            Text(text)
+                .foregroundStyle(.secondary)
+                .contentTransition(.numericText())
+                .animation(.default, value: text)
+        }
+        .monospacedDigit()
+        .lineLimit(1)
+        .fixedSize()
+    }
+}
+
 #Preview {
     VStack(spacing: 20) {
         ScanStatusCapsule(progress: nil, target: "192.168.1.0/24")
@@ -54,6 +86,9 @@ struct ScanStatusCapsule: View {
             progress: ScanProgress(phase: .sweep, done: 120, total: 254), target: "192.168.1.0/24")
         ScanStatusCapsule(
             progress: ScanProgress(phase: .identify, done: 3, total: 9), target: "192.168.1.0/24")
+        ScanStatusCapsule(
+            progress: ScanProgress(phase: .ports, done: 20_000, total: 65_535), target: "192.168.1.20",
+            tracker: ProgressTracker(scanStarted: .now))
     }
     .padding(40)
 }

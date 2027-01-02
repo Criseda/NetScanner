@@ -24,6 +24,19 @@
   check.
 - A CSV export that cannot be saved shows an alert with the reason. Nothing
   was said before.
+- Port scans look at all 65,535 ports unless you choose otherwise, as in
+  the Windows app. Ports 1-1024 stay one click away, and a default you
+  saved in Settings stays as it is.
+- A port scan can have its own timeout, under Options in the toolbar. The
+  button shows the timeout while one is set.
+- NetScanner asks before a port scan that a long fixed timeout could make
+  take more than a minute, and says how long it could take.
+- The hosts of your last eight port scans are in the list of hosts, after
+  the devices from Discovery. Clear Recent Hosts empties it.
+- A port scan shows about how much time is left, and the status at the
+  bottom of the window no longer changes its width while the numbers
+  change.
+- Opening Settings no longer saves the default ports as your own choice.
 
 ## 2.0.0
 

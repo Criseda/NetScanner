@@ -24,6 +24,11 @@
   paste into a spreadsheet or a note. Before, it copied only the address.
 - The list keeps its scroll position when it is sorted or filtered, and the
   ports keep their selection as the devices do.
+- The question before a slow port scan comes when it should. The engine
+  starts with fewer probes at once than the app assumed, so 1,024 ports
+  with a timeout of 60 seconds took three minutes without a question.
+- The time left of a port scan was far too short when the host did not
+  answer the first probes, and could go up with a long timeout.
 - The scan pages have the layout of File Explorer and Task Manager: the
   title and the commands share the first line, the fields of the scan are
   below it, and the results fill the rest of the window, with a status bar

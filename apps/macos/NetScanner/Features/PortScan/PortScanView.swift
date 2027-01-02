@@ -4,6 +4,8 @@ import SwiftUI
 /// Find open TCP ports on one host (`ns -p`).
 struct PortScanView: View {
     @Environment(AppModel.self) private var app
+    /// Read here so that the options follow a change in Settings.
+    @AppStorage(PortScanDefaults.timeoutKey) private var defaultTimeout = ""
     @State private var exportedCSV: CSVDocument?
     @SceneStorage("portScan.columns") private var columns = TableColumnCustomization<OpenPort>()
 
@@ -37,7 +39,13 @@ struct PortScanView: View {
                 hostText: $model.hostText, rangeText: $model.rangeText,
                 error: model.validatedOptions.error,
                 knownHosts: app.discovery.visibleHosts.sorted(using: HostComparator(.ip)),
+                recentHosts: model.recentHosts.excluding(app.discovery.visibleHosts),
+                clearRecentHosts: model.clearRecentHosts,
                 submit: app.startScan)
+        }
+
+        ToolbarItem(placement: .principal) {
+            PortScanOptionsButton(timeoutText: timeoutText)
         }
 
         ToolbarItem(placement: .primaryAction) {
@@ -58,6 +66,14 @@ struct PortScanView: View {
             }
             .disabled(model.visiblePorts.isEmpty)
         }
+    }
+
+    /// The timeout of this form. One that equals the default is not kept,
+    /// so that the form follows Settings again.
+    private var timeoutText: Binding<String> {
+        Binding(
+            get: { model.timeoutOverride ?? defaultTimeout },
+            set: { model.timeoutOverride = $0 == defaultTimeout ? nil : $0 })
     }
 
     // MARK: Status
@@ -96,19 +112,31 @@ private struct PortScanForm: View {
     @Binding var rangeText: String
     let error: InputError?
     let knownHosts: [DiscoveredHost]
+    /// Hosts scanned before that are not among `knownHosts`.
+    let recentHosts: [IPv4]
+    let clearRecentHosts: () -> Void
     let submit: () -> Void
 
     var body: some View {
         HStack(spacing: 6) {
             Menu {
-                Section("Discovered Hosts") {
-                    ForEach(knownHosts) { host in
-                        Button(host.hostname.map { "\(host.ip) — \($0)" } ?? host.ip.description) {
-                            hostText = host.ip.description
+                if !knownHosts.isEmpty {
+                    Section("Discovered Hosts") {
+                        ForEach(knownHosts) { host in
+                            Button(title(of: host)) { hostText = host.ip.description }
                         }
                     }
                 }
-                if knownHosts.isEmpty {
+                if !recentHosts.isEmpty {
+                    Section("Recent") {
+                        ForEach(recentHosts, id: \.self) { host in
+                            Button(host.description) { hostText = host.description }
+                        }
+                    }
+                    Divider()
+                    Button("Clear Recent Hosts", action: clearRecentHosts)
+                }
+                if knownHosts.isEmpty, recentHosts.isEmpty {
                     Text("Run a discovery scan to list hosts here")
                 }
             } label: {
@@ -117,7 +145,7 @@ private struct PortScanForm: View {
             .menuIndicator(.hidden)
             .labelStyle(.iconOnly)
             .fixedSize()
-            .help("Choose a discovered host")
+            .help("Choose a discovered or recent host")
 
             TextField("Host", text: $hostText, prompt: Text(verbatim: "192.168.1.1"))
                 .accessibilityLabel("Host")
@@ -128,7 +156,7 @@ private struct PortScanForm: View {
 
             Divider().frame(height: 16)
 
-            TextField("Ports", text: $rangeText, prompt: Text(verbatim: "1-1024"))
+            TextField("Ports", text: $rangeText, prompt: Text(verbatim: PortScanDefaults.range))
                 .accessibilityLabel("Ports")
                 .textFieldStyle(.plain)
                 .monospacedDigit()
@@ -155,6 +183,12 @@ private struct PortScanForm: View {
             }
         }
         .padding(.horizontal, 8)
+    }
+
+    /// The address, and what the device is called when that is known.
+    private func title(of host: DiscoveredHost) -> String {
+        let address = host.ip.description
+        return host.displayName == address ? address : "\(address) — \(host.displayName)"
     }
 }
 

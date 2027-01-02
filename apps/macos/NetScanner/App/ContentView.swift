@@ -6,6 +6,7 @@ struct ContentView: View {
 
     var body: some View {
         @Bindable var model = model
+        @Bindable var portScan = model.portScan
 
         NavigationSplitView {
             List(AppModel.Section.allCases, selection: $model.section.optional) { section in
@@ -21,6 +22,20 @@ struct ContentView: View {
                 }
             }
             .frame(minWidth: 620, minHeight: 380)
+        }
+        // Here rather than on the Port Scan screen: a scan can be requested
+        // from Discovery, and can wait for Local Network access while the
+        // user goes to another screen.
+        .confirmationDialog(
+            "Start a slow scan of \(portScan.hostText)?", isPresented: $portScan.needsSlowScanConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button("Scan") {
+                model.section = .portScan
+                model.startPortScan(confirmed: true)
+            }
+        } message: {
+            Text(portScan.slowScanWarning ?? "")
         }
     }
 

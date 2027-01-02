@@ -79,12 +79,13 @@ yet tried it on a real machine of that kind. "–" means it does not apply.
 | New devices marked, and those not seen in a scan listed | – | To do | ✓ |
 | Port results kept between launches | – | To do | ✓ |
 | Port results shown only on their own network, for the same device | – | To do | ✓ |
-| Recently used subnets and hosts | – | To do | ✓ |
+| Recently used subnets | – | To do | ✓ |
+| Recently used hosts | – | Check | ✓ |
 | The last subnet is dropped once the computer has left that network | – | To do | ✓ |
 | Port scan of a single port; hosts from Discovery to pick from | – | ✓ | ✓ |
-| All 65,535 ports scanned unless chosen otherwise | – | To do | ✓ |
-| Timeout for one port scan, and a warning when it makes it slow | ✓ | To do | ✓ |
-| Time left during a port scan | – | To do | ✓ |
+| All 65,535 ports scanned unless chosen otherwise | – | Check | ✓ |
+| Timeout for one port scan, and a warning when it makes it slow | ✓ | Check | ✓ |
+| Time left during a port scan | – | Check | ✓ |
 | The window opens as it was closed | – | ✓ | ✓ |
 | A button to the releases page, not in a version a store updates | – | To do | ✓ |
 | The agreed words | – | To do | ✓ |
