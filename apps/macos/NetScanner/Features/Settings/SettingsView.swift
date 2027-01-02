@@ -18,15 +18,12 @@ struct SettingsView: View {
 }
 
 private struct GeneralSettings: View {
-    @AppStorage(PortScanDefaults.rangeKey) private var range = PortScanDefaults.range
     @AppStorage(PortScanDefaults.timeoutKey) private var timeout = ""
 
     var body: some View {
         Form {
             Section {
-                ValidatedField(
-                    "Default ports", text: $range, prompt: PortScanDefaults.range,
-                    validate: { (text) throws(InputError) in try PortRange(validating: text) })
+                DefaultPortsSetting()
                 ValidatedField(
                     "Timeout per port", text: $timeout, prompt: String(localized: "Automatic"),
                     validate: { (text) throws(InputError) in try ProbeTimeout.parse(text) })
@@ -41,6 +38,39 @@ private struct GeneralSettings: View {
             UpdatesSection()
         }
         .formStyle(.grouped)
+    }
+}
+
+/// The ranges that the Port Scan screen offers, or one of the user's own.
+private struct DefaultPortsSetting: View {
+    @AppStorage(PortScanDefaults.rangeKey) private var range = PortScanDefaults.range
+    /// The field for a custom range shows, whatever is in it.
+    @State private var isCustom = false
+
+    var body: some View {
+        Picker("Ports to scan", selection: choice) {
+            Text("Well-Known Ports (1-1024)").tag(PortRange?.some(.wellKnown))
+            Text("All Ports (1-65535)").tag(PortRange?.some(.all))
+            Text("Custom Range").tag(PortRange?.none)
+        }
+        if choice.wrappedValue == nil {
+            ValidatedField(
+                "Custom range", text: $range, prompt: PortScanDefaults.range,
+                validate: { (text) throws(InputError) in try PortRange(validating: text) })
+                // Or it would go away while typing, at the "1-1024" of "1-10240".
+                .onAppear { isCustom = true }
+        }
+    }
+
+    /// Nil for a custom range.
+    private var choice: Binding<PortRange?> {
+        Binding {
+            let saved = try? PortRange(validating: range)
+            return !isCustom && (saved == .wellKnown || saved == .all) ? saved : nil
+        } set: { chosen in
+            isCustom = chosen == nil
+            if let chosen { range = chosen.description }
+        }
     }
 }
 

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Ports to scan in Settings is a choice of the well-known ports, all ports
+  or a range of your own. Before, it was only a box for a range.
 - The window no longer stops responding when a scan starts or ends, or the
   network changes, while Windows is busy, as in the first minutes after the
   PC was turned on. It waited until Windows had started the engine, and had
