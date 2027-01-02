@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -25,6 +27,31 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     [ObservableProperty]
     private string defaultPortRange = AppSettings.GetString(AppSettings.DefaultPortRange, PortScanViewModel.DefaultPortRange);
+
+    /// <summary>The presets of the Port scan page, and then a range of the user's own.</summary>
+    public IReadOnlyList<string> PortChoices { get; } =
+        [.. PortScanViewModel.Presets.Select(preset => preset.Display), "Custom range"];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsCustomPortRange))]
+    private int selectedPortsIndex = ChoiceOf(AppSettings.GetString(AppSettings.DefaultPortRange, PortScanViewModel.DefaultPortRange));
+
+    public bool IsCustomPortRange => SelectedPortsIndex == PortScanViewModel.Presets.Count;
+
+    private static int ChoiceOf(string range)
+    {
+        int preset = PortScanViewModel.Presets.ToList().FindIndex(p => p.Range == range);
+        return preset < 0 ? PortScanViewModel.Presets.Count : preset;
+    }
+
+    /// <summary>A custom range starts as the one before it, and is saved once it is another.</summary>
+    partial void OnSelectedPortsIndexChanged(int value)
+    {
+        if (value >= 0 && value < PortScanViewModel.Presets.Count)
+        {
+            DefaultPortRange = PortScanViewModel.Presets[value].Range;
+        }
+    }
 
     [ObservableProperty]
     private double defaultTimeoutMs = ReadTimeout();

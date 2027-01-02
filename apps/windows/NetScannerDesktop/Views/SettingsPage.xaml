@@ -52,22 +52,28 @@
                 </toolkit:SettingsCard>
 
                 <TextBlock Text="Port scan" Style="{StaticResource SettingsSectionHeaderStyle}" />
-                <toolkit:SettingsCard Header="Default port range" Description="Used for a device you haven't scanned before.">
+                <toolkit:SettingsCard Header="Ports to scan" Description="Used for a device you haven't scanned before. Well-known ports are quicker; all ports also find what many apps and smart devices use.">
                     <toolkit:SettingsCard.HeaderIcon>
                         <FontIcon Glyph="&#xE839;" />
                     </toolkit:SettingsCard.HeaderIcon>
-                    <StackPanel Spacing="4" MinWidth="160">
+                    <StackPanel Spacing="8" MinWidth="220">
+                        <ComboBox
+                            ItemsSource="{x:Bind ViewModel.PortChoices}"
+                            SelectedIndex="{x:Bind ViewModel.SelectedPortsIndex, Mode=TwoWay}"
+                            HorizontalAlignment="Stretch"
+                            AutomationProperties.Name="Ports to scan" />
                         <!-- Saved when done, not while typing: the "1" of "1-1024" is a valid port. -->
                         <TextBox
                             Text="{x:Bind ViewModel.DefaultPortRange, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
                             KeyDown="DefaultPortRange_KeyDown"
                             PlaceholderText="1-65535"
-                            AutomationProperties.Name="Default port range"
+                            Visibility="{x:Bind ViewModel.IsCustomPortRange, Mode=OneWay}"
+                            AutomationProperties.Name="Custom port range"
                             AutomationProperties.HelpText="{x:Bind ViewModel.PortRangeError, Mode=OneWay}" />
                         <TextBlock
                             Text="{x:Bind ViewModel.PortRangeError, Mode=OneWay}"
                             Style="{StaticResource ErrorTextStyle}"
-                            MaxWidth="200"
+                            MaxWidth="220"
                             Visibility="{x:Bind ViewModel.HasPortRangeError, Mode=OneWay}" />
                     </StackPanel>
                 </toolkit:SettingsCard>

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Ports to scan in Settings is a choice of the well-known ports, all ports
+  or a range of your own. Before, it was only a field for a range.
 - "Open in Browser" and double-click also work for services with a web page
   that are not filed under Web: Node-RED, Jellyfin, Deluge, Home Assistant,
   NATS monitoring, Envoy, RabbitMQ and Plex. Webmin (port 10000) and IIS

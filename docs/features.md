@@ -84,6 +84,7 @@ yet tried it on a real machine of that kind. "–" means it does not apply.
 | The last subnet is dropped once the computer has left that network | – | Check | ✓ |
 | Port scan of a single port; hosts from Discovery to pick from | – | ✓ | ✓ |
 | All 65,535 ports scanned unless chosen otherwise | – | Check | ✓ |
+| Settings offer the well-known ports, all, or a custom range | – | Check | ✓ |
 | Timeout for one port scan, and a warning when it makes it slow | ✓ | Check | ✓ |
 | Time left during a port scan | – | Check | ✓ |
 | The window opens as it was closed | – | ✓ | ✓ |
