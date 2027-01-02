@@ -259,11 +259,16 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
         bool beside = mode == SplitViewDisplayMode.Inline;
         DetailsSplit.DisplayMode = mode;
         DetailsOverlayBackground.Visibility = beside ? Visibility.Collapsed : Visibility.Visible;
+        DetailsCard.Visibility = beside ? Visibility.Visible : Visibility.Collapsed;
+        DetailsContent.Margin = beside ? DetailsCardMargin : default;
         DetailsSplit.IsPaneOpen = beside && AppSettings.GetBool(AppSettings.DiscoveryShowDetails);
         DetailsButton.IsChecked = DetailsSplit.IsPaneOpen;
     }
 
     private bool isDetailsModeSet;
+
+    /// <summary>In line with the panels of the page.</summary>
+    public static Thickness DetailsCardMargin { get; } = new(0, 8, 24, 10);
 
     private void DetailsSplit_PaneOpened(SplitView sender, object args)
     {

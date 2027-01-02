@@ -256,6 +256,9 @@ internal static class PageHelpers
     public static void HideWhenShort(FrameworkElement list, UIElement icon) =>
         list.SizeChanged += (_, e) => icon.Visibility = e.NewSize.Height < 150 ? Visibility.Collapsed : Visibility.Visible;
 
+    /// <summary>The gap above a notice. One that is closed takes no room, and must not leave a gap either.</summary>
+    public static Thickness NoticeMargin(bool isOpen) => new(0, isOpen ? 12 : 0, 0, 0);
+
     /// <summary>Keeps the message of an empty list below the headings, when those show.</summary>
     public static Thickness EmptyStateMargin(bool showHeadings) => new(8, showHeadings ? 36 : 0, 8, 0);
 
