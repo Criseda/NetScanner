@@ -13,6 +13,7 @@ test {
     _ = @import("live_test.zig");
     _ = @import("multicast_test.zig");
     _ = @import("kind_test.zig");
+    _ = @import("default_route_test.zig");
     _ = @import("protocol_test.zig");
     _ = @import("neighbor_table_test.zig");
 }

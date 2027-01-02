@@ -1,4 +1,5 @@
 #include "neighbors.h"
+#include "routes.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -13,22 +14,18 @@
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
-#include <unistd.h>
-#include <errno.h>
 #endif
 
 #ifdef __linux__
 #include <linux/netlink.h>
 #include <linux/rtnetlink.h>
 #include <linux/neighbour.h>
-#include <sys/time.h>
 #endif
 
 #ifdef __APPLE__
 #include <net/if_dl.h>
 #include <net/route.h>
 #include <stdint.h>
-#include <sys/sysctl.h>
 #endif
 
 // ---------------------------------------------------------------------------
@@ -84,13 +81,11 @@ static unsigned char linux_state(unsigned short nud) {
   return 0;
 }
 
-/// Add every entry of one netlink reply to `list`. Returns 1 once the
-/// dump is done, 0 to keep reading, -1 on error.
+/// Add every entry of a netlink dump to `list`. Returns -1 when out of
+/// memory.
 static int linux_parse(neighbor_list *list, char *buf, int len) {
   for (struct nlmsghdr *nh = (struct nlmsghdr *)buf; NLMSG_OK(nh, (unsigned)len);
        nh = NLMSG_NEXT(nh, len)) {
-    if (nh->nlmsg_type == NLMSG_DONE) return 1;
-    if (nh->nlmsg_type == NLMSG_ERROR) return -1;
     if (nh->nlmsg_type != RTM_NEWNEIGH) continue;
 
     struct ndmsg *ndm = (struct ndmsg *)NLMSG_DATA(nh);
@@ -117,13 +112,6 @@ static int linux_parse(neighbor_list *list, char *buf, int len) {
 }
 
 static int linux_dump(neighbor_list *list) {
-  int fd = socket(AF_NETLINK, SOCK_RAW | SOCK_CLOEXEC, NETLINK_ROUTE);
-  if (fd < 0) return -1;
-  // A local dump answers at once; the timeout only guards against a
-  // kernel that never sends NLMSG_DONE.
-  struct timeval tv = {.tv_sec = 2, .tv_usec = 0};
-  setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
-
   struct {
     struct nlmsghdr nh;
     struct ndmsg ndm;
@@ -134,29 +122,13 @@ static int linux_dump(neighbor_list *list) {
   req.nh.nlmsg_flags = NLM_F_REQUEST | NLM_F_DUMP;
   req.nh.nlmsg_seq = 1;
   req.ndm.ndm_family = AF_INET;
-  struct sockaddr_nl kernel;
-  memset(&kernel, 0, sizeof(kernel));
-  kernel.nl_family = AF_NETLINK;
-  if (sendto(fd, &req, req.nh.nlmsg_len, 0, (struct sockaddr *)&kernel, sizeof(kernel)) < 0) {
-    close(fd);
-    return -1;
-  }
 
-  // Aligned for the nlmsghdr casts; 32 KiB holds a few hundred entries
-  // per read, and the loop reads until the dump says it is done.
-  long buf[32768 / sizeof(long)];
-  int result = 0;
-  while (result == 0) {
-    ssize_t n = recv(fd, buf, sizeof(buf), 0);
-    if (n < 0 && errno == EINTR) continue;
-    if (n <= 0) {
-      result = -1;
-      break;
-    }
-    result = linux_parse(list, (char *)buf, (int)n);
-  }
-  close(fd);
-  return result < 0 ? -1 : 0;
+  unsigned char *dump = NULL;
+  size_t dump_len = 0;
+  if (ask_netlink(&req, req.nh.nlmsg_len, &dump, &dump_len) != 0) return -1;
+  int result = linux_parse(list, (char *)dump, (int)dump_len);
+  free_dump(dump);
+  return result;
 }
 #endif
 
@@ -215,30 +187,12 @@ static int windows_dump(neighbor_list *list) {
 /// macOS keeps no reachability state in this dump, so every resolved
 /// entry counts as stale and gets the confirming ping.
 static int macos_dump(neighbor_list *list) {
-  int mib[6] = {CTL_NET, PF_ROUTE, 0, AF_INET, NET_RT_FLAGS, RTF_LLINFO};
-
-  // The table can grow between sizing and reading, so retry with slack.
-  char *raw = NULL;
-  size_t raw_len = 0;
-  for (int attempt = 0; attempt < 3; attempt++) {
-    size_t needed = 0;
-    if (sysctl(mib, 6, NULL, &needed, NULL, 0) < 0) {
-      free(raw);
-      return -1;
-    }
-    raw_len = needed + needed / 2 + sizeof(struct rt_msghdr);
-    free(raw);
-    raw = (char *)malloc(raw_len);
-    if (!raw) return -1;
-    if (sysctl(mib, 6, raw, &raw_len, NULL, 0) == 0) break;
-    if (errno != ENOMEM || attempt == 2) {
-      free(raw);
-      return -1;
-    }
-  }
+  unsigned char *dump = NULL;
+  size_t dump_len = 0;
+  if (dump_routes_with(RTF_LLINFO, &dump, &dump_len) != 0) return -1;
 
   int result = 0;
-  for (char *next = raw; next < raw + raw_len;) {
+  for (char *next = (char *)dump; next < (char *)dump + dump_len;) {
     struct rt_msghdr *rtm = (struct rt_msghdr *)next;
     if (rtm->rtm_msglen == 0) break;
     next += rtm->rtm_msglen;
@@ -255,7 +209,7 @@ static int macos_dump(neighbor_list *list) {
       break;
     }
   }
-  free(raw);
+  free_dump(dump);
   return result;
 }
 #endif

@@ -77,6 +77,39 @@ pub fn dumpNeighbors(allocator: std.mem.Allocator) ?[]Neighbor {
     };
 }
 
+/// A default route: its router and its interface (see routes.h).
+pub const DefaultRoute = c.ns_default_route;
+
+/// Windows: the default routes, in `buf` (see routes.h).
+pub fn listDefaultRoutes(buf: []DefaultRoute) []DefaultRoute {
+    return buf[0..c.list_default_routes(buf.ptr, buf.len)];
+}
+
+/// Linux and macOS: the routing table as the kernel lays it out (see
+/// routes.h). Null when it cannot be read; RouteDump.deinit frees it.
+pub fn dumpRoutes() ?RouteDump {
+    var raw: [*c]u8 = null;
+    var len: usize = 0;
+    if (c.dump_routes(&raw, &len) != 0 or raw == null) return null;
+    return .{ .bytes = raw[0..len] };
+}
+
+pub const RouteDump = struct {
+    bytes: []u8,
+
+    pub fn deinit(self: RouteDump) void {
+        c.free_dump(self.bytes.ptr);
+    }
+};
+
+/// The index of the interface a packet to `ip` would leave through now,
+/// or null when none would or the system does not say. Sends nothing.
+pub fn interfaceTo(ip: [4]u8) ?u32 {
+    var index: c_uint = 0;
+    if (c.interface_to(&ip, &index) != 0) return null;
+    return index;
+}
+
 /// The reverse DNS (PTR) name of `ip`, in `buf`, or null when it has
 /// none (see resolve_ptr in resolver.h).
 pub fn resolvePtr(ip: [4]u8, buf: []u8) ?[]const u8 {

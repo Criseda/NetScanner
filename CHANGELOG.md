@@ -10,6 +10,17 @@
   which use HTTPS. Other ports do not have the field. It comes from the
   port table: no extra probe, and no extra time. The table in the binary
   grows by 6 KB.
+- `ns -s --resolve --json` recognises your router: a host that a default
+  route of this computer leads to has the kind `router`
+  (`host_detail.kind`), where most routers had none. With several
+  networks or a VPN, the best default route of each interface counts,
+  but only on the interface the scan reaches its router through: a
+  device that happens to have the address of another network's router is
+  not taken for one. Nothing is sent or waited for, and the routing
+  table is read without special rights (netlink on Linux, the IP Helper
+  API on Windows, `sysctl` and a routing socket on macOS). A route alone
+  never lists a host: the router has to be found like any other. When
+  the table cannot be read, kinds are as before.
 
 ## v2.0.0
 
