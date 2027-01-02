@@ -38,7 +38,19 @@ public sealed partial class DevicePortScanViewModel : ScanViewModelBase
                 SetTarget(null);
             }
         };
+
+        // A newer result, from the Port scan page.
+        ScanHistoryService.Shared.HistoryUpdated += ip =>
+        {
+            if (!IsScanning && target?.IpAddress == ip)
+            {
+                SetTarget(null);
+            }
+        };
     }
+
+    /// <summary>Set by the page: whether the list has a saved result for the device of this scan.</summary>
+    public Func<bool>? IsResultListed { get; set; }
 
     /// <summary>The open ports found so far.</summary>
     public ObservableCollection<PortResult> Ports => portView.View;
@@ -48,11 +60,14 @@ public sealed partial class DevicePortScanViewModel : ScanViewModelBase
 
     /// <summary>
     /// Whether there is more to show of the device than its saved result: a
-    /// running scan, or one that was cancelled or failed. By address, as a
-    /// discovery scan makes new rows.
+    /// running scan, or one that was cancelled or failed. A discovery scan
+    /// makes new rows, so it goes by what is known of the device.
     /// </summary>
     public bool IsFor(HostResult? host) => target is not null && host is not null &&
-        host.IpAddress == target.IpAddress && host.IsMissing == target.IsMissing;
+        (host == target ||
+            (host.IpAddress == target.IpAddress &&
+            !ScanHistoryService.AreDifferent(host.MacAddress, target.MacAddress) &&
+            !(host.FoundIn is { } there && target.FoundIn is { } here && !there.IsSameNetworkAs(here))));
 
     public bool IsScanningFor(HostResult? host) => IsScanning && IsFor(host);
 
@@ -142,8 +157,9 @@ public sealed partial class DevicePortScanViewModel : ScanViewModelBase
             SetStatusQuietly($"Scan failed: {NoticeText}"); // That it failed was just said.
         }
 
-        // Kept with the device, which shows it from here on.
-        SetTarget(isKept ? null : host);
+        // Kept with the device, which shows it from here on. Not if the address
+        // is another device's by now, or on another network.
+        SetTarget(isKept && IsResultListed?.Invoke() != false ? null : host);
     }
 
     private string FoundText => portView.Source.Count switch
