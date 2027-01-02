@@ -29,7 +29,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
     private ScanOutcome? lastScan;
 
     /// <summary>Above this many hosts the UI asks for confirmation.</summary>
-    public const long LargeScanConfirmThreshold = 4096;
+    public const long LargeScanConfirmThreshold = NetworkValidation.LargeScanHosts;
 
     /// <summary>Above this the engine would spawn an unreasonable number of probes.</summary>
     public const long MaxScanHostsAllowed = 65534; // /16 usable
@@ -59,13 +59,18 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
 
         ScanHistoryService.Shared.HistoryCleared += () =>
         {
+            mayRecord = false; // What a running scan has found goes as well.
             UpdateSuggestions(string.Empty);
             foreach (HostResult host in Hosts)
             {
                 host.OpenPorts = null;
             }
 
-            if (IsShowingSaved)
+            if (IsShowingSaved && IsScanning)
+            {
+                KeepOnlyFound();
+            }
+            else if (IsShowingSaved)
             {
                 HideSavedScan();
                 StatusText = IdleStatus();
@@ -95,6 +100,58 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         host.IsThisPc = networks.IsThisPc(host.IpAddress);
         ShowSavedPorts(host);
         hostView.Add(host);
+        OnPropertyChanged(nameof(HostCount));
+        OnPropertyChanged(nameof(HostCountTitle));
+    }
+
+    /// <summary>The addresses that the running scan has found, or the last one did.</summary>
+    private readonly HashSet<string> foundIps = new();
+
+    private string FoundCountText => foundIps.Count == 1 ? "1 host" : $"{foundIps.Count:N0} hosts";
+
+    /// <summary>Adds a host that the running scan found, or brings its saved row up to date.</summary>
+    private void OnHostFound(HostResult found)
+    {
+        if (!foundIps.Add(found.IpAddress))
+        {
+            return;
+        }
+
+        if (hostsByIp.TryGetValue(found.IpAddress, out HostResult? saved))
+        {
+            saved.FoundAgain(found);
+            saved.IsThisPc = networks.IsThisPc(saved.IpAddress);
+            hostView.Update(saved);
+        }
+        else
+        {
+            AddHost(found);
+        }
+    }
+
+    /// <summary>
+    /// Turns the saved list into that of the new scan, row by row, so that
+    /// the selection and the scroll position stay.
+    /// </summary>
+    private void KeepOnlyFound()
+    {
+        foreach (HostResult host in Hosts.ToList())
+        {
+            if (!foundIps.Contains(host.IpAddress))
+            {
+                hostsByIp.Remove(host.IpAddress);
+                hostView.Remove(host);
+            }
+            else if (host.IsSaved)
+            {
+                // Not identified this time, so it can be another device.
+                host.ApplyDetail(new HostDetail(host.IpAddress, null, null, null, null));
+                ShowSavedPorts(host);
+                hostView.Update(host);
+            }
+        }
+
+        EndSavedScan();
         OnPropertyChanged(nameof(HostCount));
         OnPropertyChanged(nameof(HostCountTitle));
     }
@@ -437,17 +494,34 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
     /// </summary>
     private void ShowSavedScan()
     {
-        if (IsScanning || lastScan is not null)
+        if (IsScanning || (lastScan is not null && scanAtLaunch is null))
         {
             return;
         }
 
         // A subnet that the user is typing is not asking for its results.
-        string? subnet = Subnet == offeredSubnet ? Subnet : shownScan?.Subnet;
+        string? subnet = Subnet == offeredSubnet ? Subnet : shownScan?.Subnet ?? scanAtLaunch?.Subnet;
         networks = NetworkSnapshot.Read();
-        SavedScan? saved = NetworkValidation.FirstHost(subnet) is { } first
-            ? SavedScans.Shared.Get(networks.PlaceOf(first).Network, subnet!)
-            : null;
+        string? network = NetworkOf(subnet);
+
+        // The user has not asked for the scan at launch, so its results also
+        // go when the computer leaves the network.
+        if (lastScan is not null)
+        {
+            // Not when that only cannot be told: Windows forgets the router's MAC address at times.
+            if ((network is null ? LocalNetwork.IsAttached(scanAtLaunch!.Subnet, localSubnets) : network == scanAtLaunch?.Network) &&
+                NetworkValidation.NormalizeCidr(subnet) == scanAtLaunch?.Subnet)
+            {
+                return;
+            }
+
+            lastScan = null;
+            scanAtLaunch = null;
+            ClearHosts();
+            StatusText = IdleStatus();
+        }
+
+        SavedScan? saved = subnet is null ? null : SavedScans.Shared.Get(network, subnet);
         if (IsShowingSaved && saved?.Network == shownScan?.Network && saved?.Subnet == shownScan?.Subnet)
         {
             return;
@@ -465,6 +539,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         }
 
         shownScan = saved;
+        savedNote = "Press Scan to look again.";
         IsShowingSaved = true;
         foreach (HostResult host in saved.ToHosts())
         {
@@ -482,18 +557,52 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         ageTimer.Start();
     }
 
-    private void HideSavedScan()
+    /// <summary>The network that a scan of the subnet would be on; null when it cannot be recognised.</summary>
+    private string? NetworkOf(string? subnet) =>
+        NetworkValidation.FirstHost(subnet) is { } first ? networks.PlaceOf(first).Network : null;
+
+    private void EndSavedScan()
     {
         ageTimer?.Stop();
         shownScan = null;
         IsShowingSaved = false;
+    }
+
+    private void HideSavedScan()
+    {
+        EndSavedScan();
         ClearHosts();
     }
 
+    /// <summary>
+    /// Scans the network again when the app opens on it, if its last devices
+    /// are on screen. Scanning any other unasked, such as that of a café, is
+    /// not ours to decide.
+    /// </summary>
+    private async Task RescanAtLaunchAsync()
+    {
+        if (IsShowingSaved && CanScan && Subnet == offeredSubnet &&
+            AppSettings.GetBool(AppSettings.DiscoveryRescanAtLaunch, true) &&
+            LocalNetwork.MayRescan(Subnet, localSubnets))
+        {
+            // The computer can have moved since the list was shown.
+            networks = NetworkSnapshot.Read();
+            if (NetworkOf(Subnet) == shownScan?.Network)
+            {
+                scanAtLaunch = shownScan;
+                await ScanAsync(Subnet.Trim());
+            }
+        }
+    }
+
+    /// <summary>What the scan at launch brought up to date, until the user scans.</summary>
+    private SavedScan? scanAtLaunch;
+
     private string savedStatus = string.Empty;
+    private string savedNote = string.Empty;
 
     private string SavedStatus() => savedStatus =
-        $"{shownScan!.Subnet} as scanned {Age.Text(DateTime.Now - shownScan.ScannedAt)}. Press Scan to look again.";
+        $"{shownScan!.Subnet} as scanned {Age.Text(DateTime.Now - shownScan.ScannedAt)}. {savedNote}";
 
     private void RefreshAge()
     {
@@ -535,6 +644,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         ShowSavedScan();
 
         EngineVersion = await ProbeEngineAsync() ?? "missing";
+        await RescanAtLaunchAsync();
     }
 
     /// <summary>The networks as last looked at, to match saved port results to hosts.</summary>
@@ -596,22 +706,42 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         }
 
         networks = NetworkSnapshot.Read();
-        lastScan = null;
         offeredSubnet = null;
+        scanAtLaunch = null;
         AppSettings.SetString(AppSettings.DiscoverySubnet, target);
         AppSettings.SetBool(AppSettings.DiscoverySubnetAttached, LocalNetwork.IsAttached(target, localSubnets));
         AppSettings.PushRecent(AppSettings.DiscoveryRecent, target);
         UpdateSuggestions(string.Empty);
+        await ScanAsync(target);
+    }
 
+    /// <summary>False once the history was cleared during the scan.</summary>
+    private bool mayRecord;
+
+    private async Task ScanAsync(string target)
+    {
+        lastScan = null;
+        mayRecord = true;
+        foundIps.Clear();
         var options = new SubnetScanOptions(UsePingFallback, IdentifyDevices);
-        string firstHost = NetworkValidation.FirstHost(target)!;
-        string? network = networks.PlaceOf(firstHost).Network;
-        using var route = new RouteWatch(firstHost);
+        string? network = NetworkOf(target);
+        using var route = new RouteWatch(NetworkValidation.FirstHost(target)!);
+
+        // What was found while the computer changed networks can be from either.
+        bool HasMoved()
+        {
+            networks = NetworkSnapshot.Read();
+            return route.HasChanged || (network is not null && network != NetworkOf(target));
+        }
+
+        // A saved list of the same range stays until the new one is complete.
+        bool updatesSaved = IsShowingSaved && network == shownScan?.Network &&
+            NetworkValidation.NormalizeCidr(target) == shownScan?.Subnet;
 
         // Created here on the UI thread: callbacks arrive on the UI thread.
         var hostProgress = Callbacks.Create<HostResult>(host =>
         {
-            AddHost(host);
+            OnHostFound(host);
             RefreshProgress();
         });
         var detailProgress = Callbacks.Create<HostDetail>(detail =>
@@ -620,12 +750,19 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
             {
                 host.ApplyDetail(detail);
                 ShowSavedPorts(host); // The MAC address may be another device's.
+                hostView.Update(host);
             }
         });
 
         bool isComplete = false;
         lastScan = await RunScanAsync(
-            HideSavedScan,
+            () =>
+            {
+                if (!updatesSaved)
+                {
+                    HideSavedScan();
+                }
+            },
             elapsed => ScanningStatus(target, elapsed),
             async (token, stopwatch) =>
             {
@@ -634,24 +771,57 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
                     Callbacks.Create<ScanProgress>(ReportScanProgress));
 
                 isComplete = result.Summary is not null; // Not if the engine stopped halfway.
+                if (IsShowingSaved && (!isComplete || HasMoved()))
+                {
+                    savedNote = isComplete
+                        ? "The computer changed networks during the new scan."
+                        : "The new scan did not finish.";
+                    StatusText = SavedStatus();
+                    return;
+                }
+
+                if (IsShowingSaved)
+                {
+                    KeepOnlyFound();
+                }
+
                 string total = FormatElapsed(stopwatch.Elapsed);
                 StatusText = result.Hosts.Count == 0
                     ? $"No hosts found on {target} ({total})."
                     : $"{HostCountTitle} found on {target} in {total}.";
             },
-            elapsed => CurrentProgress is { } at
-                ? $"Cancelled after {FormatElapsed(elapsed)}, {PhaseName(at.Phase)} at {at.Text} — {HostCountTitle} found."
-                : $"Cancelled after {FormatElapsed(elapsed)} — {HostCountTitle} found.");
+            elapsed =>
+            {
+                if (IsShowingSaved)
+                {
+                    savedNote = "The new scan was cancelled.";
+                    return SavedStatus();
+                }
+
+                return CurrentProgress is { } at
+                    ? $"Cancelled after {FormatElapsed(elapsed)}, {PhaseName(at.Phase)} at {at.Text} — {FoundCountText} found."
+                    : $"Cancelled after {FormatElapsed(elapsed)} — {FoundCountText} found.";
+            });
+
+        if (IsShowingSaved)
+        {
+            if (lastScan == ScanOutcome.Failed)
+            {
+                savedNote = "The new scan failed.";
+                SetStatusQuietly(SavedStatus()); // "Scan failed." was just said.
+            }
+
+            // As before the scan, also if the computer changed networks meanwhile.
+            lastScan = null;
+            ShowSavedScan();
+        }
 
         // The sweep may have been the first to reach the router.
         RefreshHistoryForHosts();
 
-        // Not when the computer changed networks meanwhile: the devices could
-        // be from either.
-        string? networkNow = networks.PlaceOf(firstHost).Network;
-        if (isComplete && !route.HasChanged && (network is null || network == networkNow))
+        if (isComplete && mayRecord && lastScan is not null && !HasMoved())
         {
-            SavedScans.Shared.Record(networkNow, target, Hosts);
+            SavedScans.Shared.Record(NetworkOf(target), target, Hosts);
         }
 
         // Names arrive after the sweep; filter and "Sort by name" need them.
@@ -668,10 +838,10 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         string time = FormatElapsed(elapsed);
         return CurrentProgress?.Phase switch
         {
-            ScanProgress.ArpPhase => $"Checking quiet hosts • {ProgressStatusPart(false)} • {time} • {HostCountTitle} found…",
-            ScanProgress.IdentifyPhase => $"Identifying devices • {ProgressStatusPart(false)} • {time} • {HostCountTitle} found…",
-            null => $"Scanning {target} • {time} • {HostCountTitle} found…",
-            _ => $"Scanning {target} • {ProgressStatusPart(false)} • {time} • {HostCountTitle} found…",
+            ScanProgress.ArpPhase => $"Checking quiet hosts • {ProgressStatusPart(false)} • {time} • {FoundCountText} found…",
+            ScanProgress.IdentifyPhase => $"Identifying devices • {ProgressStatusPart(false)} • {time} • {FoundCountText} found…",
+            null => $"Scanning {target} • {time} • {FoundCountText} found…",
+            _ => $"Scanning {target} • {ProgressStatusPart(false)} • {time} • {FoundCountText} found…",
         };
     }
 

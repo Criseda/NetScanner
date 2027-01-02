@@ -16,8 +16,15 @@ namespace NetScannerDesktop.Models;
 public sealed partial class HostResult : ObservableObject
 {
     public string IpAddress { get; }
-    public string Source { get; }
-    public DateTime FoundAt { get; }
+
+    // These two change when a new scan finds a saved device again.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AllDetailsText))]
+    private string source;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FoundAtShort), nameof(FoundAtText), nameof(AllDetailsText))]
+    private DateTime foundAt;
 
     /// <summary>For the table: the time, or the day when that was not today.</summary>
     public string FoundAtShort => FoundAt.ToString(IsFromToday ? "T" : "d");
@@ -27,8 +34,11 @@ public sealed partial class HostResult : ObservableObject
     /// <summary>A device from an earlier launch can be days old.</summary>
     private bool IsFromToday => FoundAt.Date == DateTime.Today;
 
-    /// <summary>From an earlier launch. Another device can have the address by now.</summary>
-    public bool IsSaved { get; init; }
+    /// <summary>
+    /// What is known of the device is from an earlier launch. Another one can
+    /// have the address by now, also when it answers.
+    /// </summary>
+    public bool IsSaved { get; set; }
 
     /// <summary>The MAC address that the address has now, as far as the scan on screen says.</summary>
     public string? CurrentMacAddress => IsSaved ? null : MacAddress;
@@ -56,8 +66,10 @@ public sealed partial class HostResult : ObservableObject
     [NotifyPropertyChangedFor(nameof(KindGlyph), nameof(KindLabel), nameof(NameWithoutHostname), nameof(ShowKindIcon), nameof(ShowUnknownIcon), nameof(KnownKind), nameof(DetailsTitle), nameof(AllDetailsText))]
     private string? kind;
 
-    /// <summary>One of this computer's own addresses.</summary>
-    public bool IsThisPc { get; set; }
+    /// <summary>One of this computer's own addresses. Those can change between two scans.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(KindGlyph), nameof(KindLabel), nameof(NameWithoutHostname), nameof(ShowKindIcon), nameof(ShowUnknownIcon), nameof(KnownKind), nameof(DetailsTitle), nameof(AllDetailsText))]
+    private bool isThisPc;
 
     public bool IsKindKnown => IsThisPc || !string.IsNullOrEmpty(Kind);
 
@@ -201,12 +213,20 @@ public sealed partial class HostResult : ObservableObject
     public HostResult(string ipAddress, string source, DateTime foundAt)
     {
         IpAddress = ipAddress;
-        Source = source;
-        FoundAt = foundAt;
+        this.source = source;
+        this.foundAt = foundAt;
+    }
+
+    /// <summary>A new scan got an answer from the address. Who it is comes later.</summary>
+    public void FoundAgain(HostResult found)
+    {
+        Source = found.Source;
+        FoundAt = found.FoundAt;
     }
 
     public void ApplyDetail(HostDetail detail)
     {
+        IsSaved = false;
         Hostname = detail.Hostname;
         MacAddress = detail.MacAddress;
         Vendor = detail.Vendor;

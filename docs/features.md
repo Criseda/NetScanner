@@ -55,6 +55,7 @@ yet tried it on a real machine of that kind. "–" means it does not apply.
 | Copy as text, CSV export | – | ✓ | ✓ |
 | The same CSV columns from both apps (`protocol/export`) | – | To do | ✓ |
 | The last devices of a network shown at launch | – | To do | ✓ |
+| Scan at launch on a network scanned before | – | To do | ✓ |
 | Port results kept between launches | – | To do | ✓ |
 | Port results shown only on their own network, for the same device | – | To do | ✓ |
 | Recently used subnets and hosts | – | To do | ✓ |

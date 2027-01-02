@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Linq;
 
 namespace NetScannerDesktop.Services;
 
@@ -11,7 +12,8 @@ namespace NetScannerDesktop.Services;
 /// so the bound ListView sees one insert per result. The previous approach
 /// rebuilt and re-assigned the whole list on every hit, which lost
 /// selection and scroll position and made large scans quadratic. Only
-/// filter or sort changes rebuild (<see cref="Refresh"/>).
+/// filter or sort changes rebuild (<see cref="Refresh"/>), and only when
+/// that changes what is listed.
 /// </para>
 /// </summary>
 public sealed class FilteredSortedView<T>
@@ -38,6 +40,37 @@ public sealed class FilteredSortedView<T>
         {
             View.Insert(InsertionIndex(item), item);
         }
+    }
+
+    /// <summary>
+    /// After something changed in the item that the filter or the order looks
+    /// at, such as its name: moves that one row, and only if it has to.
+    /// </summary>
+    public void Update(T item)
+    {
+        int at = View.IndexOf(item);
+        if (at >= 0)
+        {
+            if (filter(item) &&
+                (at == 0 || comparer.Compare(View[at - 1], item) <= 0) &&
+                (at == View.Count - 1 || comparer.Compare(item, View[at + 1]) <= 0))
+            {
+                return;
+            }
+
+            View.RemoveAt(at);
+        }
+
+        if (filter(item))
+        {
+            View.Insert(InsertionIndex(item), item);
+        }
+    }
+
+    public void Remove(T item)
+    {
+        source.Remove(item);
+        View.Remove(item);
     }
 
     public void Clear()
@@ -85,6 +118,11 @@ public sealed class FilteredSortedView<T>
             int c = comparer.Compare(a.Item, b.Item);
             return c != 0 ? c : a.Order.CompareTo(b.Order);
         });
+
+        if (View.SequenceEqual(indexed.Select(i => i.Item)))
+        {
+            return; // The list would forget where it was for nothing.
+        }
 
         View.Clear();
         foreach ((T item, _) in indexed)

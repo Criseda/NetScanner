@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- The app scans by itself when it opens on a network that you have scanned
+  before. The saved devices stay on screen and are updated one by one, and
+  they stay if you cancel the scan or it fails. It never does this on a new
+  network, on one that the computer is not on, or with more than 4,096
+  hosts. "Scan when the app opens" in Settings turns it off.
+- While a scan runs, a device moves to its place in the list as soon as its
+  name is known, and the list no longer jumps to the top at the end.
 - The app opens with the devices that the last scan of this network found,
   marked as saved and with their age. They are kept on this PC only, for 90
   days, and only shown on the network they were found on, which the app
@@ -21,7 +28,7 @@
 - The message in an empty list is in the middle of a small window, and no
   longer cut off.
 - Settings has a button that opens the page with the releases of this app.
-  The app still contacts nothing by itself. The Microsoft Store version
+  The app does not look for new versions by itself. The Microsoft Store version
   does not have the button, since the Store updates it.
 
 ## 2.0.2

@@ -30,6 +30,11 @@ public sealed partial class SettingsViewModel : ObservableObject
     private double defaultTimeoutMs = ReadTimeout();
 
     [ObservableProperty]
+    private bool rescanAtLaunch = AppSettings.GetBool(AppSettings.DiscoveryRescanAtLaunch, true);
+
+    partial void OnRescanAtLaunchChanged(bool value) => AppSettings.SetBool(AppSettings.DiscoveryRescanAtLaunch, value);
+
+    [ObservableProperty]
     private string portRangeError = string.Empty;
 
     [ObservableProperty]

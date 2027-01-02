@@ -471,7 +471,7 @@
                                                     Glyph="{x:Bind KindGlyph, Mode=OneWay}"
                                                     FontSize="16"
                                                     HorizontalAlignment="Left"
-                                                    Visibility="{x:Bind IsThisPc}"
+                                                    Visibility="{x:Bind IsThisPc, Mode=OneWay}"
                                                     ToolTipService.ToolTip="{x:Bind KindLabel, Mode=OneWay}"
                                                     Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
                                                 <FontIcon
@@ -515,7 +515,7 @@
                                                     Style="{StaticResource TableCellSecondaryTextStyle}" />
                                                 <Border Grid.Column="5" Style="{StaticResource ChipBorderStyle}">
                                                     <TextBlock
-                                                        Text="{x:Bind Source}"
+                                                        Text="{x:Bind Source, Mode=OneWay}"
                                                         Style="{StaticResource CaptionTextBlockStyle}"
                                                         Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                                 </Border>
@@ -526,7 +526,7 @@
                                                     Style="{StaticResource TableCellSecondaryTextStyle}" />
                                                 <TextBlock
                                                     Grid.Column="7"
-                                                    Text="{x:Bind FoundAtShort}"
+                                                    Text="{x:Bind FoundAtShort, Mode=OneWay}"
                                                     Style="{StaticResource TableCellSecondaryTextStyle}" />
                                                 <HyperlinkButton
                                                     Grid.Column="8"

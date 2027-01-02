@@ -203,6 +203,14 @@ public static class LocalNetwork
     internal static bool IsAttached(string cidr, IEnumerable<LocalSubnet> networks) =>
         NetworkValidation.TryParseCidr(cidr, out _) && networks.Any(s => NetworkKey(s.Cidr) == NetworkKey(cidr));
 
+    /// <summary>
+    /// Whether the app may scan a subnet again without being asked: only one
+    /// that this computer is on now, and none that the user would have to
+    /// confirm. That it was scanned before is up to the caller.
+    /// </summary>
+    internal static bool MayRescan(string cidr, IEnumerable<LocalSubnet> networks) =>
+        IsAttached(cidr, networks) && NetworkValidation.CountUsableHosts(cidr.Trim()) <= NetworkValidation.LargeScanHosts;
+
     /// <summary>Network address and prefix length, for comparing and sorting.</summary>
     private static (uint Network, int Prefix) NetworkKey(string cidr)
     {

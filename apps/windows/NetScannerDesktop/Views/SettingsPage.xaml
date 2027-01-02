@@ -43,6 +43,14 @@
                     </ComboBox>
                 </toolkit:SettingsCard>
 
+                <TextBlock Text="Discovery" Style="{StaticResource SettingsSectionHeaderStyle}" />
+                <toolkit:SettingsCard Header="Scan when the app opens" Description="Only on a network you have scanned before. Its saved devices stay on screen until the scan is done.">
+                    <toolkit:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE72C;" />
+                    </toolkit:SettingsCard.HeaderIcon>
+                    <ToggleSwitch IsOn="{x:Bind ViewModel.RescanAtLaunch, Mode=TwoWay}" AutomationProperties.Name="Scan when the app opens" />
+                </toolkit:SettingsCard>
+
                 <TextBlock Text="Port scan" Style="{StaticResource SettingsSectionHeaderStyle}" />
                 <toolkit:SettingsCard Header="Default port range" Description="Used when you pick a host you haven't scanned before.">
                     <toolkit:SettingsCard.HeaderIcon>
