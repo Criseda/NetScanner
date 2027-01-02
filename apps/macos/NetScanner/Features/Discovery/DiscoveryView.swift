@@ -19,7 +19,8 @@ struct DiscoveryView: View {
             .toolbar { toolbar }
             .inspector(isPresented: $inspector.isShown) {
                 HostInspector(
-                    hosts: model.selectedHosts, isThisMac: app.isThisMac, inspector: inspector,
+                    hosts: model.selectedHosts, networkSummary: { app.networkSummary },
+                    isThisMac: app.isThisMac, inspector: inspector,
                     canScanPorts: app.canScanDevicePorts, scanPorts: { app.scanPorts(of: $0) },
                     openInPortScan: app.openInPortScan)
                     .inspectorColumnWidth(min: 260, ideal: 300, max: 420)

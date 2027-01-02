@@ -107,6 +107,15 @@ final class DiscoveryModel {
 
     func host(_ ip: IPv4) -> DiscoveredHost? { list.hosts[ip] }
 
+    /// What is known of the listed scan and its network, or else of the
+    /// subnet in the form. Nil without a valid one.
+    func summary(on networks: NetworkSnapshot) -> NetworkSummary? {
+        NetworkSummary(
+            subnet: try? validatedSubnet.get(), scan: list.listedScan,
+            devices: list.counts(ownAddresses: ownAddresses), hasLeft: !isOnItsNetwork(networks),
+            connection: networks.connection(to:))
+    }
+
     /// Rows of the table for the clipboard, with this Mac called that.
     func rowsText(of hosts: [DiscoveredHost], notSeen: [DiscoveredHost] = []) -> String {
         ResultExport.tabSeparated(hosts, notSeen: notSeen, ownAddresses: ownAddresses)
@@ -148,11 +157,16 @@ final class DiscoveryModel {
     /// Run whenever the Mac may have joined or left a network, and at the
     /// end of a scan.
     func networksChanged(to networks: NetworkSnapshot) {
-        // Whether the scan was completed, was stopped or failed: devices of
-        // another network must not stay in a saved list.
+        // The scan was stopped or failed, or the Mac moved while it updated
+        // a saved list: devices of another network must not stay in that.
         if !activity.isRunning, let watch = scanWatch {
             scanWatch = nil
-            if watch.stayed() == nil {
+            list.endScanEarly()
+            if let place = watch.stayed() {
+                // The scan may have been the first to reach the router, by
+                // which the network is recognised.
+                self.place = place
+            } else {
                 list.discardScan()
                 selection.formIntersection(list.hosts.keys)
                 refreshVisibleHosts()
@@ -207,7 +221,7 @@ final class DiscoveryModel {
         let updatesSaved = list.savedScan.map {
             $0.network == watch.start.network && $0.subnet == subnet.normalized.description
         }
-        list.startScan(updating: updatesSaved ?? false)
+        list.startScan(of: subnet, updating: updatesSaved ?? false)
         place = watch.start
         scanWatch = watch
         if list.hosts.isEmpty { selection = [] }
@@ -231,7 +245,7 @@ final class DiscoveryModel {
         let place = watch.stayed()
         if list.savedScan != nil, place == nil { return }  // See `networksChanged`.
         scanWatch = nil
-        list.finishScan()
+        list.finishScan(identified: options.identifyDevices)
         selection.formIntersection(list.hosts.keys)
         if let place {
             self.place = place
@@ -239,7 +253,7 @@ final class DiscoveryModel {
                 list.show(
                     savedScans.record(
                         Array(list.hosts.values), of: options.subnet, on: place.network,
-                        usedPing: options.method == .ping))
+                        usedPing: options.method == .ping, identified: options.identifyDevices))
             }
         }
         refreshVisibleHosts()
@@ -286,13 +300,13 @@ final class DiscoveryModel {
     /// saved either. False when they are still on the disk.
     func clearHistory() -> Bool {
         mayRecord = false
-        if activity.isRunning {
-            if list.savedScan != nil { list.finishScan() }
-        } else if list.savedScan != nil {
+        if list.savedScan == nil {
+            list.show(nil as ScanChanges?)
+        } else if activity.isRunning {
+            list.forgetSavedScan()
+        } else {
             list.show(nil as SavedScan?)
             activity.reset()
-        } else {
-            list.show(nil as ScanChanges?)
         }
         refreshVisibleHosts()
         return savedScans.clear()

@@ -98,6 +98,12 @@
 - The Port Scan screen says which host its results are of.
 - "Open in Port Scan", in the inspector and in the menu of a device, is
   for other ports and everything known about each.
+- While no device is selected, the inspector shows a summary of the network:
+  how many devices there are, how many are new or unidentified, when the last
+  scan was, and the name of the network, the address of this Mac, the router
+  and the address range. What is not known is left out, such as what is new
+  after the first scan of a network, or the router of a range that this Mac
+  is not on.
 - View ▸ Show Inspector (⌥⌘I), and the app remembers whether the inspector
   was open.
 - "Copy Diagnostics" next to the versions in Settings, and where a scan

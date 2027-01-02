@@ -18,15 +18,19 @@ public enum DeviceName {
 
     /// `kindLabel` is for a device without a known manufacturer.
     public static func withoutHostname(vendor: String?, kindLabel: String) -> String {
-        let vendor = vendor?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        // "Private" is what the register says when the manufacturer is
-        // not disclosed.
-        if vendor.isEmpty || vendor.lowercased() == "private" { return kindLabel }
+        guard let vendor, isManufacturer(vendor) else { return kindLabel }
 
-        let name = shortened(vendor)
+        let name = shortened(vendor.trimmingCharacters(in: .whitespacesAndNewlines))
         // Huawei's devices are made by "Huawei Device Co., Ltd.".
         return name.lowercased().hasSuffix(" device")
             ? name : String(localized: "\(name) device", bundle: .module)
+    }
+
+    /// Whether `vendor` names one. "Private" is what the register says when
+    /// the manufacturer is not disclosed.
+    static func isManufacturer(_ vendor: String?) -> Bool {
+        let name = vendor?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
+        return !name.isEmpty && name != "private"
     }
 
     /// "Salcomp (Shenzhen) CO., LTD." as "Salcomp".

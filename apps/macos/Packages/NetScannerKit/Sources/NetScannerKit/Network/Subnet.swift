@@ -57,6 +57,11 @@ public struct Subnet: Hashable, Sendable {
     public func contains(_ ip: IPv4) -> Bool {
         ip.rawValue & mask == networkAddress.rawValue
     }
+
+    /// Whether all of `other` is in this network.
+    func contains(_ other: Subnet) -> Bool {
+        prefixLength <= other.prefixLength && contains(other.networkAddress)
+    }
 }
 
 extension Subnet: CustomStringConvertible {
