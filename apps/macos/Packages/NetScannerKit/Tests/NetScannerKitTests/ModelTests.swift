@@ -111,7 +111,10 @@ struct WebPageTests {
 
     private func device(_ openPorts: [OpenPort], scanned: PortRange) -> DiscoveredHost {
         var host = DiscoveredHost(ip: IPv4(10, 0, 0, 1), source: .tcp)
-        host.apply(PortScanResult(openPorts: openPorts, scannedPorts: scanned))
+        host.apply(
+            PortRecord(
+                ip: host.ip, place: HostPlace(network: nil, macAddress: nil, route: nil), scannedAt: .now,
+                openPorts: openPorts, scannedPorts: scanned))
         return host
     }
 
@@ -264,12 +267,26 @@ struct ExportTests {
         ]
         #expect(
             ResultExport.tabSeparated(hosts) == """
-                Name\tIP Address\tManufacturer\tMAC Address\tFound Via\tOpen Ports\tFound At\tKind
-                gateway\t10.0.0.1\tExample Networks\t00:50:56:a1:b2:c3\tSSDP\t4, 80 HTTP\t\(time)\tRouter
-                \t10.0.0.2\t\t\tARP\tNone open\t\(time)\t
-                \t10.0.0.3\t\t\tTCP\t\t\(time)\t
+                Name\tIP Address\tManufacturer\tMAC Address\tFound Via\tOpen Ports\tFound At\tKind\tStatus
+                gateway\t10.0.0.1\tExample Networks\t00:50:56:a1:b2:c3\tSSDP\t4, 80 HTTP\t\(time)\tRouter\t
+                \t10.0.0.2\t\t\tARP\tNone open\t\(time)\t\t
+                \t10.0.0.3\t\t\tTCP\t\t\(time)\t\t
 
                 """)
+    }
+
+    /// Those not seen come last and are never "new", nor this Mac, whose
+    /// address one of them can have had.
+    @Test func saysWhatTheScanChangedInCopiedRows() {
+        var new = DiscoveredHost(ip: IPv4(10, 0, 0, 1), source: .arp, kind: .phone)
+        new.firstSeen = .now
+        var away = DiscoveredHost(ip: IPv4(10, 0, 0, 2), source: .arp, kind: .computer)
+        away.firstSeen = .now
+        let known = DiscoveredHost(ip: IPv4(10, 0, 0, 3), source: .arp, kind: .computer)
+        let rows = ResultExport.tabSeparated([new, known], notSeen: [away], ownAddresses: [away.ip])
+            .split(separator: "\n")
+            .map { $0.split(separator: "\t", omittingEmptySubsequences: false).suffix(2).joined(separator: "|") }
+        #expect(rows == ["Kind|Status", "Phone|New", "Computer|", "Computer|Not seen in this scan"])
     }
 
     /// The kind of this Mac is the one on screen in copied rows, and the
@@ -278,7 +295,8 @@ struct ExportTests {
         let mac = DiscoveredHost(ip: IPv4(10, 0, 0, 4), source: .arp, kind: .computer)
         let other = DiscoveredHost(ip: IPv4(10, 0, 0, 5), source: .arp, kind: .computer)
         let kinds = ResultExport.tabSeparated([mac, other], ownAddresses: [mac.ip])
-            .split(separator: "\n").dropFirst().map { $0.split(separator: "\t").last }
+            .split(separator: "\n").dropFirst()
+            .map { $0.split(separator: "\t", omittingEmptySubsequences: false)[7] }
         #expect(kinds == ["This Mac", "Computer"])
         #expect(ResultExport.csv([mac]).contains(",computer,"))
     }

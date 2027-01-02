@@ -102,7 +102,13 @@
     "Network" : {
 
     },
+    "New" : {
+
+    },
     "None open" : {
+
+    },
+    "Not seen in this scan" : {
 
     },
     "Open Ports" : {
@@ -126,10 +132,19 @@
     "Remote access" : {
 
     },
+    "Scanned: %@" : {
+
+    },
+    "Scanned: %@, %@" : {
+
+    },
     "Service" : {
 
     },
     "Smart home" : {
+
+    },
+    "Status" : {
 
     },
     "Sweeping" : {

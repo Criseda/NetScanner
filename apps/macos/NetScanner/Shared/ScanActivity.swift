@@ -78,6 +78,11 @@ final class ScanActivity {
         task = nil
     }
 
+    /// As before any scan, once the results are gone from the screen.
+    func reset() {
+        if !isRunning { state = .idle }
+    }
+
     /// Shows the latest event, unless the tracker finds it stale.
     private func apply(_ progress: ScanProgress) {
         guard isRunning, tracker.update(progress, at: .now) else { return }

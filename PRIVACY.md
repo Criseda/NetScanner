@@ -9,14 +9,15 @@ developer.
 
 ## What stays on your device
 
-The apps save their settings on your device. The Windows app also saves
-the networks and devices you scanned recently, the devices it saw on each
-network, with their names and when it saw them, and the open ports it
-found, so that you can see them again. With these it saves the MAC
-addresses of the devices and of your router, to show them only on the
-network they belong to, and it forgets them after 90 days. To delete
-these, choose **Settings > Clear history**. The last network and device you entered
-stay filled in until you change them. Results leave the app only when you copy or
+The apps save their settings on your device, and the devices they saw on
+each network, with their names, open ports and when they saw them, so that
+you can see them again. With these they save the MAC addresses of the devices and of
+your router, to show them only on the network they belong to, and they
+forget them after 90 days. The apps also list the devices whose ports you
+scanned recently, and the Windows app the networks as well. To delete all of
+these, choose **Settings > Clear history** (**Clear History** on a Mac).
+The last network you entered stays filled in until you change it, and on
+Windows the last device as well. Results leave the app only when you copy or
 export them.
 
 ## What a scan sends
@@ -26,9 +27,9 @@ connection attempts, pings and questions such as "what is your name?",
 and shows you what they answer. A device can see that your computer
 contacted it.
 
-The Windows app also scans when it opens on a network that you have
+The apps also scan when they open on a network that you have
 scanned before. Settings has a switch for that, **Scan when the app
-opens**. It never scans another network without being asked.
+opens**. They never scan another network without being asked.
 
 To find a device's name, NetScanner may also ask the DNS server your
 computer uses, which is often your router or your internet provider.
@@ -48,4 +49,4 @@ every earlier version. Ask questions in
 [an issue](https://github.com/Criseda/NetScanner/issues). Issues are
 public, so leave out anything private.
 
-Last changed: 1 January 2027
+Last changed: 2 January 2027

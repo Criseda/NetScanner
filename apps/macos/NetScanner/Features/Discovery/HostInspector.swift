@@ -52,7 +52,7 @@ private struct HostDetails: View {
                 row("MAC Address", host.macAddress)
                 row("Found Via", host.source.label)
                 LabeledContent("Found At") {
-                    Text(host.foundAt, format: .dateTime.hour().minute().second())
+                    Text(host.foundAt.momentText())
                 }
             }
 
@@ -65,6 +65,8 @@ private struct HostDetails: View {
                     ForEach(ports) { port in
                         PortRow(port: port, host: host.ip)
                     }
+                    row("Scanned Ports", host.scannedPorts?.description)
+                    row("Scanned At", host.portsScannedAt?.momentText())
                     Button("Scan Again", systemImage: "arrow.clockwise") { scanPorts(host.ip) }
                 } else {
                     Text("Not scanned yet.")

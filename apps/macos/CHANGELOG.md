@@ -13,11 +13,13 @@
   a script can read either. **A script that reads the old files needs a
   change:** the names are now `ip_address`, `hostname` and so on, whatever
   the language of the Mac, and the address comes first. New are
-  when a device was found (`found_at`), its kind, and in a list of ports the
-  address of the device they belong to. `status` is there, but still empty.
-- Copied rows of devices also say when each was found and what kind of
-  device it is ("This Mac" for this one), and "None open" after a port scan
-  that found nothing.
+  when a device was found (`found_at`), its kind, whether it is `new` or was
+  `not_seen` in the last scan (`status`), and in a list of ports the
+  address of the device they belong to. Devices that were not seen are in the
+  file too, after the others.
+- Copied rows of devices also say when each was found, what kind of device it
+  is ("This Mac" for this one), and its status, and "None open" after a port
+  scan that found nothing.
 - A device's name that starts with a `"` also gets a `'` in front in copied
   rows. A spreadsheet took it as the start of a quoted cell, which could
   hide a formula or swallow the cells after it. An accent right after such a
@@ -56,6 +58,33 @@
 - The same words as in the Windows app: a scan finds "devices", and looks
   at "addresses". "No Devices Found" also says to check the subnet and to
   try ICMP Ping.
+- The app opens with the devices that the last scan of this network found,
+  with the time of that scan. They are kept on this Mac only, for 90 days,
+  and only shown on the network they were found on, which the app recognises
+  by its router. A new scan of the same network updates them one by one, and
+  they stay if you stop the scan or it fails. "Clear History" in Settings
+  deletes them, with the saved ports and the recent hosts.
+- Port results are kept between launches, for 90 days. They are only shown
+  on the network they were found on and for the same device: an address can
+  be another device on another network. On a network that the app cannot
+  recognise, they last until the Mac changes networks or the app closes.
+  The inspector says which ports were scanned and when, and the time a
+  device was found has its date when that was not today.
+- A subnet that was this Mac's own network when you scanned it is no longer
+  offered once the Mac has left that network: the one it is on now is. The
+  field also follows the Mac to another network while the app is open, until
+  you change or scan what it holds. A subnet that you typed and scanned
+  stays.
+- The app scans by itself when it opens on a network that you have scanned
+  before. It never does this on a new network, on one that the Mac is not
+  on, or with more than 4,096 addresses. "Scan When the App Opens" in
+  Settings turns it off.
+- After a scan, devices that were not on this network before are marked as
+  New, for a day. Those known from earlier scans that did not answer are
+  below the list, as not seen in this scan, with the time they were last
+  seen, for up to 90 days. That does not say that they are gone: a quiet
+  device can miss a scan. Nothing is new at an address that was never
+  scanned before.
 
 ## 2.0.0
 

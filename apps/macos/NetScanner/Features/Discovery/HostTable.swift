@@ -27,6 +27,7 @@ struct HostTable: View {
                         Text(host.nameWithoutHostname(isThisMac: isThisMac(host.ip)))
                             .foregroundStyle(.secondary)
                     }
+                    if host.isNew { NewDeviceBadge() }
                 }
             }
             .width(min: 120, ideal: 180)
@@ -58,7 +59,7 @@ struct HostTable: View {
 
             TableColumn("Open Ports", sortUsing: HostComparator(.openPorts)) { host in
                 OptionalText(host.openPorts?.summary())
-                    .help(host.openPorts.map { $0.map(\.shortText).joined(separator: ", ") } ?? "")
+                    .help(portsHelp(for: host))
             }
             .width(min: 100, ideal: 180)
             .customizationID("ports")
@@ -74,6 +75,12 @@ struct HostTable: View {
         .onCopyCommand {
             [NSItemProvider(object: model.rowsText(of: model.selectedHosts) as NSString)]
         }
+    }
+
+    /// Every open port, and which ports were scanned and when.
+    private func portsHelp(for host: DiscoveredHost) -> String {
+        let ports = host.openPorts?.map(\.shortText).joined(separator: ", ") ?? ""
+        return [ports, host.portScanNote() ?? ""].filter { !$0.isEmpty }.joined(separator: "\n")
     }
 
     @ViewBuilder
@@ -94,7 +101,7 @@ struct HostTable: View {
         }
         if !hosts.isEmpty {
             Button(hosts.count == 1 ? "Copy Row" : "Copy \(hosts.count) Rows") {
-                model.copyRows(of: hosts)
+                SystemActions.copy(model.rowsText(of: hosts))
             }
         }
     }
@@ -116,6 +123,17 @@ struct OpenInBrowserItem: View {
                 }
             }
         }
+    }
+}
+
+/// On a device that showed up on its network within the last day.
+struct NewDeviceBadge: View {
+    var body: some View {
+        Text("New")
+            .font(.caption)
+            .padding(.horizontal, 6)
+            .background(TintShapeStyle().opacity(0.2), in: .capsule)
+            .help("Not on this network in earlier scans")
     }
 }
 

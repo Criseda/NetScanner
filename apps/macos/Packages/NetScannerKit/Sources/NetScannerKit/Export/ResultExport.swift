@@ -20,10 +20,35 @@ public enum ResultExport {
             String(localized: "Open Ports", bundle: .module),
             String(localized: "Found At", bundle: .module),
             String(localized: "Kind", bundle: .module),
+            String(localized: "Status", bundle: .module),
         ]
     }
 
-    private static func row(_ host: DiscoveredHost, isThisMac: Bool) -> [String] {
+    /// What the last scan says about a device, compared with earlier ones.
+    /// One that it did not see is not new, however late it first showed up.
+    private enum Status: String {
+        /// As in the files of the Windows app.
+        case new, notSeen = "not_seen"
+
+        var label: String {
+            switch self {
+            case .new: String(localized: "New", bundle: .module)
+            case .notSeen: String(localized: "Not seen in this scan", bundle: .module)
+            }
+        }
+    }
+
+    /// Those not seen come last, as on screen.
+    private static func withStatus(
+        _ hosts: some Sequence<DiscoveredHost>, notSeen: [DiscoveredHost]
+    ) -> [(host: DiscoveredHost, status: Status?)] {
+        var rows: [(host: DiscoveredHost, status: Status?)] = []
+        for host in hosts { rows.append((host, host.isNew ? .new : nil)) }
+        for host in notSeen { rows.append((host, .notSeen)) }
+        return rows
+    }
+
+    private static func row(_ host: DiscoveredHost, isThisMac: Bool, status: Status?) -> [String] {
         [
             host.hostname ?? "", host.ip.description, host.vendor ?? "", host.macAddress ?? "",
             host.source.label,
@@ -32,21 +57,23 @@ public enum ResultExport {
             // With the day, as rows may be pasted and read much later.
             host.foundAt.formatted(date: .numeric, time: .standard),
             isThisMac || host.kind != nil ? host.kindLabel(isThisMac: isThisMac) : "",
+            status?.label ?? "",
         ]
     }
 
-    public static func csv(_ hosts: some Sequence<DiscoveredHost>) -> String {
+    /// `notSeen` are devices of earlier scans that the last one did not see.
+    /// Their time is when they last were.
+    public static func csv(_ hosts: some Sequence<DiscoveredHost>, notSeen: [DiscoveredHost] = []) -> String {
         csv(
             headers: [
                 "ip_address", "hostname", "mac_address", "vendor", "source", "found_at", "ports", "kind", "status",
             ],
-            rows: hosts.map { host in
+            rows: withStatus(hosts, notSeen: notSeen).map { host, status in
                 [
                     host.ip.description, host.hostname ?? "", host.macAddress ?? "", host.vendor ?? "",
                     host.source.label, localTimestamp(host.foundAt), portList(host.openPorts ?? []),
                     host.kind?.engineValue ?? "",
-                    // Whether a device is new or was not seen: this app does not know yet.
-                    "",
+                    status?.rawValue ?? "",
                 ]
             })
     }
@@ -64,10 +91,14 @@ public enum ResultExport {
     /// and still reads fine in a note. `ownAddresses` are those of this Mac,
     /// whose kind is "This Mac" as on screen. A file has the engine's kind.
     public static func tabSeparated(
-        _ hosts: some Sequence<DiscoveredHost>, ownAddresses: Set<IPv4> = []
+        _ hosts: some Sequence<DiscoveredHost>, notSeen: [DiscoveredHost] = [], ownAddresses: Set<IPv4> = []
     ) -> String {
         tabSeparated(
-            headers: hostHeaders, rows: hosts.map { row($0, isThisMac: ownAddresses.contains($0.ip)) })
+            headers: hostHeaders,
+            rows: withStatus(hosts, notSeen: notSeen).map { host, status in
+                // Another device had the address if it was not seen.
+                row(host, isThisMac: status != .notSeen && ownAddresses.contains(host.ip), status: status)
+            })
     }
 
     // MARK: Ports
