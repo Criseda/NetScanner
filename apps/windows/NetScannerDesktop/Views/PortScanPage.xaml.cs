@@ -206,11 +206,11 @@ public sealed partial class PortScanPage : Page, IResponsivePage
         }
     }
 
-    private void OpenPortHttps_Click(object sender, RoutedEventArgs e)
+    private void OpenOtherScheme_Click(object sender, RoutedEventArgs e)
     {
-        if (PortFromTag(sender) is int port)
+        if (PortResultFromTag(sender) is { OtherWebScheme: { } scheme } port)
         {
-            PageHelpers.OpenInBrowser($"https://{Host}:{port}");
+            PageHelpers.OpenInBrowser($"{scheme}://{Host}:{port.Port}");
         }
     }
 

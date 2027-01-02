@@ -1,5 +1,10 @@
 import Foundation
 
+/// How a browser opens the web page of a port. The engine says which.
+public enum WebScheme: String, Hashable, Sendable {
+    case http, https
+}
+
 /// One open TCP port, named from the engine's embedded port table.
 public struct OpenPort: Identifiable, Hashable, Sendable {
     public let port: UInt16
@@ -10,18 +15,21 @@ public struct OpenPort: Identifiable, Hashable, Sendable {
     public let iana: String?
     public let description: String?
     public let category: PortCategory?
+    /// Set by the engine for a port known to serve a web page.
+    public let web: WebScheme?
 
     public var id: UInt16 { port }
 
     public init(
         port: UInt16, service: String? = nil, iana: String? = nil,
-        description: String? = nil, category: PortCategory? = nil
+        description: String? = nil, category: PortCategory? = nil, web: WebScheme? = nil
     ) {
         self.port = port
         self.service = service
         self.iana = iana
         self.description = description
         self.category = category
+        self.web = web
     }
 
     /// The description, unless it only repeats a name already shown
@@ -34,18 +42,31 @@ public struct OpenPort: Identifiable, Hashable, Sendable {
         return repeatsName ? nil : description
     }
 
-    /// Whether "Open in Browser" makes sense.
-    public var isWeb: Bool { category == .web }
+    /// Whether "Open in Browser" makes sense. The engine says so; the
+    /// category stands in for a scheme this app does not know.
+    public var isWeb: Bool { web != nil || category == .web }
 
-    /// HTTPS when the names say so, HTTP otherwise.
+    /// The engine's scheme. Without one it is HTTPS when the names say so,
+    /// and HTTP otherwise.
     public var webScheme: String {
+        if let web { return web.rawValue }
         let names = [service, iana].compactMap { $0?.lowercased() }
-        let secure = port == 443 || port == 8443 || names.contains { $0.contains("https") }
-        return secure ? "https" : "http"
+        return names.contains { $0.contains("https") } ? "https" : "http"
     }
 
-    public func webURL(host: IPv4) -> URL? {
-        URL(string: "\(webScheme)://\(host):\(port)")
+    /// The scheme that the menu of a port offers as well. The engine gives
+    /// the usual one, but most of these services can be set up with the
+    /// other, such as Webmin without TLS behind a proxy. Nil on 80 and 443,
+    /// which stand for HTTP and HTTPS themselves.
+    public var otherWebScheme: WebScheme? {
+        guard isWeb, port != 80, port != 443 else { return nil }
+        return webScheme == "https" ? .http : .https
+    }
+
+    /// The address of the web page, with the usual scheme unless another is
+    /// given.
+    public func webURL(host: IPv4, scheme: WebScheme? = nil) -> URL? {
+        URL(string: "\(scheme?.rawValue ?? webScheme)://\(host):\(port)")
     }
 
     /// "22 SSH", for one-line summaries.

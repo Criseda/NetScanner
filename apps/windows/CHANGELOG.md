@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- "Open in browser" and double-click use HTTPS for Webmin (port 10000) and
+  IIS remote admin (8172), which usually do not open with HTTP. The menu of
+  a port that usually uses HTTPS now offers HTTP as well, for a service set
+  up without it. Only 80 and 443 have no second choice. Which ports have a
+  web page, and whether it is HTTPS, now comes from the engine. Port
+  results saved by an earlier version do not have it: for a few devices,
+  such as Home Assistant and Plex, the command is back after the next scan
+  of their ports.
 - The scan pages have the layout of File Explorer and Task Manager: the
   title and the commands share the first line, the fields of the scan are
   below it, and the results fill the rest of the window, with a status bar

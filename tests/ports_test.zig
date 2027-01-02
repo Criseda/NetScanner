@@ -54,6 +54,20 @@ test "unknown ports return null" {
     try std.testing.expectEqual(@as(?ports.Service, null), ports.lookup(65534));
 }
 
+test "ports with a web page say whether it is HTTP or HTTPS" {
+    const http = [_]u16{ 80, 3000, 5000, 8000, 8080, 8888, 9090 };
+    // Filed under what they are for, not under `web`.
+    const http_elsewhere = [_]u16{ 1880, 8096, 8112, 8123, 8222, 9901, 15672, 32400 };
+    const https = [_]u16{ 443, 5001, 8172, 8443, 9443, 10000 };
+    for (http ++ http_elsewhere) |port| try std.testing.expectEqual(ports.Web.http, ports.lookup(port).?.web);
+    for (https) |port| try std.testing.expectEqual(ports.Web.https, ports.lookup(port).?.web);
+    for (http_elsewhere) |port| try std.testing.expect(!std.mem.eql(u8, "web", ports.lookup(port).?.category.?));
+
+    // Spoken over HTTP or named after it, but nothing to look at; then
+    // ports that are not for the web at all.
+    for ([_]u16{ 3128, 5985, 1, 22, 3389 }) |port| try std.testing.expectEqual(null, ports.lookup(port).?.web);
+}
+
 test "table is sorted, unique, and uses only documented categories" {
     const categories = [_][]const u8{
         "web",      "remote",    "file", "mail",    "dns", "database", "directory", "media",
@@ -75,6 +89,7 @@ test "table is sorted, unique, and uses only documented categories" {
                 std.debug.print("port {d} has undocumented category '{s}'\n", .{ port, c });
                 return error.TestUnexpectedCategory;
             }
+            if (std.mem.eql(u8, c, "web")) try std.testing.expect(s.web != null);
         }
     }
 }

@@ -119,6 +119,20 @@ public class EngineOutputParserTests
         Assert.Equal(new PortResult(40000, HasServiceData: true), ports[2]);
     }
 
+    [Theory]
+    [InlineData(""","web":"https" """, true, "https")]
+    [InlineData(""","web":"http" """, true, "http")]
+    [InlineData("", false, "http")]
+    [InlineData(""","web":null""", false, "http")]
+    [InlineData(""","web":"gopher" """, false, "http")]
+    [InlineData(""","web":1""", false, "http")]
+    public void The_engine_says_which_ports_have_a_web_page(string field, bool isWeb, string scheme)
+    {
+        string line = """{"type":"port","port":10000,"service":"Webmin","iana":"ndmp","description":null,"category":"network" """ + field + "}";
+        PortResult port = Assert.Single(ParseAll(line).OfType<PortFoundEvent>()).Result;
+        Assert.Equal((isWeb, scheme), (port.IsWebPort, port.WebScheme));
+    }
+
     [Fact]
     public void Error_event() =>
         Assert.Equal("Invalid subnet 'x\"y' (use CIDR like 192.168.1.0/24)",

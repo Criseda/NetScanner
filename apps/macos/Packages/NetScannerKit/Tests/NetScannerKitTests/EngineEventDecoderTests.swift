@@ -57,6 +57,21 @@ struct EngineEventDecoderTests {
         #expect(decode(#"{"type":"port","port":65536}"#) == nil)
     }
 
+    @Test func decodesHowToOpenAWebPage() {
+        func web(_ field: String) -> WebScheme? {
+            guard case .portFound(let port) = decode(#"{"type":"port","port":10000\#(field)}"#) else {
+                Issue.record("not read as a port: \(field)")
+                return nil
+            }
+            return port.web
+        }
+        #expect(web(#","web":"https""#) == .https)
+        #expect(web(#","web":"http""#) == .http)
+        #expect(web(#","web":"gopher""#) == nil)
+        #expect(web(#","web":null"#) == nil)
+        #expect(web("") == nil)
+    }
+
     @Test func decodesProgress() {
         #expect(decode(#"{"type":"progress","phase":"sweep","done":120,"total":254}"#) == .progress(ScanProgress(phase: .sweep, done: 120, total: 254)))
         #expect(decode(#"{"type":"progress","phase":"sweep","done":1,"total":0}"#) == nil)

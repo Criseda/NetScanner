@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- `--json` says which open ports are known to serve a web page, and
+  whether a browser should open it with HTTP or HTTPS: `port` events for
+  them have a new field `web` with the value `http` or `https`. That
+  includes ports whose category is not `web`, such as Home Assistant
+  (8123) and Plex (32400), and Webmin (10000) and IIS remote admin (8172),
+  which use HTTPS. Other ports do not have the field. It comes from the
+  port table: no extra probe, and no extra time. The table in the binary
+  grows by 6 KB.
+
 ## v2.0.0
 
 - 2.0.0 is a common starting point with the macOS and Windows apps,

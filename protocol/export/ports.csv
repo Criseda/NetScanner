@@ -1,3 +1,4 @@
 ip_address,port,service,iana_service,category,description
 192.168.1.10,4,,,,
 192.168.1.10,22,SSH,ssh,Remote access,The Secure Shell (SSH) Protocol
+192.168.1.10,443,HTTPS,https,Web,http protocol over TLS/SSL

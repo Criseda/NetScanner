@@ -199,11 +199,12 @@ always last:
   added. Frontends should pick their own words and icons.
 - Port scans stream one `port` event per open port, in the order they
   are found (the ports most often open are tried first), and end with
-  `{"type":"summary","open_ports":[22,3389],"elapsed_ms":512}`, sorted:
+  `{"type":"summary","open_ports":[22,3389,8123],"elapsed_ms":512}`, sorted:
 
   ```text
   {"type":"port","port":22,"service":"SSH","iana":"ssh","description":"The Secure Shell (SSH) Protocol","category":"remote"}
   {"type":"port","port":3389,"service":"RDP","iana":"ms-wbt-server","description":"Remote Desktop Protocol (Windows)","category":"remote"}
+  {"type":"port","port":8123,"service":"Home Assistant","iana":null,"description":"Home Assistant web UI","category":"home","web":"http"}
   ```
 
   `service` is the display name, `iana` the officially registered name
@@ -212,6 +213,13 @@ always last:
   `media`, `printing`, `messaging`, `voip`, `network`, `vpn`, `proxy`
   or `home`. All four are always present and `null` when unknown.
   Frontends should pick their own text for categories.
+
+  `web` is there only for ports known to serve a web page, and says how
+  a browser should open it: `http` or `https`. It does not follow from
+  the category: Home Assistant has a web page, too. It is what usually
+  runs on the port, like the name. `ns` does not ask the port, so the
+  page can still be missing or use the other one. Treat a value you do
+  not know as if the field were not there.
 - `progress` events report how far a scan has got, since results alone
   cannot (closed ports and silent IPs print nothing):
 

@@ -681,16 +681,24 @@ public class WebPageTests
     }
 
     [Theory]
-    [InlineData(80, "HTTP", "web", true, false)]
-    [InlineData(8443, "HTTPS alt", "web", true, false)]
-    [InlineData(10000, "Webmin / NDMP", "web", true, true)]
-    [InlineData(8123, "Home Assistant", "home", true, true)]
-    [InlineData(22, "SSH", "remote", false, false)]
-    [InlineData(40000, null, null, false, false)]
-    public void A_port_can_be_opened_when_it_is_for_the_web(int port, string? service, string? category, bool web, bool mayUseHttps)
+    [InlineData(80, "HTTP", "web", true, null)]
+    [InlineData(443, "HTTPS", "web", true, null)]
+    [InlineData(8443, "HTTPS alt", "web", true, "http")]
+    [InlineData(10000, "Webmin / NDMP", "web", true, "https")]
+    [InlineData(8123, "Home Assistant", "home", false, null)]
+    [InlineData(22, "SSH", "remote", false, null)]
+    [InlineData(40000, null, null, false, null)]
+    [InlineData(8123, "Home Assistant", "home", true, "https", "http")]
+    [InlineData(10000, "Webmin / NDMP", "web", true, "http", "https")]
+    [InlineData(8172, "IIS remote admin", "web", true, "http", "https")]
+    [InlineData(80, "HTTP", "web", true, null, "http")]
+    [InlineData(443, "HTTPS", "web", true, null, "https")]
+    [InlineData(8080, "HTTP alt", "web", true, "https", "from a later engine")]
+    public void A_port_can_be_opened_when_it_is_for_the_web(int port, string? service, string? category, bool web, string? other, string? fromEngine = null)
     {
-        var result = new PortResult(port, service, Category: category);
-        Assert.Equal((web, mayUseHttps), (result.IsWebPort, result.MayUseHttps));
+        var result = new PortResult(port, service, Category: category, Web: fromEngine);
+        Assert.Equal((web, other), (result.IsWebPort, result.OtherWebScheme));
+        Assert.Equal((other == "http", other == "https"), (result.MayUseHttp, result.MayUseHttps));
     }
 }
 
