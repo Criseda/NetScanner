@@ -34,7 +34,8 @@ pub const Event = union(enum) {
     /// it comes with `--resolve`, which asks for both.
     host_detail: struct { detail: HostDetail, hostname: bool, vendor: bool },
     /// Always carries all four service fields (null when unknown), so
-    /// consumers need no presence checks.
+    /// consumers need no presence checks. `web` is there only for a port
+    /// known to serve a web page.
     port: struct { port: u16, service: ?ports.Service },
     progress: struct { phase: progress.Phase, done: usize, total: usize },
     /// The last event of a scan.
@@ -82,6 +83,7 @@ pub const Event = union(enum) {
                 try out.print(",\"iana\":{s}", .{utils.jsonStringOrNull(&buf, if (e.service) |s| s.iana else null)});
                 try out.print(",\"description\":{s}", .{utils.jsonStringOrNull(&buf, if (e.service) |s| s.description else null)});
                 try out.print(",\"category\":{s}", .{utils.jsonStringOrNull(&buf, if (e.service) |s| s.category else null)});
+                if (e.service) |s| if (s.web) |web| try out.print(",\"web\":\"{s}\"", .{@tagName(web)});
             },
             .progress => |e| try out.print(",\"phase\":\"{s}\",\"done\":{d},\"total\":{d}", .{
                 @tagName(e.phase), e.done, e.total,

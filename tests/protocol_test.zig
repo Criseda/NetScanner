@@ -21,14 +21,16 @@ const discovery = [_]Event{
     .{ .summary = .{ .found = .{ .hosts = 3 }, .elapsed_ms = 1843 } },
 };
 
-/// Port 4 has no name in the port table, so its fields are all null.
-fn portScan() [5]Event {
+/// Port 4 has no name in the port table, so its fields are all null. Only
+/// port 443 has a web page, and so a `web` field.
+fn portScan() [6]Event {
     return .{
         .{ .port = .{ .port = 22, .service = ports.lookup(22) } },
         .{ .progress = .{ .phase = .ports, .done = 512, .total = 1024 } },
         .{ .port = .{ .port = 4, .service = ports.lookup(4) } },
+        .{ .port = .{ .port = 443, .service = ports.lookup(443) } },
         .{ .progress = .{ .phase = .ports, .done = 1024, .total = 1024 } },
-        .{ .summary = .{ .found = .{ .open_ports = &.{ 4, 22 } }, .elapsed_ms = 512 } },
+        .{ .summary = .{ .found = .{ .open_ports = &.{ 4, 22, 443 } }, .elapsed_ms = 512 } },
     };
 }
 

@@ -32,12 +32,12 @@ Three sources, kept apart on purpose:
 Format layout (little-endian):
 - Header (24 bytes, same layout as oui.bin):
     magic: [4]u8 = "NSPT"
-    version: u32 = 1
+    version: u32 = 2
     entry_count: u32
     table_offset: u32
     strings_offset: u32
     strings_len: u32
-- Table: entry_count * 20 bytes, sorted by port, one record per port
+- Table: entry_count * 21 bytes, sorted by port, one record per port
     port: u16
     rank: u16         1 for the port most often open, 2 for the next,
                       ...; 0 when port_counts.json has no count for it.
@@ -46,6 +46,8 @@ Format layout (little-endian):
     iana: u32         IANA service name
     description: u32  curated description, else IANA's
     category: u32     curated category
+    web: u8           how a browser opens its web page: 1 http, 2 https,
+                      0 when it is not known to have one
   Each u32 is a byte offset into the string pool.
 - Strings: strings_len bytes of length-prefixed UTF-8 (u8 length, then
   the bytes), deduplicated. Offset 0 is the empty string, meaning "none".
@@ -68,8 +70,8 @@ import packed_db
 IANA_CSV_URL = "https://www.iana.org/assignments/service-names-port-numbers/service-names-port-numbers.csv"
 
 MAGIC = b"NSPT"
-VERSION = 1
-RECORD_FORMAT = "<HHIIII"
+VERSION = 2
+RECORD_FORMAT = "<HHIIIIB"
 
 # Coarse groups for frontends (icons, filters, "open in browser").
 # Keep in sync with the category list in docs/README.md.
@@ -77,6 +79,10 @@ CATEGORIES = {
     "web", "remote", "file", "mail", "dns", "database", "directory", "media",
     "printing", "messaging", "voip", "network", "vpn", "proxy", "home",
 }
+
+# The schemes a web page can have, in the order of their numbers in the
+# table. Keep in sync with `Web` in src/core/ports.zig.
+WEB = ("", "http", "https")
 
 # The text table in `ns -p` reserves this many columns for the label.
 MAX_LABEL_LEN = 20
@@ -118,11 +124,12 @@ def parse_iana(content: str):
 
 
 def parse_overlay(path: str, iana):
-    """Return {port: (label, category, iana_name, description)}.
+    """Return {port: (label, category, iana_name, description, web)}.
 
-    Lines are `port | label | category | iana | description`, `#` starts a
-    comment. Any field but port may be blank. Aborts on malformed lines,
-    so a typo fails the build step instead of shipping.
+    Lines are `port | label | category | iana | description | web`, `#`
+    starts a comment. Any field but port may be blank, and the last one
+    left out. Aborts on malformed lines, so a typo fails the build step
+    instead of shipping.
     """
     overlay = {}
     with open(path, "r", encoding="utf-8") as f:
@@ -135,9 +142,11 @@ def parse_overlay(path: str, iana):
                 sys.exit(f"{path}:{lineno}: {msg}")
 
             fields = [x.strip() for x in line.split("|")]
-            if len(fields) != 5:
-                fail(f"expected 5 '|'-separated fields, got {len(fields)}")
-            port_str, label, category, iana_name, description = fields
+            if len(fields) == 5:
+                fields.append("")
+            if len(fields) != 6:
+                fail(f"expected 5 or 6 '|'-separated fields, got {len(fields)}")
+            port_str, label, category, iana_name, description, web = fields
             if not port_str.isdigit() or not 1 <= int(port_str) <= 65535:
                 fail(f"invalid port '{port_str}'")
             port = int(port_str)
@@ -147,25 +156,29 @@ def parse_overlay(path: str, iana):
                 fail(f"label '{label}' is longer than {MAX_LABEL_LEN} characters")
             if category and category not in CATEGORIES:
                 fail(f"unknown category '{category}' (known: {', '.join(sorted(CATEGORIES))})")
+            if web not in WEB:
+                fail(f"unknown web scheme '{web}' (known: http, https)")
+            if category == "web" and not web:
+                web = "http"
             names = [n for n, _ in iana.get(port, [])]
             if iana_name and iana_name not in names:
                 fail(f"'{iana_name}' is not an IANA TCP name for port {port} (IANA has: {', '.join(names) or 'none'})")
             if not label and not names:
                 fail(f"port {port} is not IANA-assigned, so it needs a label")
-            overlay[port] = (label, category, iana_name, description)
+            overlay[port] = (label, category, iana_name, description, web)
     return overlay
 
 
 def merge(iana, overlay):
-    """One (label, iana_name, description, category) tuple per port."""
+    """One (label, iana_name, description, category, web) tuple per port."""
     merged = {}
     for port in sorted(set(iana) | set(overlay)):
-        label, category, pick, curated_description = overlay.get(port, ("", "", "", ""))
+        label, category, pick, curated_description, web = overlay.get(port, ("", "", "", "", ""))
         entries = iana.get(port, [])
         iana_name, iana_description = next(
             (e for e in entries if e[0] == pick), entries[0] if entries else ("", "")
         )
-        merged[port] = (label, iana_name, curated_description or iana_description, category)
+        merged[port] = (label, iana_name, curated_description or iana_description, category, web)
     return merged
 
 
@@ -231,8 +244,8 @@ def pack(merged, ranks) -> bytes:
         return offsets[data]
 
     table = bytearray()
-    for port, fields in merged.items():
-        table.extend(struct.pack(RECORD_FORMAT, port, ranks.get(port, 0), *(intern(f) for f in fields)))
+    for port, (*texts, web) in merged.items():
+        table.extend(struct.pack(RECORD_FORMAT, port, ranks.get(port, 0), *(intern(t) for t in texts), WEB.index(web)))
 
     return packed_db.pack(MAGIC, VERSION, len(merged), table, pool)
 
@@ -252,16 +265,16 @@ def unpack(data: bytes):
     result = {}
     ranks = {}
     for i in range(count):
-        port, rank, *offsets = struct.unpack_from(RECORD_FORMAT, data, table_offset + i * record_size)
-        result[port] = tuple(string(o) for o in offsets)
+        port, rank, *offsets, web = struct.unpack_from(RECORD_FORMAT, data, table_offset + i * record_size)
+        result[port] = (*(string(o) for o in offsets), WEB[web])
         if rank:
             ranks[port] = rank
     return result, ranks
 
 
 def describe(port, fields) -> str:
-    label, iana_name, _, category = fields
-    return f"{port} {label or iana_name}" + (f" [{category}]" if category else "")
+    label, iana_name, _, category, web = fields
+    return f"{port} {label or iana_name}" + (f" [{category}]" if category else "") + (f" ({web})" if web else "")
 
 
 def report_changes(old, new):

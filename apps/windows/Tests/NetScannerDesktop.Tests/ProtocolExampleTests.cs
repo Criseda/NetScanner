@@ -54,11 +54,12 @@ public class ProtocolExampleTests
 
         Assert.DoesNotContain(null, events);
         var found = events.OfType<PortFoundEvent>().Select(e => e.Result).ToList();
-        Assert.Equal([22, 4], found.Select(p => p.Port));
+        Assert.Equal([22, 4, 443], found.Select(p => p.Port));
         Assert.Equal(("SSH", "ssh"), (found[0].Service, found[0].Iana));
+        Assert.Equal([null, null, "https"], found.Select(p => p.Web));
         Assert.Equal([("ports", 512L, 1024L), ("ports", 1024L, 1024L)],
             events.OfType<ProgressEvent>().Select(e => (e.Progress.Phase, e.Progress.Done, e.Progress.Total)));
-        Assert.Equal([4, 22], Assert.IsType<PortSummaryEvent>(events.Last()).OpenPorts);
+        Assert.Equal([4, 22, 443], Assert.IsType<PortSummaryEvent>(events.Last()).OpenPorts);
     }
 
     /// <summary>The files that Export writes, which are to be the same from both apps.</summary>

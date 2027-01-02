@@ -684,12 +684,16 @@ public class WebPageTests
     [InlineData(80, "HTTP", "web", true, false)]
     [InlineData(8443, "HTTPS alt", "web", true, false)]
     [InlineData(10000, "Webmin / NDMP", "web", true, true)]
-    [InlineData(8123, "Home Assistant", "home", true, true)]
+    [InlineData(8123, "Home Assistant", "home", false, false)]
     [InlineData(22, "SSH", "remote", false, false)]
     [InlineData(40000, null, null, false, false)]
-    public void A_port_can_be_opened_when_it_is_for_the_web(int port, string? service, string? category, bool web, bool mayUseHttps)
+    [InlineData(8123, "Home Assistant", "home", true, true, "http")]
+    [InlineData(10000, "Webmin / NDMP", "web", true, false, "https")]
+    [InlineData(80, "HTTP", "web", true, false, "http")]
+    [InlineData(8080, "HTTP alt", "web", true, true, "from a later engine")]
+    public void A_port_can_be_opened_when_it_is_for_the_web(int port, string? service, string? category, bool web, bool mayUseHttps, string? fromEngine = null)
     {
-        var result = new PortResult(port, service, Category: category);
+        var result = new PortResult(port, service, Category: category, Web: fromEngine);
         Assert.Equal((web, mayUseHttps), (result.IsWebPort, result.MayUseHttps));
     }
 }

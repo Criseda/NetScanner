@@ -61,7 +61,7 @@ public static class EngineOutputParser
                     new HostDetailEvent(new HostDetail(ip, Str(root, "hostname"), Str(root, "mac"), Str(root, "vendor"), Str(root, "kind"))),
                 "port" when root.TryGetProperty("port", out JsonElement p) && p.TryGetInt32(out int port) && IsPort(port) =>
                     new PortFoundEvent(new PortResult(port, Str(root, "service"), Str(root, "iana"),
-                        Str(root, "description"), Str(root, "category"), HasServiceData: true)),
+                        Str(root, "description"), Str(root, "category"), HasServiceData: true, Web: Str(root, "web"))),
                 "summary" when root.TryGetProperty("open_ports", out JsonElement ports) =>
                     new PortSummaryEvent(ports.EnumerateArray()
                         .Select(e => e.TryGetInt32(out int n) ? n : 0).Where(IsPort).Distinct().ToList()),

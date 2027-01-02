@@ -51,8 +51,12 @@ struct ProtocolExampleTests {
                         description: "The Secure Shell (SSH) Protocol", category: .remote)),
                 .progress(ScanProgress(phase: .ports, done: 512, total: 1024)),
                 .portFound(OpenPort(port: 4, service: nil, iana: nil, description: nil, category: nil)),
+                .portFound(
+                    OpenPort(
+                        port: 443, service: "HTTPS", iana: "https",
+                        description: "http protocol over TLS/SSL", category: .web, web: .https)),
                 .progress(ScanProgress(phase: .ports, done: 1024, total: 1024)),
-                .portScanFinished(openPorts: [4, 22], elapsed: .milliseconds(512)),
+                .portScanFinished(openPorts: [4, 22, 443], elapsed: .milliseconds(512)),
             ])
     }
 

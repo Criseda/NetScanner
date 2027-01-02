@@ -7,6 +7,10 @@
 const std = @import("std");
 const packed_db = @import("packed_db.zig");
 
+/// How a browser opens a port's web page (`port.web`). The numbers are
+/// those in ports.bin, where 0 stands for no known web page.
+pub const Web = enum(u8) { http = 1, https = 2 };
+
 /// What NetScanner knows about one TCP port.
 pub const Service = struct {
     /// Short display name: the curated label ("RDP"), else the IANA
@@ -20,13 +24,17 @@ pub const Service = struct {
     /// Coarse group for frontends (web, remote, file, ...). Only curated
     /// ports have one.
     category: ?[]const u8,
+    /// Set for ports known to serve a web page. Not the same as the
+    /// category `web`: Plex has one too, but is filed under media. It is
+    /// what usually runs there, not something the scan asked the port.
+    web: ?Web,
 };
 
 /// port u16, rank u16, then label, iana, description and category as
-/// u32 string-pool offsets.
-const RECORD_SIZE = 20;
+/// u32 string-pool offsets, and web as a u8.
+const RECORD_SIZE = 21;
 
-const db = packed_db.open(@embedFile("data/ports.bin"), "NSPT", 1, RECORD_SIZE);
+const db = packed_db.open(@embedFile("data/ports.bin"), "NSPT", 2, RECORD_SIZE);
 
 pub const EMBEDDED_COUNT: usize = db.entry_count;
 
@@ -102,6 +110,7 @@ fn decode(record: []const u8) ?Service {
         .iana = iana,
         .description = poolString(record[12..16]),
         .category = poolString(record[16..20]),
+        .web = std.enums.fromInt(Web, record[20]),
     };
 }
 

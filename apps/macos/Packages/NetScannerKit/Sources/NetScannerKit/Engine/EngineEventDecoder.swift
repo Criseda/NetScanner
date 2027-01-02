@@ -37,6 +37,7 @@ private struct RawEvent: Decodable {
     let iana: String?
     let description: String?
     let category: String?
+    let web: String?
     let phase: String?
     let done: Int?
     let total: Int?
@@ -47,7 +48,7 @@ private struct RawEvent: Decodable {
 
     enum CodingKeys: String, CodingKey {
         case type, id, ip, source, hostname, mac, vendor, kind, first, last, port, service, iana
-        case description, category, phase, done, total, hosts, message
+        case description, category, web, phase, done, total, hosts, message
         case openPorts = "open_ports"
         case elapsedMs = "elapsed_ms"
     }
@@ -76,7 +77,8 @@ private struct RawEvent: Decodable {
             return .portFound(
                 OpenPort(
                     port: port, service: service, iana: iana, description: description,
-                    category: PortCategory(engineValue: category)))
+                    category: PortCategory(engineValue: category),
+                    web: web.flatMap(WebScheme.init(rawValue:))))
 
         case "progress":
             guard let phase, !phase.isEmpty, let done, let total, total > 0 else { return nil }

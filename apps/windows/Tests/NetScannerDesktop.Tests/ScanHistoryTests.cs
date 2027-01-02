@@ -43,6 +43,31 @@ public sealed class ScanHistoryTests : IDisposable
     }
 
     [Fact]
+    public void A_saved_result_knows_its_web_pages()
+    {
+        Launch().Record(Router, At(Home, Mac), "1-1024",
+            [new PortResult(8123, "Home Assistant", Category: "home", Web: "http"), new PortResult(10000, "Webmin / NDMP", Category: "web", Web: "https")]);
+        Assert.True(Launch().TryGet(Router, At(Home, Mac), out HostPortHistory? saved));
+        Assert.Equal(["http://192.168.1.1:8123", "https://192.168.1.1:10000"],
+            saved.OpenPorts.Where(p => p.IsWebPort).Select(p => p.WebAddress(Router)));
+    }
+
+    [Fact]
+    public void A_result_saved_before_the_engine_named_web_pages_still_opens_them()
+    {
+        File.WriteAllText(FilePath, $$"""
+            [{"IpAddress":"{{Router}}","Network":"{{Home}}","ScannedAt":"2026-12-31T10:00:00","PortRange":"1-9000","OpenPorts":[
+              {"Port":22,"Service":"SSH","Iana":"ssh","Description":null,"Category":"remote","HasServiceData":true},
+              {"Port":80,"Service":"HTTP","Iana":"http","Description":null,"Category":"web","HasServiceData":true},
+              {"Port":8443,"Service":"HTTPS alt","Iana":"pcsync-https","Description":null,"Category":"web","HasServiceData":true}]}]
+            """);
+        Assert.True(Launch().TryGet(Router, At(Home, null), out HostPortHistory? saved));
+        Assert.Equal(3, saved.OpenPorts.Count);
+        Assert.Equal(["http://192.168.1.1:80", "https://192.168.1.1:8443"],
+            saved.OpenPorts.Where(p => p.IsWebPort).Select(p => p.WebAddress(Router)));
+    }
+
+    [Fact]
     public void Another_network_with_the_same_subnet_does_not_show_it()
     {
         ScanHistoryService history = Launch();

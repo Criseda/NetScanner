@@ -42,9 +42,17 @@ struct OpenPortTests {
     }
 
     @Test func picksTheWebScheme() {
-        #expect(OpenPort(port: 443, category: .web).webURL(host: IPv4(10, 0, 0, 1))?.absoluteString == "https://10.0.0.1:443")
+        #expect(OpenPort(port: 443, category: .web, web: .https).webURL(host: IPv4(10, 0, 0, 1))?.absoluteString == "https://10.0.0.1:443")
         #expect(OpenPort(port: 8080, service: "HTTP alt", category: .web).webScheme == "http")
         #expect(OpenPort(port: 9443, iana: "tungsten-https", category: .web).webScheme == "https")
+        #expect(OpenPort(port: 10000, service: "Webmin / NDMP", category: .web, web: .https).webScheme == "https")
+    }
+
+    @Test func knowsWhichPortsHaveAWebPage() {
+        #expect(OpenPort(port: 8123, service: "Home Assistant", category: .home, web: .http).isWeb)
+        #expect(OpenPort(port: 8080, category: .web).isWeb)
+        #expect(!OpenPort(port: 22, service: "SSH", category: .remote).isWeb)
+        #expect(!OpenPort(port: 40000).isWeb)
     }
 
     @Test func summarizes() {

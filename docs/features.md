@@ -66,6 +66,7 @@ yet tried it on a real machine of that kind. "–" means it does not apply.
 | Scan Ports starts the scan at once | – | ✓ | ✓ |
 | Open in browser: one HTTP entry before a port scan | – | To do | ✓ |
 | Open in browser: every open web port after one | – | ✓ | ✓ |
+| Which ports have a web page, and if it is HTTPS (`port.web`) | ✓ | Check | Check |
 | Copy as text, CSV export | – | ✓ | ✓ |
 | The same CSV columns from both apps (`protocol/export`) | – | To do | ✓ |
 | The last devices of a network shown at launch | – | To do | ✓ |

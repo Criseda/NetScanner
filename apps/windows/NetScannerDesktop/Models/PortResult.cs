@@ -12,6 +12,9 @@ namespace NetScannerDesktop.Models;
 /// category. The list at the end of a scan has numbers only, and
 /// <see cref="HasServiceData"/> tells the two apart, so an unnamed port
 /// reads "Unknown" only when the engine actually looked.
+/// <para><see cref="Web"/> is how a browser opens the port's web page, "http"
+/// or "https", and null for a port that is not known to have one. This record
+/// is saved, and results from before 2.1 do not have it either.</para>
 /// </summary>
 public sealed record PortResult(
     int Port,
@@ -19,7 +22,8 @@ public sealed record PortResult(
     string? Iana = null,
     string? Description = null,
     string? Category = null,
-    bool HasServiceData = false)
+    bool HasServiceData = false,
+    string? Web = null)
 {
     /// <summary>Service cell text: the name, "Unknown" when the engine knows nothing, blank when only the number is known.</summary>
     public string ServiceText => Service ?? (HasServiceData ? "Unknown" : string.Empty);
@@ -66,29 +70,32 @@ public sealed record PortResult(
     public string ShortText => Service is null ? Port.ToString() : $"{Port} {Service}";
 
     /// <summary>
-    /// Whether "Open in browser" makes sense. The engine files a few services
-    /// with a web page under what they are for, such as media: Node-RED,
-    /// Jellyfin, Deluge, Home Assistant, NATS, Envoy, RabbitMQ and Plex.
+    /// Whether "Open in browser" makes sense. The engine says so; the category
+    /// stands in for it in results that were saved before it did.
     /// </summary>
-    public bool IsWebPort =>
-        Category == "web" || Port is 1880 or 8096 or 8112 or 8123 or 8222 or 9901 or 15672 or 32400;
+    public bool IsWebPort => Web is "http" or "https" || Category == "web";
 
     /// <summary>
-    /// HTTP is only a guess on most ports: Webmin on 10000 uses HTTPS. So the
-    /// menu offers that too, except on 80.
+    /// HTTP is what the port usually uses, but many of these services can be
+    /// set up with HTTPS. So the menu offers that too, except on 80.
     /// </summary>
     public bool MayUseHttps => IsWebPort && WebScheme == "http" && Port != 80;
 
     /// <summary>The Open button for a screen reader, which reads it without its row.</summary>
     public string OpenLabel => $"Open port {Port} in the browser";
 
-    /// <summary>Scheme for "Open in browser": HTTPS when the names say so, HTTP otherwise.</summary>
-    public string WebScheme =>
-        Port is 443 or 8443 ||
-        (Iana?.Contains("https", StringComparison.OrdinalIgnoreCase) ?? false) ||
-        (Service?.Contains("HTTPS", StringComparison.OrdinalIgnoreCase) ?? false)
-            ? "https"
-            : "http";
+    /// <summary>
+    /// Scheme for "Open in browser", from the engine. In a result saved before
+    /// it gave one, the names say whether it is HTTPS. Never any other text:
+    /// this goes into an address that the app opens.
+    /// </summary>
+    public string WebScheme => Web switch
+    {
+        "http" or "https" => Web,
+        _ when (Iana?.Contains("https", StringComparison.OrdinalIgnoreCase) ?? false) ||
+               (Service?.Contains("https", StringComparison.OrdinalIgnoreCase) ?? false) => "https",
+        _ => "http",
+    };
 
     /// <summary>"https://192.168.1.10:8443".</summary>
     public string WebAddress(string host) => $"{WebScheme}://{host}:{Port}";
