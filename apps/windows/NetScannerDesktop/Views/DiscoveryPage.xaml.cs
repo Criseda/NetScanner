@@ -38,13 +38,17 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
         HostsList.AddHandler(PointerPressedEvent, new PointerEventHandler((_, _) => doubleClickedOn = null), handledEventsToo: true);
         HostsList.AddHandler(PointerReleasedEvent, new PointerEventHandler(HostsList_PointerReleased), handledEventsToo: true);
         DetailsPane.ScanPortsRequested += host => OpenPortScan(host, scan: true);
-        ViewModel.VisibleHosts.CollectionChanged += (_, _) =>
+        foreach (HostGroup group in ViewModel.HostGroups)
         {
-            if (selectedIp is not null && HostsList.SelectedItem is null)
+            group.CollectionChanged += (_, _) =>
             {
-                QueueReselect();
-            }
-        };
+                if (selected is not null && HostsList.SelectedItem is null)
+                {
+                    QueueReselect();
+                }
+            };
+        }
+
         ViewModel.ConfirmLargeScanAsync = message => PageHelpers.ConfirmLargeScanAsync(XamlRoot, message);
         ViewModel.SaveFileAsync = PageHelpers.SaveFileAsync;
         PageHelpers.FilterWhileTyping(SubnetBox, ViewModel.UpdateSuggestions);
@@ -59,6 +63,10 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
             if (e.PropertyName == nameof(DiscoveryViewModel.HostCount))
             {
                 UpdateBadge();
+            }
+            else if (e.PropertyName == nameof(DiscoveryViewModel.IsScanning) && selected is not null && HostsList.SelectedItem is null)
+            {
+                QueueReselect();
             }
         };
     }
@@ -101,10 +109,8 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
 
     // Host actions -------------------------------------------------------------
 
-    private HostResult? HostFromTag(object sender) =>
-        (sender as FrameworkElement)?.Tag is string ip
-            ? ViewModel.Hosts.FirstOrDefault(h => h.IpAddress == ip)
-            : null;
+    // Not by address: a device that was not seen can have that of another.
+    private static HostResult? HostFromTag(object sender) => (sender as FrameworkElement)?.Tag as HostResult;
 
     private void HostsList_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
     {
@@ -185,24 +191,25 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
     // Details ------------------------------------------------------------------
 
     /// <summary>
-    /// The address of the selected device. The list forgets its selection
-    /// when it is sorted or filtered and when a scan starts again.
+    /// The selected device. The list forgets its selection when it is sorted
+    /// or filtered and when a scan starts again.
     /// </summary>
-    private string? selectedIp;
+    private HostResult? selected;
     private bool isReselecting;
 
     private void HostsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (HostsList.SelectedItem is HostResult host)
         {
-            selectedIp = host.IpAddress;
+            selected = host;
             DetailsPane.Host = host;
         }
         else if (!isReselecting)
         {
-            // Either the user took the selection away, or the row went.
-            bool isThere = e.RemovedItems.OfType<HostResult>().Any(ViewModel.VisibleHosts.Contains);
-            selectedIp = isThere ? null : selectedIp;
+            // Either the user took the selection away, which takes Ctrl, or the list did.
+            bool isThere = !ViewModel.IsRefilling && PageHelpers.IsDown(Windows.System.VirtualKey.Control) &&
+                e.RemovedItems.OfType<HostResult>().Any(ViewModel.ListedHosts.Contains);
+            selected = isThere ? null : selected;
             QueueReselect();
         }
     }
@@ -220,13 +227,24 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
             isReselecting = false;
             if (HostsList.SelectedItem is null)
             {
-                HostResult? host = selectedIp is null
-                    ? null : ViewModel.VisibleHosts.FirstOrDefault(h => h.IpAddress == selectedIp);
+                HostResult? host = selected is null ? null
+                    : ViewModel.ListedHosts.FirstOrDefault(h => h == selected)
+                        ?? ViewModel.ListedHosts.Where(IsProbablySelected).OrderByDescending(h => h.MacAddress == selected.MacAddress).FirstOrDefault();
                 HostsList.SelectedItem = host;
                 DetailsPane.Host = host;
             }
         });
     }
+
+    /// <summary>
+    /// After a new scan: whether a row is the device that was selected, by its
+    /// address. One that was not seen may have lost that to another device,
+    /// which only shows once the scan has identified it.
+    /// </summary>
+    private bool IsProbablySelected(HostResult row) =>
+        row.IpAddress == selected!.IpAddress &&
+        !ScanHistoryService.AreDifferent(row.MacAddress, selected.MacAddress) &&
+        (!selected.IsMissing || row.HasMacAddress || !ViewModel.IsScanning);
 
     private void ShowDetails(HostResult host)
     {

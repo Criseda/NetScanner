@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -69,11 +70,132 @@ public sealed class SavedScansTests : IDisposable
         Open().Record(Home, Subnet, [Nas(), Nas("192.168.1.11")]);
         Open().Record(Cafe, Subnet, [Nas()]);
         Open().Record(Home, Subnet, [Nas()]);
-        Assert.Single(Open().Get(Home, Subnet)!.Hosts);
+        Assert.Equal(["192.168.1.10"], Open().Get(Home, Subnet)!.Hosts.Where(h => !h.IsMissing).Select(h => h.IpAddress));
+        Assert.Single(Open().Get(Cafe, Subnet)!.Hosts);
+    }
 
+    [Fact]
+    public void Nothing_found_and_nothing_known_is_not_saved()
+    {
         Open().Record(Home, Subnet, []);
         Assert.Null(Open().Get(Home, Subnet));
-        Assert.NotNull(Open().Get(Cafe, Subnet));
+    }
+
+    [Fact]
+    public void Devices_that_were_not_seen_are_kept_until_they_are_old()
+    {
+        var other = new HostResult("192.168.1.20", "TCP", now);
+        Assert.Empty(Open().Record(Home, Subnet, [Nas(), other]));
+
+        now += TimeSpan.FromDays(50);
+        HostResult missing = Assert.Single(Open().Record(Home, Subnet, [new HostResult("192.168.1.20", "TCP", now)]));
+        Assert.Equal(("nas", true, true), (missing.Hostname, missing.IsMissing, missing.IsSaved));
+        Assert.Equal(Nas().FoundAt, missing.FoundAt); // when it was last seen
+
+        // Saved too, and back in the list once it answers.
+        Assert.Equal(missing.FoundAt, Open().Get(Home, Subnet)!.Hosts.Single(h => h.IsMissing).FoundAt);
+        Assert.Empty(Open().Record(Home, Subnet, [Nas(), new HostResult("192.168.1.20", "TCP", now)]));
+
+        // 90 days after it was last seen, although the scan itself is recent.
+        now += TimeSpan.FromDays(41);
+        Assert.Equal(["192.168.1.20"], Open().Get(Home, Subnet)!.Hosts.Select(h => h.IpAddress));
+        Assert.DoesNotContain("nas", File.ReadAllText(FilePath));
+    }
+
+    /// <summary>The app scans whenever it opens, so the mark has to outlive the next scan.</summary>
+    [Fact]
+    public void A_new_device_stays_new_for_a_day()
+    {
+        now = DateTime.Now;
+        Open().Record(Home, Subnet, [Nas()]);
+        Assert.Equal([null], Open().Get(Home, Subnet)!.Hosts.Select(h => h.FirstSeen));
+
+        var phone = new HostResult("192.168.1.30", "ARP", now);
+        Open().Record(Home, Subnet, [Nas(), phone]);
+        Assert.True(phone.IsNew);
+
+        phone = new HostResult("192.168.1.30", "ARP", now);
+        Open().Record(Home, Subnet, [Nas(), phone]);
+        Assert.True(phone.IsNew);
+        Assert.Equal([false, true], Open().Get(Home, Subnet)!.ToHosts().Select(h => h.IsNew));
+
+        phone.FirstSeen = now - DeviceChanges.NewFor;
+        Assert.False(phone.IsNew);
+    }
+
+    /// <summary>The cases in <c>protocol/device-changes.json</c>, which are for both apps.</summary>
+    [Fact]
+    public void Tells_new_and_missing_devices_as_agreed()
+    {
+        using JsonDocument cases = JsonDocument.Parse(File.ReadAllText(Example("device-changes.json")));
+        Assert.NotEqual(0, cases.RootElement.GetArrayLength());
+        foreach (JsonElement c in cases.RootElement.EnumerateArray())
+        {
+            string name = c.GetProperty("case").GetString()!;
+            Open().Clear();
+            foreach (JsonElement earlier in c.GetProperty("earlier_scans").EnumerateArray())
+            {
+                Scan(earlier);
+                now += TimeSpan.FromHours(1);
+            }
+
+            var (found, missing) = Scan(c.GetProperty("scan"));
+            Assert.True(Texts(c, "new").SequenceEqual(found.Where(h => h.FirstSeen == now).Select(h => h.IpAddress)), name);
+            Assert.True(Texts(c, "not_seen").SequenceEqual(missing.Select(h => h.IpAddress)), name);
+        }
+    }
+
+    private (HostResult[] Found, IReadOnlyList<HostResult> Missing) Scan(JsonElement scan)
+    {
+        HostResult[] found = scan.GetProperty("found").EnumerateArray().Select(d =>
+        {
+            var host = new HostResult(d.GetProperty("ip").GetString()!, "TCP", now);
+            host.ApplyDetail(new HostDetail(host.IpAddress, null, d.GetProperty("mac").GetString(), null, null));
+            return host;
+        }).ToArray();
+        return (found, Open().Record(Home, scan.GetProperty("range").GetString()!, found, scan.GetProperty("ping").GetBoolean()));
+    }
+
+    /// <summary>Then there is nothing to compare with, and not everything is new.</summary>
+    [Fact]
+    public void A_range_whose_devices_are_all_forgotten_is_forgotten()
+    {
+        Open().Record(Home, Subnet, [Nas()]);
+        now += TimeSpan.FromDays(60);
+        Assert.Single(Open().Record(Home, Subnet, []));
+        now += TimeSpan.FromDays(35);
+        Assert.Null(Open().Get(Home, Subnet));
+
+        HostResult nas = Nas();
+        Open().Record(Home, Subnet, [nas]);
+        Assert.Null(nas.FirstSeen);
+    }
+
+    [Theory]
+    [InlineData("192.168.1.0/24", "192.168.1.200", true)]
+    [InlineData("192.168.1.0/24", "192.168.2.1", false)]
+    [InlineData("192.168.1.50/32", "192.168.1.50", true)]
+    [InlineData("0.0.0.0/0", "192.168.2.1", true)]
+    public void Knows_what_a_range_covers(string cidr, string ip, bool covers) =>
+        Assert.Equal(covers, NetworkValidation.Contains(cidr, ip));
+
+    private static string[] Texts(JsonElement c, string property) =>
+        c.GetProperty(property).EnumerateArray().Select(t => t.GetString()!).ToArray();
+
+    [Fact]
+    public void Says_what_changed_wherever_a_device_is_written_out()
+    {
+        HostResult isNew = Nas(), missing = Nas(), other = Nas();
+        isNew.FirstSeen = DateTime.Now;
+        missing.IsMissing = true;
+
+        Assert.Equal(["status", "new", "not_seen", ""],
+            HostResult.FormatCsv([isNew, missing, other]).TrimEnd().Split('\n').Select(l => l.TrimEnd('\r').Split(',')[^1]));
+        Assert.Contains("nas, new, ", isNew.ToString());
+        Assert.Contains("nas, not seen in this scan, ", missing.ToString());
+        Assert.Contains("Status: New", isNew.AllDetailsText);
+        Assert.DoesNotContain("Status", other.AllDetailsText);
+        Assert.True(isNew.Matches("new") && !other.Matches("new"));
     }
 
     [Fact]

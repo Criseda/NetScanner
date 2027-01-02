@@ -13,7 +13,7 @@ namespace NetScannerDesktop.Models;
 /// later, after the sweep, when device identification is on. Also tracks
 /// the open ports if this host has been port scanned.
 /// </summary>
-public sealed partial class HostResult : ObservableObject
+public sealed partial class HostResult : ObservableObject, IDevice
 {
     public string IpAddress { get; }
 
@@ -42,6 +42,26 @@ public sealed partial class HostResult : ObservableObject
 
     /// <summary>The MAC address that the address has now, as far as the scan on screen says.</summary>
     public string? CurrentMacAddress => IsSaved ? null : MacAddress;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsNew), nameof(StatusText), nameof(AllDetailsText))]
+    private DateTime? firstSeen;
+
+    public string? EarlierMacAddress { get; set; }
+
+    public bool IsNew => !IsMissing && FirstSeen is { } seen && DateTime.Now - seen < DeviceChanges.NewFor;
+
+    /// <summary>Known from an earlier scan. The last one did not see it, which does not say that it is gone.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsNew), nameof(RowOpacity), nameof(StatusText), nameof(AllDetailsText))]
+    private bool isMissing;
+
+    public double RowOpacity => IsMissing ? 0.6 : 1;
+
+    public string? StatusText => IsMissing ? "Not seen in this scan" : IsNew ? "New" : null;
+
+    /// <summary>For scripts, in the exported file.</summary>
+    private string StatusId => IsMissing ? "not_seen" : IsNew ? "new" : string.Empty;
 
     /// <summary>
     /// Where the host was when it was found. Once the computer is on another
@@ -165,6 +185,7 @@ public sealed partial class HostResult : ObservableObject
         Line("Found via", Source),
         Line("Open ports", PortsSummaryForTable),
         Line("Found at", FoundAtText),
+        Line("Status", StatusText),
     }.Where(line => line is not null));
 
     private static string? Line(string label, string? value) =>
@@ -174,11 +195,11 @@ public sealed partial class HostResult : ObservableObject
     /// "Copy > Everything (as a table)", under the headings of the table.
     /// </summary>
     public static string FormatTable(IEnumerable<HostResult> hosts) => TextTable.Format(
-        ["Name", "IP address", "Manufacturer", "MAC address", "Found via", "Open ports", "Found at", "Kind"],
+        ["Name", "IP address", "Manufacturer", "MAC address", "Found via", "Open ports", "Found at", "Kind", "Status"],
         hosts.Select(h => new[]
         {
             h.Hostname ?? string.Empty, h.IpAddress, h.Vendor ?? string.Empty, h.MacAddress ?? string.Empty,
-            h.Source, h.PortsSummaryForTable, h.FoundAtText, h.IsKindKnown ? h.KindLabel : string.Empty,
+            h.Source, h.PortsSummaryForTable, h.FoundAtText, h.IsKindKnown ? h.KindLabel : string.Empty, h.StatusText ?? string.Empty,
         }));
 
     /// <summary>
@@ -189,9 +210,9 @@ public sealed partial class HostResult : ObservableObject
         hosts.Select(h => new[]
         {
             h.IpAddress, h.Hostname ?? string.Empty, h.MacAddress ?? string.Empty, h.Vendor ?? string.Empty,
-            h.Source, h.FoundAt.ToString("s"), h.PortsDetail, h.Kind ?? string.Empty,
+            h.Source, h.FoundAt.ToString("s"), h.PortsDetail, h.Kind ?? string.Empty, h.StatusId,
         }),
-        ["ip_address", "hostname", "mac_address", "vendor", "source", "found_at", "ports", "kind"]);
+        ["ip_address", "hostname", "mac_address", "vendor", "source", "found_at", "ports", "kind", "status"]);
 
     private string PortsSummaryForTable => OpenPorts is null ? string.Empty : OpenPorts.Count > 0 ? PortsDetail : "None open";
 
@@ -202,6 +223,7 @@ public sealed partial class HostResult : ObservableObject
     public override string ToString() => string.Join(", ", new[]
     {
         Hostname,
+        StatusText?.ToLowerInvariant(),
         IsKindKnown ? KindLabel : null,
         IpAddress,
         Vendor,
@@ -241,5 +263,6 @@ public sealed partial class HostResult : ObservableObject
         (!string.IsNullOrEmpty(Kind) && DeviceKind.LabelFor(Kind).Contains(filter, StringComparison.OrdinalIgnoreCase)) ||
         DetailsLine.Contains(filter, StringComparison.OrdinalIgnoreCase) ||
         (HasNoHostname && NameWithoutHostname.Contains(filter, StringComparison.OrdinalIgnoreCase)) ||
+        (StatusText?.Contains(filter, StringComparison.OrdinalIgnoreCase) ?? false) ||
         PortsDetail.Contains(filter, StringComparison.OrdinalIgnoreCase);
 }

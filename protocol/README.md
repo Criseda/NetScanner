@@ -20,7 +20,8 @@ The apps' Export buttons write the same columns, whichever app is used:
 | `export/hosts.csv` | `discovery.ndjson`, with the ports of `ports.ndjson` known for 192.168.1.10 |
 | `export/ports.csv` | `ports.ndjson` |
 
-`kind` is the id the engine gives. Scripts read these files, so columns
+`kind` is the id the engine gives. `status` is `new`, `not_seen` or empty:
+a device that was not seen is listed with the time it last was. Scripts read these files, so columns
 are only ever added, at the end. The Windows app's tests compare its
 export with them; the macOS app is to follow (#134).
 
@@ -28,6 +29,12 @@ export with them; the macOS app is to follow (#134).
 before. Both apps save results and show them only there, so the rule has
 to be the same. The Windows app's tests read it; the macOS app is to
 follow (#119).
+
+`device-changes.json` has cases of which devices are new after a scan, and
+which were not seen, given the earlier scans of that network in order.
+`ping` is true for a scan with `--ping`.
+Here too the Windows app's tests read it, and the macOS app is to follow
+(#121).
 
 The devices are made up. Never paste a scan of a real network here. The
 protocol itself is described in [docs/README.md](../docs/README.md),

@@ -22,13 +22,14 @@ public sealed class FilteredSortedView<T>
     private Func<T, bool> filter = _ => true;
     private IComparer<T> comparer;
 
-    public FilteredSortedView(IComparer<T> comparer)
+    public FilteredSortedView(IComparer<T> comparer, ObservableCollection<T>? view = null)
     {
         this.comparer = comparer;
+        View = view ?? [];
     }
 
     /// <summary>Bind this to the list control.</summary>
-    public ObservableCollection<T> View { get; } = new();
+    public ObservableCollection<T> View { get; }
 
     /// <summary>All items, including those hidden by the filter.</summary>
     public IReadOnlyList<T> Source => source;

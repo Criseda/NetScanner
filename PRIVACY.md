@@ -10,8 +10,8 @@ developer.
 ## What stays on your device
 
 The apps save their settings on your device. The Windows app also saves
-the networks and devices you scanned recently, the devices that the last
-scan of each network found, with their names, and the open ports it
+the networks and devices you scanned recently, the devices it saw on each
+network, with their names and when it saw them, and the open ports it
 found, so that you can see them again. With these it saves the MAC
 addresses of the devices and of your router, to show them only on the
 network they belong to, and it forgets them after 90 days. To delete

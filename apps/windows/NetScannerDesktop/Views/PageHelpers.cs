@@ -192,7 +192,7 @@ internal static class PageHelpers
     public static T? RowFor<T>(KeyRoutedEventArgs e, ListView list) where T : class =>
         (e.OriginalSource as ListViewItem)?.Content as T ?? list.SelectedItem as T;
 
-    private static bool IsDown(VirtualKey key) =>
+    public static bool IsDown(VirtualKey key) =>
         InputKeyboardSource.GetKeyStateForCurrentThread(key).HasFlag(CoreVirtualKeyStates.Down);
 
     /// <summary>
