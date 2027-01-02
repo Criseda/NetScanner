@@ -80,6 +80,14 @@ private struct RawEvent: Decodable {
                     category: PortCategory(engineValue: category),
                     web: web.flatMap(WebScheme.init(rawValue:))))
 
+        case "off_network":
+            guard let ip = ip.flatMap(IPv4.init) else { return nil }
+            return .offNetwork(ip)
+
+        case "answered":
+            guard let ip = ip.flatMap(IPv4.init) else { return nil }
+            return .answered(ip)
+
         case "progress":
             guard let phase, !phase.isEmpty, let done, let total, total > 0 else { return nil }
             return .progress(

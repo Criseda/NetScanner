@@ -32,6 +32,21 @@ struct DevicePortScanTests {
         #expect(scan.ports == [OpenPort(port: 22, service: "SSH"), OpenPort(port: 80)])
     }
 
+    @Test func hasNoResultFromOutOfReach() {
+        var scan = DevicePortScan(of: nas, at: home)
+        scan.apply([.offNetwork(nas.ip), .portScanFinished(openPorts: [], elapsed: .seconds(1))])
+        #expect(scan.isComplete)
+        #expect(!scan.hasResult)
+    }
+
+    @Test func hasAResultOnceTheDeviceAnswers() {
+        var scan = DevicePortScan(of: nas, at: home)
+        scan.apply([.offNetwork(nas.ip)])
+        scan.apply([.answered(nas.ip), .portScanFinished(openPorts: [], elapsed: .seconds(1))])
+        #expect(!scan.isOffNetwork)
+        #expect(scan.hasResult)
+    }
+
     @Test func belongsToTheSameDeviceAfterAnotherDiscovery() {
         let scan = DevicePortScan(of: nas, at: home)
         #expect(scan.isOf(DiscoveredHost(ip: nas.ip, source: .arp)))

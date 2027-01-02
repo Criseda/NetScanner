@@ -30,6 +30,9 @@ public sealed partial class DevicePortScanViewModel : ScanViewModelBase
     /// <summary>The running scan was given up, and so is what it found.</summary>
     private bool isForgotten;
 
+    /// <summary>The device has answered nothing, and is on no network of this PC.</summary>
+    private bool isOffNetwork;
+
     public DevicePortScanViewModel() : base(new NetScannerService(), defaultSortColumn: "port")
     {
         ScanHistoryService.Shared.HistoryCleared += () =>
@@ -146,12 +149,19 @@ public sealed partial class DevicePortScanViewModel : ScanViewModelBase
         AppSettings.PushRecent(AppSettings.PortRecent, ip);
         target = host;
         isForgotten = false;
+        isOffNetwork = false;
         bool isKept = false;
 
         int clearCount = ScanHistoryService.Shared.ClearCount;
         var portProgress = Callbacks.Create<PortResult>(port =>
         {
             portView.Add(port);
+            RefreshProgress();
+        });
+
+        var offNetwork = Callbacks.Create<bool>(isOff =>
+        {
+            isOffNetwork = isOff;
             RefreshProgress();
         });
 
@@ -163,12 +173,14 @@ public sealed partial class DevicePortScanViewModel : ScanViewModelBase
                 using PlaceWatch place = await PlaceWatch.StartAsync(ip);
                 await Scanner.ScanPortsAsync(
                     ip, start, end, portProgress, Callbacks.Create<string>(AppendLogLine), token, timeout,
-                    Callbacks.Create<ScanProgress>(ReportScanProgress));
+                    Callbacks.Create<ScanProgress>(ReportScanProgress), offNetwork);
 
                 string total = FormatElapsed(stopwatch.Elapsed);
                 HostPlace? stayed = await place.StayedAsync();
-                StatusText = $"{FoundText} on {ip} ({range}, {total}).";
-                if (stayed is { } at)
+                StatusText = isOffNetwork ? OffNetworkText : $"{FoundText} on {ip} ({range}, {total}).";
+
+                // Silence from out of reach says nothing about the device's ports.
+                if (stayed is { } at && !isOffNetwork)
                 {
                     isKept = ScanHistoryService.Shared.Record(ip, at, range, portView.Source, clearCount);
                 }
@@ -185,8 +197,11 @@ public sealed partial class DevicePortScanViewModel : ScanViewModelBase
         SetTarget(isForgotten || (isKept && IsResultListed?.Invoke() != false) ? null : host);
     }
 
+    private const string OffNetworkText = "No answer. This PC is not on the network of this device, which may be out of reach.";
+
     private string FoundText => portView.Source.Count switch
     {
+        0 when isOffNetwork => "No answer so far. This PC is not on the network of this device",
         0 => "No open ports",
         1 => "1 open port",
         int n => $"{n:N0} open ports",

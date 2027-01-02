@@ -37,6 +37,13 @@ pub const Event = union(enum) {
     /// consumers need no presence checks. `web` is there only for a port
     /// known to serve a web page.
     port: struct { port: u16, service: ?ports.Service },
+    /// The host of a port scan has answered nothing so far, and is not on
+    /// a network of this computer (see reach.zig). At most once in a scan,
+    /// which goes on.
+    off_network: struct { ip: [4]u8 },
+    /// Takes an `off_network` back: the host has answered after all. An
+    /// answer is an open port, or a refusal, which no other event tells of.
+    answered: struct { ip: [4]u8 },
     progress: struct { phase: progress.Phase, done: usize, total: usize },
     /// The last event of a scan.
     summary: struct { found: Found, elapsed_ms: i64 },
@@ -85,6 +92,7 @@ pub const Event = union(enum) {
                 try out.print(",\"category\":{s}", .{utils.jsonStringOrNull(&buf, if (e.service) |s| s.category else null)});
                 if (e.service) |s| if (s.web) |web| try out.print(",\"web\":\"{s}\"", .{@tagName(web)});
             },
+            inline .off_network, .answered => |e| try out.print(",\"ip\":\"{s}\"", .{utils.formatIp(&ip_buf, e.ip)}),
             .progress => |e| try out.print(",\"phase\":\"{s}\",\"done\":{d},\"total\":{d}", .{
                 @tagName(e.phase), e.done, e.total,
             }),

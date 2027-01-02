@@ -63,6 +63,16 @@ struct ProtocolExampleTests {
             ])
     }
 
+    @Test func readsAPortScanOfAHostOutOfReach() throws {
+        #expect(
+            try events(in: "off-network") == [
+                .offNetwork(IPv4(10, 20, 30, 40)),
+                .answered(IPv4(10, 20, 30, 40)),
+                .progress(ScanProgress(phase: .ports, done: 1024, total: 1024)),
+                .portScanFinished(openPorts: [], elapsed: .milliseconds(2140)),
+            ])
+    }
+
     /// The Windows app's tests compare its export with the same files.
     @Test func exportsTheSameColumnsAsTheWindowsApp() throws {
         var ports: [OpenPort] = []

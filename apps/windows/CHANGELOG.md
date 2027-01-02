@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- A port scan says early on when the device does not answer and this PC is
+  not on its network, for example because Wi-Fi is off. Before, it ran to
+  the end, and then said that there were no open ports. The scan can be
+  stopped or left to finish. If nothing is found, the page says "No answer",
+  and the result is not saved.
 - Ports to scan in Settings is a choice of the well-known ports, all ports
   or a range of your own. Before, it was only a box for a range.
 - The window no longer stops responding when a scan starts or ends, or the

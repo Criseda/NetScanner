@@ -23,6 +23,12 @@ public sealed record SubnetSummaryEvent(ScanSummary Summary) : EngineEvent;
 
 public sealed record EngineErrorEvent(string Message) : EngineEvent;
 
+/// <summary>
+/// True when the host has answered nothing so far, and is not on a network of
+/// this computer. False when it has answered after that.
+/// </summary>
+public sealed record OffNetworkEvent(string IpAddress, bool IsOffNetwork) : EngineEvent;
+
 /// <summary>How far the current phase has got.</summary>
 public sealed record ProgressEvent(ScanProgress Progress) : EngineEvent;
 
@@ -67,6 +73,8 @@ public static class EngineOutputParser
                         .Select(e => e.TryGetInt32(out int n) ? n : 0).Where(IsPort).Distinct().ToList()),
                 "summary" when root.TryGetProperty("hosts", out JsonElement hosts) && hosts.TryGetInt32(out int count) =>
                     new SubnetSummaryEvent(JsonSummary(root, count)),
+                "off_network" when Str(root, "ip") is { } ip => new OffNetworkEvent(ip, IsOffNetwork: true),
+                "answered" when Str(root, "ip") is { } ip => new OffNetworkEvent(ip, IsOffNetwork: false),
                 "progress" when Str(root, "phase") is { Length: > 0 } phase &&
                                 root.TryGetProperty("done", out JsonElement d) && d.TryGetInt64(out long done) &&
                                 root.TryGetProperty("total", out JsonElement t) && t.TryGetInt64(out long total) &&

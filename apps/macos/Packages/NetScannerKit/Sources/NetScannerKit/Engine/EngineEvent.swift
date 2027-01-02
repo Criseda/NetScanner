@@ -5,6 +5,11 @@ public enum EngineEvent: Hashable, Sendable {
     case hostFound(IPv4, HostSource)
     case hostDetail(HostDetail)
     case portFound(OpenPort)
+    /// The host of a port scan has answered nothing so far, and is not
+    /// on a network of this Mac. The scan goes on.
+    case offNetwork(IPv4)
+    /// Takes an `offNetwork` back: the host has answered after all.
+    case answered(IPv4)
     case progress(ScanProgress)
     /// Closing line of `ns -s`.
     case subnetFinished(hostCount: Int, elapsed: Duration)
