@@ -52,8 +52,8 @@ public sealed partial class HostDetailsPane : UserControl
         LivePorts.Visibility = isShown ? Visibility.Visible : Visibility.Collapsed;
         SavedPorts.Visibility = isShown ? Visibility.Collapsed : Visibility.Visible;
         ScanProgress.Visibility = isRunning ? Visibility.Visible : Visibility.Collapsed;
-        ScanButton.Content = isRunning ? "Cancel" : isShown || Host?.HasScannedPorts == true ? "Scan again" : "Scan ports";
-        ToolTipService.SetToolTip(ScanButton, isRunning ? "Cancel the port scan (Esc)" : null);
+        ScanButton.Content = isRunning ? "Stop" : isShown || Host?.HasScannedPorts == true ? "Scan again" : "Scan ports";
+        ToolTipService.SetToolTip(ScanButton, isRunning ? "Stop the port scan (Esc)" : null);
     }
 
     private void OnHostPropertyChanged(object? sender, PropertyChangedEventArgs e)

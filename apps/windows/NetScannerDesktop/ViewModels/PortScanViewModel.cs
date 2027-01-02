@@ -214,7 +214,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
         : resultTarget is null ? "Ready to scan ports"
         : resultOutcome switch
         {
-            ScanOutcome.Cancelled => "Scan cancelled",
+            ScanOutcome.Cancelled => "Scan stopped",
             ScanOutcome.Failed => "Scan failed",
             _ => "No open ports found",
         };
@@ -346,8 +346,8 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
                 }
             },
             elapsed => CurrentProgress is { } at
-                ? $"Cancelled after {FormatElapsed(elapsed)} at {at.Text} of {range} — {PortCountTitle} found."
-                : $"Cancelled after {FormatElapsed(elapsed)} — {PortCountTitle} found.");
+                ? $"Stopped after {FormatElapsed(elapsed)} at {at.Text} of {range} — {PortCountTitle} found."
+                : $"Stopped after {FormatElapsed(elapsed)} — {PortCountTitle} found.");
 
         NotifyEmptyStateChanged();
     }

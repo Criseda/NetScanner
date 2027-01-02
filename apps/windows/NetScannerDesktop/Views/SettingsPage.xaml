@@ -52,7 +52,7 @@
                 </toolkit:SettingsCard>
 
                 <TextBlock Text="Port scan" Style="{StaticResource SettingsSectionHeaderStyle}" />
-                <toolkit:SettingsCard Header="Default port range" Description="Used when you pick a host you haven't scanned before.">
+                <toolkit:SettingsCard Header="Default port range" Description="Used for a device you haven't scanned before.">
                     <toolkit:SettingsCard.HeaderIcon>
                         <FontIcon Glyph="&#xE839;" />
                     </toolkit:SettingsCard.HeaderIcon>

@@ -74,9 +74,9 @@
             </Grid.RowDefinitions>
 
             <StackPanel Grid.Row="0" Spacing="2">
-                <TextBlock Text="Host discovery" Style="{StaticResource TitleTextBlockStyle}" />
+                <TextBlock Text="Discovery" Style="{StaticResource TitleTextBlockStyle}" />
                 <TextBlock
-                    Text="Find live hosts on your local network. A /24 usually takes a second or two."
+                    Text="Find the devices on your local network. A /24 usually takes a second or two."
                     Style="{StaticResource BodyTextBlockStyle}"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                     TextWrapping="Wrap" />
@@ -85,8 +85,8 @@
             <StackPanel Grid.Row="1" Spacing="8">
                 <InfoBar
                     IsOpen="{x:Bind ViewModel.IsFirstRunTipOpen, Mode=TwoWay}"
-                    Title="Find hosts on your LAN"
-                    Message="Your subnet is pre-filled. Press Scan; results stream in live. Click a column header to sort, right-click a host for more actions."
+                    Title="Find the devices on your network"
+                    Message="Your subnet is pre-filled. Press Scan; results stream in live. Click a column header to sort, right-click a device for more actions."
                     Severity="Informational"
                     Closed="FirstRunTipBar_Closed" />
                 <InfoBar
@@ -206,11 +206,11 @@
                             </StackPanel>
                         </Button>
                         <Button
-                            Content="Cancel"
+                            Content="Stop"
                             Command="{x:Bind ViewModel.CancelCommand}"
                             IsEnabled="{x:Bind ViewModel.IsScanning, Mode=OneWay}"
-                            ToolTipService.ToolTip="Cancel (Esc)"
-                            AutomationProperties.Name="Cancel discovery scan" />
+                            ToolTipService.ToolTip="Stop (Esc)"
+                            AutomationProperties.Name="Stop discovery scan" />
                     </StackPanel>
                 </local:WrapPanel>
             </Border>
@@ -267,8 +267,8 @@
                             MaxWidth="360"
                             HorizontalAlignment="Stretch"
                             VerticalAlignment="Center"
-                            PlaceholderText="Filter hosts (Ctrl+F)"
-                            AutomationProperties.Name="Filter hosts"
+                            PlaceholderText="Search devices (Ctrl+F)"
+                            AutomationProperties.Name="Search devices"
                             Text="{x:Bind ViewModel.FilterText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
                             <!-- Main part copies the IP list; the arrow picks another column or the whole table. -->
@@ -370,7 +370,7 @@
                                         Style="{StaticResource TableHeaderButtonStyle}"
                                         Command="{x:Bind ViewModel.SortByCommand}"
                                         CommandParameter="source"
-                                        ToolTipService.ToolTip="How the host was first seen: TCP probe, mDNS or SSDP reply, the ARP table (quiet on TCP) or ICMP ping"
+                                        ToolTipService.ToolTip="How the device was first seen: TCP probe, mDNS or SSDP reply, the ARP table (quiet on TCP) or ICMP ping"
                                         AutomationProperties.Name="{x:Bind ViewModel.SortLabel('source', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="Found via" />
@@ -382,7 +382,7 @@
                                         Style="{StaticResource TableHeaderButtonStyle}"
                                         Command="{x:Bind ViewModel.SortByCommand}"
                                         CommandParameter="ports"
-                                        ToolTipService.ToolTip="From the last port scan of each host"
+                                        ToolTipService.ToolTip="From the last port scan of each device"
                                         AutomationProperties.Name="{x:Bind ViewModel.SortLabel('ports', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="Open ports" />
@@ -422,7 +422,7 @@
                                 DoubleTapped="HostsList_DoubleTapped"
                                 PreviewKeyDown="HostsList_PreviewKeyDown"
                                 ContextRequested="Rows_ContextRequested"
-                                AutomationProperties.Name="Discovered hosts">
+                                AutomationProperties.Name="Devices">
                                 <ListView.GroupStyle>
                                     <GroupStyle HidesIfEmpty="True">
                                         <GroupStyle.HeaderTemplate>

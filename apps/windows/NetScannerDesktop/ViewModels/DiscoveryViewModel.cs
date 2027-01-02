@@ -135,7 +135,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
 
     public int HostCount => Hosts.Count;
 
-    public string HostCountTitle => HostCount == 1 ? "1 host" : $"{HostCount:N0} hosts";
+    public string HostCountTitle => HostCount == 1 ? "1 device" : $"{HostCount:N0} devices";
 
     private void AddHost(HostResult host)
     {
@@ -154,7 +154,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
     /// <summary>The addresses that the running scan has found, or the last one did.</summary>
     private readonly HashSet<string> foundIps = new();
 
-    private string FoundCountText => foundIps.Count == 1 ? "1 host" : $"{foundIps.Count:N0} hosts";
+    private string FoundCountText => foundIps.Count == 1 ? "1 device" : $"{foundIps.Count:N0} devices";
 
     /// <summary>Adds a host that the running scan found, or brings its saved row up to date.</summary>
     private void OnHostFound(HostResult found)
@@ -282,7 +282,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         "ip" => "IP address",
         "vendor" => "manufacturer",
         "mac" => "MAC address",
-        "source" => "how the host was found",
+        "source" => "how the device was found",
         "ports" => "number of open ports",
         "found" => "time found",
         _ => column,
@@ -360,7 +360,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         "TCP probes plus mDNS, SSDP and the ARP table, so quiet phones, printers and TVs show up too.";
 
     public static string PingHint { get; } =
-        "One ICMP ping per host. For networks that filter TCP probes; misses devices that drop ping.";
+        "One ICMP ping per address. For networks that filter TCP probes; misses devices that drop ping.";
 
     partial void OnUsePingFallbackChanged(bool value) => AppSettings.SetBool(AppSettings.DiscoveryUsePing, value);
 
@@ -396,7 +396,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
             }
 
             long n = NetworkValidation.CountUsableHosts(Subnet.Trim());
-            return $"{n:N0} {(n == 1 ? "host" : "hosts")} will be probed.";
+            return $"{n:N0} {(n == 1 ? "address" : "addresses")} will be probed.";
         }
     }
 
@@ -415,20 +415,20 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
 
     public string EmptyStateGlyph => IsFilteredOut ? "" : lastScan is null ? "" : "";
 
-    public string EmptyStateTitle => IsFilteredOut ? "No matching hosts" : lastScan switch
+    public string EmptyStateTitle => IsFilteredOut ? "No matching devices" : lastScan switch
     {
-        null => "Ready to discover hosts",
-        ScanOutcome.Cancelled => "Scan cancelled",
+        null => "Ready to discover devices",
+        ScanOutcome.Cancelled => "Scan stopped",
         ScanOutcome.Failed => "Scan failed",
-        _ => "No hosts found",
+        _ => "No devices found",
     };
 
     public string EmptyStateMessage => IsFilteredOut
         ? $"None of the {CountText(HostCount, missingView.Source.Count)} match “{FilterText.Trim()}”."
         : lastScan switch
         {
-            null => "Pick or enter a subnet and press Scan to find live devices on your network.",
-            ScanOutcome.Cancelled => "It stopped before any host was found. Press Scan to run it again.",
+            null => "Pick or enter a subnet and press Scan to find the devices on your network.",
+            ScanOutcome.Cancelled => "It stopped before any device was found. Press Scan to run it again.",
             ScanOutcome.Failed => "It could not finish. Press Scan to try again.",
             _ => "Nothing answered on this subnet. Check the subnet, or try the ICMP ping method.",
         };
@@ -465,7 +465,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
             }
 
             long n = NetworkValidation.CountUsableHosts(Subnet.Trim());
-            return n > MaxScanHostsAllowed ? $"Too large ({n:N0} hosts). Use /16 or smaller." : string.Empty;
+            return n > MaxScanHostsAllowed ? $"Too large ({n:N0} addresses). Use /16 or smaller." : string.Empty;
         }
     }
 
@@ -501,7 +501,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         }
 
         long n = NetworkValidation.CountUsableHosts(Subnet.Trim());
-        return $"Ready to probe {n:N0} {(n == 1 ? "host" : "hosts")}. Press Scan or F5.";
+        return $"Ready to probe {n:N0} {(n == 1 ? "address" : "addresses")}. Press Scan or F5.";
     }
 
     // Suggestions ------------------------------------------------------------
@@ -810,7 +810,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         string target = Subnet.Trim();
         long hostCount = NetworkValidation.CountUsableHosts(target);
         if (hostCount > LargeScanConfirmThreshold && ConfirmLargeScanAsync is not null &&
-            !await ConfirmLargeScanAsync($"This will probe {hostCount:N0} hosts and may take a while. Continue?"))
+            !await ConfirmLargeScanAsync($"This will probe {hostCount:N0} addresses and may take a while. Continue?"))
         {
             StatusText = "Large scan not started.";
             return;
@@ -910,20 +910,20 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
 
                 int newCount = Hosts.Count(h => h.IsNew);
                 StatusText = result.Hosts.Count == 0
-                    ? $"No hosts found on {target} ({total})."
+                    ? $"No devices found on {target} ({total})."
                     : $"{HostCountTitle} found on {target} in {total}{(newCount > 0 ? $", {newCount:N0} new" : "")}.";
             },
             elapsed =>
             {
                 if (IsShowingSaved)
                 {
-                    savedNote = "The new scan was cancelled.";
+                    savedNote = "The new scan was stopped.";
                     return SavedStatus();
                 }
 
                 return CurrentProgress is { } at
-                    ? $"Cancelled after {FormatElapsed(elapsed)}, {PhaseName(at.Phase)} at {at.Text} — {FoundCountText} found."
-                    : $"Cancelled after {FormatElapsed(elapsed)} — {FoundCountText} found.";
+                    ? $"Stopped after {FormatElapsed(elapsed)}, {PhaseName(at.Phase)} at {at.Text} — {FoundCountText} found."
+                    : $"Stopped after {FormatElapsed(elapsed)} — {FoundCountText} found.";
             });
 
         if (IsShowingSaved)
@@ -952,14 +952,14 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
 
     /// <summary>
     /// Status while scanning. Each phase names itself, since the bar
-    /// restarts for each: "Scanning 192.168.1.0/24 • 42% • 1.2s • 7 hosts found…".
+    /// restarts for each: "Scanning 192.168.1.0/24 • 42% • 1.2s • 7 devices found…".
     /// </summary>
     private string ScanningStatus(string target, TimeSpan elapsed)
     {
         string time = FormatElapsed(elapsed);
         return CurrentProgress?.Phase switch
         {
-            ScanProgress.ArpPhase => $"Checking quiet hosts • {ProgressStatusPart(false)} • {time} • {FoundCountText} found…",
+            ScanProgress.ArpPhase => $"Checking quiet devices • {ProgressStatusPart(false)} • {time} • {FoundCountText} found…",
             ScanProgress.IdentifyPhase => $"Identifying devices • {ProgressStatusPart(false)} • {time} • {FoundCountText} found…",
             null => $"Scanning {target} • {time} • {FoundCountText} found…",
             _ => $"Scanning {target} • {ProgressStatusPart(false)} • {time} • {FoundCountText} found…",
@@ -968,7 +968,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
 
     private static string PhaseName(string phase) => phase switch
     {
-        ScanProgress.ArpPhase => "checking quiet hosts",
+        ScanProgress.ArpPhase => "checking quiet devices",
         ScanProgress.IdentifyPhase => "identifying devices",
         _ => "sweep",
     };
@@ -996,9 +996,9 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
 
     private string ListedCountText => CountText(VisibleHosts.Count, missingView.View.Count);
 
-    /// <summary>"12 hosts", or "12 hosts and 3 not seen".</summary>
+    /// <summary>"12 devices", or "12 devices and 3 not seen".</summary>
     private static string CountText(int hosts, int missing) =>
-        $"{hosts:N0} {(hosts == 1 ? "host" : "hosts")}{(missing > 0 ? $" and {missing:N0} not seen" : "")}";
+        $"{hosts:N0} {(hosts == 1 ? "device" : "devices")}{(missing > 0 ? $" and {missing:N0} not seen" : "")}";
 
     /// <summary>One value per line, skipping hosts where that field is unknown.</summary>
     private void CopyColumn(Func<HostResult, string?> field, string what)
@@ -1012,13 +1012,13 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         int missing = VisibleHosts.Count - values.Count;
         if (values.Count == 0)
         {
-            StatusText = $"No {what} known for the listed hosts.";
+            StatusText = $"No {what} known for the listed devices.";
             return;
         }
 
         CopyToClipboard(TextTable.Column(values),
             $"Copied {values.Count:N0} {what} to the clipboard" +
-            (missing > 0 ? $" ({missing:N0} {(missing == 1 ? "host has" : "hosts have")} none)." : "."));
+            (missing > 0 ? $" ({missing:N0} {(missing == 1 ? "device has" : "devices have")} none)." : "."));
     }
 
     [RelayCommand]
@@ -1030,6 +1030,6 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
             return;
         }
 
-        await SaveCsvAsync("hosts", HostResult.FormatCsv(ListedHosts), ListedCountText);
+        await SaveCsvAsync("devices", HostResult.FormatCsv(ListedHosts), ListedCountText);
     }
 }

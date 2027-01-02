@@ -150,7 +150,7 @@ public sealed partial class DevicePortScanViewModel : ScanViewModelBase
                     isKept = true;
                 }
             },
-            _ => CurrentProgress is { } at ? $"Cancelled at {at.Text} of {range}. {FoundText}." : $"Cancelled. {FoundText}.");
+            _ => CurrentProgress is { } at ? $"Stopped at {at.Text} of {range}. {FoundText}." : $"Stopped. {FoundText}.");
 
         if (outcome == ScanOutcome.Failed)
         {
