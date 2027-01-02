@@ -12,6 +12,11 @@ public struct SavedScan: Codable, Hashable, Sendable {
     /// method finds. Those devices are no news when that is used for the
     /// first time.
     let isPingOnly: Bool
+    /// Whether an earlier scan had looked at the whole range, to tell what
+    /// is new. Nil in older files, which do not say.
+    var isCompared: Bool?
+    /// Whether the last scan identified its devices. Nil in older files.
+    var isIdentified: Bool?
     var devices: [SavedDevice]
 
     public var hosts: [DiscoveredHost] { devices.filter { !$0.isMissing }.compactMap(\.host) }
@@ -34,6 +39,10 @@ public struct SavedScan: Codable, Hashable, Sendable {
         guard let range = try? Subnet(validating: subnet), let ip = IPv4(device.ip) else { return false }
         return range.contains(ip)
     }
+
+    fileprivate func covers(_ other: Subnet) -> Bool {
+        (try? Subnet(validating: subnet))?.contains(other) ?? false
+    }
 }
 
 /// What a scan says compared with the earlier ones of its network.
@@ -41,6 +50,9 @@ public struct ScanChanges: Hashable, Sendable {
     /// When the devices that were new, now or lately, first showed up.
     public let firstSeen: [IPv4: Date]
     public let notSeen: [DiscoveredHost]
+    /// Whether an earlier scan had looked at the whole range. If not, that
+    /// no device is new says nothing.
+    public let isCompared: Bool
 }
 
 /// One device in the file. Its kind and source are saved by the engine's
@@ -104,10 +116,12 @@ public struct SavedScans: Sendable {
 
     /// Takes the place of the last scan of this network and range. What
     /// that one knew and this one did not see is kept. Returns what
-    /// changed, or nil when there is nothing to compare with.
+    /// changed, or nil when the scan could not be saved with its network.
+    /// `identified` is whether the scan was asked to identify devices.
     @discardableResult
     public func record(
-        _ hosts: [DiscoveredHost], of subnet: Subnet, on network: String?, usedPing: Bool = false
+        _ hosts: [DiscoveredHost], of subnet: Subnet, on network: String?, usedPing: Bool = false,
+        identified: Bool = false
     ) -> ScanChanges? {
         // The scans of other networks must not go because the file could
         // not be read.
@@ -115,21 +129,22 @@ public struct SavedScans: Sendable {
         let range = subnet.normalized.description
         let ofNetwork = scans.filter { $0.network == network }
         let last = ofNetwork.first { $0.subnet == range }
+        let comparable = ofNetwork.filter { usedPing || !$0.isPingOnly }
+        let isCompared = comparable.contains { $0.covers(subnet) }
 
         var found = hosts.sorted { $0.ip < $1.ip }.map(SavedDevice.init)
         var missing = DeviceChanges.apply(
             to: &found, known: last?.devices ?? [],
             elsewhere: ofNetwork.filter { $0.subnet != range }.flatMap(\.devices),
-            wasLookedAt: { device in
-                ofNetwork.contains { (usedPing || !$0.isPingOnly) && $0.covers(device) }
-            },
+            wasLookedAt: { device in comparable.contains { $0.covers(device) } },
             now: now())
         for index in missing.indices { missing[index].isMissing = true }
 
         scans.removeAll { $0.network == network && $0.subnet == range }
         let scan = SavedScan(
             network: network, subnet: range, scannedAt: now(),
-            isPingOnly: usedPing && last?.isPingOnly != false, devices: found + missing)
+            isPingOnly: usedPing && last?.isPingOnly != false, isCompared: isCompared,
+            isIdentified: identified, devices: found + missing)
         if !scan.devices.isEmpty { scans.append(scan) }
         file.save(scans)
 
@@ -137,7 +152,7 @@ public struct SavedScans: Sendable {
             firstSeen: Dictionary(
                 scan.hosts.compactMap { host in host.firstSeen.map { (host.ip, $0) } },
                 uniquingKeysWith: { first, _ in first }),
-            notSeen: scan.notSeen)
+            notSeen: scan.notSeen, isCompared: isCompared)
     }
 
     /// Old results go from the disk whichever network the Mac is on.

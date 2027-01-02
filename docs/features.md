@@ -61,7 +61,7 @@ yet tried it on a real machine of that kind. "–" means it does not apply.
 | A device without a hostname is called after its manufacturer | – | Check | ✓ |
 | Column headings hidden until there are results | – | Check | ✓ |
 | Details of the selected device | – | ✓ | ✓ |
-| Summary of the network in the details, while no device is selected | – | To do | ✓ |
+| Summary of the network in the details, while no device is selected | – | Check | ✓ |
 | Selecting several rows | – | ✓ | ✓ |
 | Resizing and hiding columns | – | ✓ | ✓ |
 | Moving columns | – | ✓ | To do |

@@ -1,9 +1,12 @@
 import NetScannerKit
 import SwiftUI
 
-/// Details of the selected device, in the window's inspector.
+/// Details of the selected device, in the window's inspector. Without one,
+/// what is known of the network.
 struct HostInspector: View {
     let hosts: [DiscoveredHost]
+    /// Only worked out when it is shown.
+    let networkSummary: () -> NetworkSummary?
     let isThisMac: (IPv4) -> Bool
     let inspector: DeviceInspectorModel
     let canScanPorts: Bool
@@ -13,9 +16,13 @@ struct HostInspector: View {
     var body: some View {
         switch hosts.count {
         case 0:
-            ContentUnavailableView(
-                "No Selection", systemImage: "cursorarrow.click",
-                description: Text("Select a device to see its details."))
+            if let summary = networkSummary() {
+                NetworkSummaryView(summary: summary)
+            } else {
+                ContentUnavailableView(
+                    "No Selection", systemImage: "cursorarrow.click",
+                    description: Text("Select a device to see its details."))
+            }
         case 1:
             HostDetails(
                 host: hosts[0], isThisMac: isThisMac(hosts[0].ip), inspector: inspector,

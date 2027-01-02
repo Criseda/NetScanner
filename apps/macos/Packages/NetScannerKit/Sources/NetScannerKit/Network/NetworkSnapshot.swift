@@ -81,15 +81,28 @@ public struct NetworkSnapshot: Sendable {
         return place(of: subnet.prefixLength >= 31 ? first : IPv4(rawValue: first.rawValue + 1))
     }
 
+    /// How this Mac is connected to `range`; nil when it is not on it.
+    public func connection(to range: Subnet) -> NetworkConnection? {
+        let index = place(of: range).route?.interfaceIndex
+        let interface = interfaceIndexes.first { $0.value == index }?.key
+        return networks.network(of: range, via: interface).map {
+            NetworkConnection(name: $0.displayName, address: $0.address, router: router(of: $0))
+        }
+    }
+
     private func networkID(of network: LocalNetwork) -> String? {
+        HostPlace.networkID(
+            subnet: network.subnet, routerMAC: router(of: network).flatMap { macAddress(of: $0) })
+    }
+
+    private func router(of network: LocalNetwork) -> IPv4? {
         let index = interfaceIndexes[network.interfaceName]
-        let router = routes.lazy.compactMap { route -> IPv4? in
+        return routes.lazy.compactMap { route -> IPv4? in
             guard route.destination.prefixLength == 0, route.interfaceIndex == index,
                 let router = route.router, network.subnet.contains(router)
             else { return nil }
             return router
         }.first
-        return HostPlace.networkID(subnet: network.subnet, routerMAC: router.flatMap { macAddress(of: $0) })
     }
 
     /// Nil as well when the table has several, as it can with one address

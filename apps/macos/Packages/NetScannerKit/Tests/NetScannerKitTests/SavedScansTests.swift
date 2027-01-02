@@ -139,6 +139,55 @@ struct SavedScansTests {
         #expect(launch().scan(of: subnet, on: home)?.hosts.map(\.firstSeen) == [nil, shownUp])
     }
 
+    // MARK: What a scan can say
+
+    @Test func theFirstScanOfARangeHasNothingToCompareWith() {
+        #expect(launch().record([nas()], of: subnet, on: home)?.isCompared == false)
+        #expect(launch().scan(of: subnet, on: home)?.isCompared == false)
+        #expect(launch().record([nas()], of: subnet, on: cafe)?.isCompared == false)  // Another network.
+
+        #expect(launch().record([nas()], of: subnet, on: home)?.isCompared == true)
+        #expect(launch().scan(of: subnet, on: home)?.isCompared == true)
+    }
+
+    @Test(arguments: [
+        ("192.168.0.0/16", true),
+        ("192.168.1.0/25", false),  // Says nothing of the other half.
+        ("192.168.2.0/24", false),
+    ])
+    func anotherRangeOnlyComparesWhenItHadAllOfThisOne(earlier: String, isCompared: Bool) throws {
+        launch().record([nas()], of: try Subnet(validating: earlier), on: home)
+        #expect(launch().record([nas()], of: subnet, on: home)?.isCompared == isCompared)
+    }
+
+    @Test func pingIsNotComparedWithWhatTheUsualMethodFinds() {
+        launch().record([nas()], of: subnet, on: home, usedPing: true)
+        #expect(launch().record([nas()], of: subnet, on: home)?.isCompared == false)
+        #expect(launch().record([nas()], of: subnet, on: home, usedPing: true)?.isCompared == true)
+    }
+
+    @Test(arguments: [true, false])
+    func keepsWhetherDevicesWereIdentified(identified: Bool) {
+        launch().record([nas()], of: subnet, on: home, identified: identified)
+        #expect(launch().scan(of: subnet, on: home)?.isIdentified == identified)
+    }
+
+    /// As builds before this one wrote it.
+    @Test func anOlderFileDoesNotSayWhatWasComparedOrIdentified() throws {
+        for _ in 1...2 { launch().record([nas()], of: subnet, on: home, identified: true) }
+        let url = folder.url.appending(path: "devices.json")
+        let older = try String(contentsOf: url, encoding: .utf8)
+            .replacing("\"isCompared\":true,", with: "").replacing("\"isIdentified\":true,", with: "")
+        #expect(!older.contains("isCompared") && !older.contains("isIdentified"))
+        try Data(older.utf8).write(to: url)
+
+        let saved = try #require(launch().scan(of: subnet, on: home))
+        #expect(saved.hosts == [nas()])
+        let listed = try #require(ListedScan(saved))
+        #expect(!listed.isCompared && !listed.isIdentified)
+        #expect(listed.isComplete && listed.endedAt == clock.now)
+    }
+
     @Test func marksANewDeviceForADay() {
         var host = nas()
         #expect(!host.isNew)
@@ -216,7 +265,7 @@ struct SavedScansTests {
         var list = listWithSavedScan()
         #expect(list.hosts.count == 3)
 
-        list.startScan(updating: true)
+        list.startScan(of: subnet, updating: true)
         #expect(list.hosts.count == 3)
         let (again, unnamed, new) = (nas().ip, nas(11).ip, IPv4(192, 168, 1, 30))
         let firstAnswers = [again, unnamed, new].map { apply(.hostFound($0, .arp), to: &list) }
@@ -231,7 +280,7 @@ struct SavedScansTests {
         #expect(list.found.count == 3)
         #expect(list.savedScan != nil)
 
-        list.finishScan()
+        list.finishScan(identified: true)
         #expect(Set(list.hosts.keys) == [again, unnamed, new])
         #expect(list.hosts[again]?.hostname == "new-name")
         #expect(list.notSeen.isEmpty)
@@ -244,7 +293,7 @@ struct SavedScansTests {
     @Test func aDiscardedScanLeavesTheSavedListAsItWas() {
         var list = listWithSavedScan()
         let before = list.hosts
-        list.startScan(updating: true)
+        list.startScan(of: subnet, updating: true)
         let stranger = IPv4(192, 168, 1, 77)
         let detail = HostDetail(ip: nas().ip, hostname: "cafe-till", macAddress: "66:77:88:99:aa:cc", vendor: nil)
         for event in [EngineEvent.hostFound(stranger, .tcp), .hostFound(nas().ip, .arp), .hostDetail(detail)] {
@@ -275,7 +324,7 @@ struct SavedScansTests {
 
     @Test func aScanOfAnotherNetworkStartsEmpty() {
         var list = listWithSavedScan()
-        list.startScan(updating: false)
+        list.startScan(of: subnet, updating: false)
         #expect(list.hosts.isEmpty)
         #expect(list.savedScan == nil)
     }
@@ -283,11 +332,11 @@ struct SavedScansTests {
     @Test func marksAndListsWhatChanged() {
         launch().record([nas(), nas(11)], of: subnet, on: home)
         var list = DeviceList()
-        list.startScan(updating: false)
+        list.startScan(of: subnet, updating: false)
         let phone = IPv4(192, 168, 1, 30)
         _ = apply(.hostFound(nas().ip, .tcp), to: &list)
         _ = apply(.hostFound(phone, .tcp), to: &list)
-        list.finishScan()
+        list.finishScan(identified: true)
         list.show(launch().record(Array(list.hosts.values), of: subnet, on: home))
         #expect(list.hosts[phone]?.firstSeen == clock.now)
         #expect(list.hosts[nas().ip]?.firstSeen == nil)
@@ -296,7 +345,7 @@ struct SavedScansTests {
         // After a launch, one that is back leaves the list once identified.
         list.show(launch().scan(of: subnet, on: home))
         #expect(list.notSeen.map(\.ip) == [nas(11).ip])
-        list.startScan(updating: true)
+        list.startScan(of: subnet, updating: true)
         _ = apply(.hostFound(nas(11).ip, .tcp), to: &list)
         #expect(list.notSeen.count == 1)
         let detail = HostDetail(ip: nas(11).ip, hostname: nil, macAddress: nas().macAddress, vendor: nil)

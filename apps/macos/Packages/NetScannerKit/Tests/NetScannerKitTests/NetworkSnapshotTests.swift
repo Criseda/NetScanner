@@ -53,6 +53,23 @@ struct NetworkSnapshotTests {
         #expect(snapshot.place(of: Subnet(address: nas, prefixLength: 24)).network == home)
     }
 
+    /// For the summary of the network.
+    @Test func saysHowTheMacIsConnectedToARange() {
+        let wifi = NetworkConnection(name: "Wi-Fi", address: mac, router: router)
+        let snapshot = makeSnapshot()
+        let range = Subnet(address: IPv4(192, 168, 1, 0), prefixLength: 24)
+        #expect(snapshot.connection(to: range) == wifi)
+        #expect(snapshot.connection(to: Subnet(address: IPv4(192, 168, 1, 128), prefixLength: 25)) == wifi)
+        // Larger than the network, and reached over it.
+        #expect(snapshot.connection(to: Subnet(address: IPv4(192, 168, 0, 0), prefixLength: 16)) == wifi)
+        // Behind the router.
+        #expect(snapshot.connection(to: Subnet(address: IPv4(10, 9, 0, 0), prefixLength: 24)) == nil)
+        // The router is known without its MAC address, and not without a route.
+        #expect(makeSnapshot(neighbors: []).connection(to: range) == wifi)
+        #expect(makeSnapshot(routes: [lan]).connection(to: range)?.router == nil)
+        #expect(makeSnapshot(routes: [lan]).connection(to: range)?.address == mac)
+    }
+
     @Test func doesNotRecogniseWhatItCannotRead() {
         // No MAC address of the router, no default route, no routes at all.
         #expect(makeSnapshot(neighbors: []).place(of: router).network == nil)
@@ -134,6 +151,13 @@ struct NetworkSnapshotTests {
         #expect(stayed.stayed()?.network == home)
         place.network = "192.168.1.0/24 66:77:88:99:aa:bb"
         #expect(stayed.stayed() == nil)
+
+        // The scan was the first to reach the router.
+        place = HostPlace(network: nil, macAddress: nil, route: way)
+        let recognised = PlaceWatch { place }
+        place.network = home
+        #expect(recognised.stayed()?.network == home)
+        #expect(recognised.start.isSameNetwork(as: place))
 
         place = HostPlace(network: nil, macAddress: nil, route: way)
         let returned = PlaceWatch { place }

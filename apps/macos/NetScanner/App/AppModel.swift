@@ -41,6 +41,9 @@ final class AppModel {
 
     var localNetworks: [LocalNetwork] { networks.networks }
 
+    /// For the inspector, while no device is selected.
+    var networkSummary: NetworkSummary? { discovery.summary(on: networks) }
+
     private var ownAddresses: Set<IPv4> { Set(localNetworks.map(\.address)) }
 
     var section: Section = .discovery
