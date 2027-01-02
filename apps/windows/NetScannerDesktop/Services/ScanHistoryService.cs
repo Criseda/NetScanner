@@ -171,7 +171,7 @@ public sealed class ScanHistoryService
 
     private bool IsExpired(HostPortHistory entry) => now() - entry.ScannedAt > MaxAge;
 
-    private static bool AreDifferent(string? macThen, string? macNow) =>
+    internal static bool AreDifferent(string? macThen, string? macNow) =>
         !string.IsNullOrEmpty(macThen) && !string.IsNullOrEmpty(macNow) &&
         !string.Equals(macThen, macNow, StringComparison.OrdinalIgnoreCase);
 

@@ -58,9 +58,8 @@ public sealed class NetworkSnapshot
             return new HostPlace(null, null, route);
         }
 
-        string? network = via.Router is not null && Neighbor(via.AdapterIndex, via.Router) is { } mac
-            ? $"{via.Subnet.Cidr} {mac}"
-            : null;
+        string? network = HostPlace.NetworkId(
+            via.Subnet.Cidr, via.Router is null ? null : Neighbor(via.AdapterIndex, via.Router));
         return new HostPlace(network, neighbor == address ? Neighbor(via.AdapterIndex, address) : null, route);
     }
 
@@ -101,6 +100,13 @@ public sealed class NetworkSnapshot
 /// <param name="Route">The way there; null without one.</param>
 public readonly record struct HostPlace(string? Network, string? Mac, Route? Route)
 {
+    /// <summary>
+    /// What a network is recognised by. The macOS app is to use the same
+    /// rule, and <c>protocol/networks.json</c> has examples for both.
+    /// </summary>
+    public static string? NetworkId(string subnet, string? routerMac) =>
+        string.IsNullOrEmpty(routerMac) ? null : $"{subnet} {routerMac.ToLowerInvariant()}";
+
     /// <summary>
     /// Whether both are on the same network, as far as known: one that cannot
     /// be recognised is taken for the same while the way there is.

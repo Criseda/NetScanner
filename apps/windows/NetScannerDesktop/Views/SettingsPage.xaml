@@ -81,7 +81,7 @@
                 </toolkit:SettingsCard>
 
                 <TextBlock Text="Privacy" Style="{StaticResource SettingsSectionHeaderStyle}" />
-                <toolkit:SettingsCard Header="Scan history" Description="Recent subnets, hosts, and port results are kept on this PC only.">
+                <toolkit:SettingsCard Header="Scan history" Description="Recent subnets and hosts, the last devices of each network, and port results are kept on this PC only.">
                     <toolkit:SettingsCard.HeaderIcon>
                         <FontIcon Glyph="&#xE81C;" />
                     </toolkit:SettingsCard.HeaderIcon>
@@ -96,7 +96,7 @@
                             <Button.Flyout>
                                 <Flyout x:Name="ClearHistoryFlyout">
                                     <StackPanel Spacing="12" MaxWidth="280">
-                                        <TextBlock Text="Clear all recent subnets, hosts, and saved port results?" TextWrapping="Wrap" />
+                                        <TextBlock Text="Clear all recent subnets and hosts, saved devices, and port results?" TextWrapping="Wrap" />
                                         <Button Content="Clear" Style="{StaticResource AccentButtonStyle}" Click="ConfirmClearHistory_Click" />
                                     </StackPanel>
                                 </Flyout>

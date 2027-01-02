@@ -45,7 +45,7 @@
                     <views:DetailRow Label="Manufacturer" Value="{x:Bind Host.Vendor, Mode=OneWay}" />
                     <views:DetailRow Label="MAC address" Value="{x:Bind Host.MacAddress, Mode=OneWay}" />
                     <views:DetailRow Label="Found via" Value="{x:Bind Host.Source, Mode=OneWay}" />
-                    <views:DetailRow Label="Found at" Value="{x:Bind Host.FoundAtShort, Mode=OneWay}" />
+                    <views:DetailRow Label="Found at" Value="{x:Bind Host.FoundAtText, Mode=OneWay}" />
                 </StackPanel>
 
                 <TextBlock

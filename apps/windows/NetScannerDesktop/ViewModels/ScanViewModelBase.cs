@@ -65,8 +65,8 @@ public abstract partial class ScanViewModelBase : ObservableObject
     private bool isProgressStatus;
 
     /// <summary>
-    /// A screen reader hears every status except the running one, which
-    /// changes several times a second.
+    /// A screen reader hears every status except one that counts on: that of
+    /// a running scan changes several times a second.
     /// </summary>
     partial void OnStatusTextChanged(string value)
     {
@@ -74,6 +74,14 @@ public abstract partial class ScanViewModelBase : ObservableObject
         {
             Announce?.Invoke(value);
         }
+    }
+
+    /// <summary>For a status that only counts on, such as a time.</summary>
+    protected void SetStatusQuietly(string status)
+    {
+        isProgressStatus = true;
+        StatusText = status;
+        isProgressStatus = false;
     }
 
     public string LogLineCountText => log.LineCountText;
@@ -177,12 +185,7 @@ public abstract partial class ScanViewModelBase : ObservableObject
         scanStopwatch = stopwatch;
         phaseStartedAt = TimeSpan.Zero;
         CurrentProgress = null;
-        refreshProgress = () =>
-        {
-            isProgressStatus = true;
-            StatusText = progressStatus(stopwatch.Elapsed);
-            isProgressStatus = false;
-        };
+        refreshProgress = () => SetStatusQuietly(progressStatus(stopwatch.Elapsed));
 
         var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
         timer.Tick += (_, _) => RefreshProgress();

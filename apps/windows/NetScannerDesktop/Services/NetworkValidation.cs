@@ -75,6 +75,30 @@ public static class NetworkValidation
         return (1L << (32 - prefix)) - 2;
     }
 
+    /// <summary>"192.168.1.0/24" for "192.168.1.7/24"; null for what is no subnet.</summary>
+    public static string? NormalizeCidr(string? cidr) => Network(cidr) is var (address, prefix)
+        ? $"{ToText(address)}/{prefix}" : null;
+
+    /// <summary>The first address that a scan of the subnet probes.</summary>
+    public static string? FirstHost(string? cidr) => Network(cidr) is var (address, prefix)
+        ? ToText(prefix >= 31 ? address : address + 1) : null;
+
+    private static (uint Address, int Prefix)? Network(string? cidr)
+    {
+        if (string.IsNullOrWhiteSpace(cidr) || !TryParseCidr(cidr, out _))
+        {
+            return null;
+        }
+
+        string text = cidr.Trim();
+        int prefix = PrefixLength(text);
+        uint address = System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(
+            System.Net.IPAddress.Parse(NormalizeIpv4(text.Split('/')[0])!).GetAddressBytes());
+        return (prefix == 0 ? 0 : address & (uint.MaxValue << (32 - prefix)), prefix);
+    }
+
+    private static string ToText(uint address) => string.Join('.', address >> 24, (address >> 16) & 255, (address >> 8) & 255, address & 255);
+
     /// <summary>Reads "1-1024", or "80" for a single port.</summary>
     public static bool TryParsePortRange(string? text, out int start, out int end, out string error)
     {
