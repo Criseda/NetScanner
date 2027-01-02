@@ -342,19 +342,26 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
     private string subnet = string.Empty;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(MethodIndex), nameof(MethodHint))]
+    [NotifyPropertyChangedFor(nameof(MethodIndex), nameof(OptionsText), nameof(OptionsLabel))]
     private bool usePingFallback;
 
     /// <summary>Method box index: 0 = TCP + multicast + ARP, 1 = ICMP ping.</summary>
     public int MethodIndex
     {
         get => UsePingFallback ? 1 : 0;
-        set => UsePingFallback = value == 1;
+        set => UsePingFallback = value < 0 ? UsePingFallback : value == 1; // -1 while the choices load
     }
 
-    public string MethodHint => UsePingFallback
-        ? PingHint
-        : DefaultMethodHint;
+    /// <summary>On the Options button: what is not as usual makes a scan find or show less.</summary>
+    public string OptionsText => (UsePingFallback, IdentifyDevices) switch
+    {
+        (true, true) => "ICMP ping",
+        (true, false) => "ICMP ping, no names",
+        (false, false) => "No names",
+        _ => "Options",
+    };
+
+    public string OptionsLabel => OptionsText == "Options" ? "Scan options" : $"Scan options, {OptionsText}";
 
     public static string DefaultMethodHint { get; } =
         "TCP probes plus mDNS, SSDP and the ARP table, so quiet phones, printers and TVs show up too.";
@@ -366,7 +373,11 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
 
     /// <summary>Resolve hostnames, MACs and manufacturers (<c>--resolve</c>).</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(OptionsText), nameof(OptionsLabel))]
     private bool identifyDevices;
+
+    public static string IdentifyHint { get; } =
+        "Looks up hostnames (mDNS, NetBIOS, DNS), MAC addresses and manufacturers. Adds a moment after the sweep.";
 
     partial void OnIdentifyDevicesChanged(bool value) => AppSettings.SetBool(AppSettings.DiscoveryResolve, value);
 
@@ -424,7 +435,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         ? $"None of the {CountText(HostCount, missingView.Source.Count)} match “{FilterText.Trim()}”."
         : lastScan switch
         {
-            null => "Pick or enter a subnet and press Scan to find the devices on your network.",
+            null => "Find every device on your network: computers, phones, printers, TVs and smart home gear. Check the subnet and press Scan. A /24 usually takes a second or two.",
             ScanOutcome.Cancelled => "It stopped before any device was found. Press Scan to run it again.",
             ScanOutcome.Failed => "It could not finish. Press Scan to try again.",
             _ => "Nothing answered on this subnet. Check the subnet, or try the ICMP ping method.",
@@ -442,6 +453,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
     protected override void OnScanStateChanged()
     {
         ScanCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(CanScanOrStop));
         NotifyEmptyStateChanged();
     }
 
@@ -473,9 +485,12 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         && !HasSubnetError
         && !IsEngineMissing;
 
+    public bool CanScanOrStop => IsScanning || CanScan;
+
     partial void OnSubnetChanged(string value)
     {
         ScanCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(CanScanOrStop));
         OnPropertyChanged(nameof(HostEstimateText));
         OnPropertyChanged(nameof(SubnetErrorText));
         OnPropertyChanged(nameof(HasSubnetError));

@@ -222,7 +222,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
     public string EmptyStateMessage => IsFilteredOut
         ? $"None of the {PortCountTitle} match “{FilterText.Trim()}”."
         : resultTarget is null
-            ? "Enter a host, or pick one from Discovery, to probe it for open TCP services."
+            ? "See which services a device offers. Enter a host, or pick one from Discovery. All 65,535 ports usually take well under a minute."
             : resultOutcome switch
             {
                 ScanOutcome.Cancelled => $"The scan of {resultTarget} stopped before it found an open port. Press Scan to run it again.",
@@ -242,6 +242,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
     protected override void OnScanStateChanged()
     {
         ScanCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(CanScanOrStop));
         NotifyEmptyStateChanged();
     }
 
@@ -271,9 +272,12 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
         && !HasIpError
         && !HasPortRangeError;
 
+    public bool CanScanOrStop => IsScanning || CanScan;
+
     partial void OnIpAddressChanged(string value)
     {
         ScanCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(CanScanOrStop));
         OnPropertyChanged(nameof(IpErrorText));
         OnPropertyChanged(nameof(HasIpError));
     }
@@ -281,6 +285,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
     partial void OnPortRangeChanged(string value)
     {
         ScanCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(CanScanOrStop));
         OnPropertyChanged(nameof(PortEstimateText));
         OnPropertyChanged(nameof(PortRangeErrorText));
         OnPropertyChanged(nameof(HasPortRangeError));

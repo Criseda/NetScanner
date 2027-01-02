@@ -14,7 +14,8 @@ namespace NetScannerDesktop.Views;
 
 /// <summary>
 /// View plumbing shared by the Discovery and Port scan pages, which are
-/// laid out the same way: a scan toolbar above a full-width results table.
+/// laid out the same way: the title and the commands, the fields of the
+/// scan, the results and a status bar.
 /// </summary>
 internal static class PageHelpers
 {
@@ -185,9 +186,36 @@ internal static class PageHelpers
         }
     }
 
+    // The button that starts a scan, and stops it while it runs.
+    public static string ScanButtonText(bool isScanning) => isScanning ? "Stop" : "Scan";
+
+    public static string ScanButtonGlyph(bool isScanning) => isScanning ? "\uE71A" : "\uE768";
+
+    public static string ScanButtonTip(bool isScanning) => isScanning ? "Stop (Esc)" : "Scan (F5)";
+
+    public static string ScanButtonName(bool isScanning, string kind) => $"{(isScanning ? "Stop" : "Start")} {kind} scan";
+
+    /// <summary>
+    /// The search box is at the right of the scan fields, or below them where
+    /// it would not fit.
+    /// </summary>
+    public static void PlaceSearchBox(Grid form, FrameworkElement box, double besideMinWidth)
+    {
+        double width = box.Width;
+        form.SizeChanged += (_, e) =>
+        {
+            bool beside = e.NewSize.Width >= besideMinWidth;
+            Grid.SetRow(box, beside ? 0 : 1);
+            Grid.SetColumn(box, beside ? 1 : 0);
+            Grid.SetColumnSpan(box, beside ? 1 : 2);
+            box.Width = beside ? width : double.NaN;
+            box.Margin = new Thickness(0, beside ? 0 : 8, 0, 0);
+        };
+    }
+
     /// <summary>Roomier margins on a wide window, tighter ones beside the icon rail.</summary>
     public static void ApplyPagePadding(bool wide, Grid rootGrid) =>
-        rootGrid.Padding = wide ? new Thickness(24, 12, 24, 20) : new Thickness(16, 8, 16, 16);
+        rootGrid.Padding = wide ? new Thickness(24, 8, 24, 10) : new Thickness(16, 4, 16, 8);
 
     /// <summary>In the smallest window, the icon of an empty list gives its room to the text.</summary>
     public static void HideWhenShort(FrameworkElement list, UIElement icon) =>

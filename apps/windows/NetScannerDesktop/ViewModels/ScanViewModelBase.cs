@@ -150,7 +150,11 @@ public abstract partial class ScanViewModelBase : ObservableObject
         ? $"{(int)Math.Ceiling(left.TotalMinutes)} min"
         : $"{Math.Max(1, (int)Math.Ceiling(left.TotalSeconds))}s";
 
-    partial void OnIsScanningChanged(bool value) => OnScanStateChanged();
+    partial void OnIsScanningChanged(bool value)
+    {
+        scanChangedAt = Environment.TickCount64;
+        OnScanStateChanged();
+    }
 
     partial void OnIsEngineMissingChanged(bool value) => OnScanStateChanged();
 
@@ -230,6 +234,15 @@ public abstract partial class ScanViewModelBase : ObservableObject
 
     [RelayCommand]
     private void Cancel() => runningScan?.Cancel();
+
+    private long scanChangedAt = long.MinValue / 2;
+
+    /// <summary>
+    /// False for a moment after a scan has started or ended, for the button
+    /// that does both. A click then was meant for what the button said before:
+    /// the second one of a double-click, or a Stop just as the scan ended.
+    /// </summary>
+    public bool IsScanButtonReady => Environment.TickCount64 - scanChangedAt > 500;
 
     protected static string FormatElapsed(TimeSpan elapsed) => elapsed.TotalMinutes >= 1
         ? $"{(int)elapsed.TotalMinutes}m {elapsed.Seconds:D2}s"
