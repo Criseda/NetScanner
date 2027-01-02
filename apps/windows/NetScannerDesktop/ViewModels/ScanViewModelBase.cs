@@ -231,6 +231,18 @@ public abstract partial class ScanViewModelBase : ObservableObject
     [RelayCommand]
     private void Cancel() => runningScan?.Cancel();
 
+    /// <summary>
+    /// For the button that starts a scan and then stops it. The second click
+    /// of a double-click is no wish to stop.
+    /// </summary>
+    public void StopFromButton()
+    {
+        if (scanStopwatch?.ElapsedMilliseconds > 500)
+        {
+            Cancel();
+        }
+    }
+
     protected static string FormatElapsed(TimeSpan elapsed) => elapsed.TotalMinutes >= 1
         ? $"{(int)elapsed.TotalMinutes}m {elapsed.Seconds:D2}s"
         : $"{elapsed.TotalSeconds:F1}s";

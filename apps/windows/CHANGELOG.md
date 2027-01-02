@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- The scan pages have the layout of File Explorer and Task Manager: the
+  title and the commands share the first line, the fields of the scan are
+  below it, and the results fill the rest of the window, with a status bar
+  at the bottom. Method and Identify devices are under Options, which says
+  so when they are not as usual. Scan turns into Stop while a scan runs.
+  The explanations are on the empty pages only.
 - "Copy diagnostics" under About in Settings, and in the message when a scan
   fails, copies what a bug report needs: the versions of the app, its engine
   and Windows, and the output of the last scan. It can leave out the names,

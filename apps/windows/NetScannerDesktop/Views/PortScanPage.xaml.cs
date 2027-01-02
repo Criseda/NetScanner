@@ -34,6 +34,7 @@ public sealed partial class PortScanPage : Page, IResponsivePage
         Loaded += (_, _) => ApplyLayoutMode();
         PageHelpers.FitTableToViewport(PortsTableScroller, PortsTable, PortsTableMinWidth);
         PageHelpers.HideWhenShort(PortsTableScroller, EmptyStateIcon);
+        PageHelpers.PlaceSearchBox(ScanForm, FilterBox, besideMinWidth: 960);
         ViewModel.ConfirmLargeScanAsync = message => PageHelpers.ConfirmLargeScanAsync(XamlRoot, message, "Slow scan");
         ViewModel.SaveFileAsync = PageHelpers.SaveFileAsync;
         PageHelpers.FilterWhileTyping(IpBox, ViewModel.UpdateSuggestions);
@@ -74,6 +75,19 @@ public sealed partial class PortScanPage : Page, IResponsivePage
     }
 
     private void UpdateBadge() => PageHelpers.Shell?.SetPortBadge(ViewModel.PortCount);
+
+    /// <summary>One button for both, so that the keyboard stays on it when a scan starts or ends.</summary>
+    private void ScanButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.IsScanning)
+        {
+            ViewModel.StopFromButton();
+        }
+        else if (ViewModel.ScanCommand.CanExecute(null))
+        {
+            ViewModel.ScanCommand.Execute(null);
+        }
+    }
 
     // Host box -----------------------------------------------------------------
 
