@@ -34,7 +34,7 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
         Loaded += (_, _) => ApplyLayoutMode();
         PageHelpers.FitTableToViewport(HostsTableScroller, HostsTable, HostsTableMinWidth);
         PageHelpers.HideWhenShort(HostsTableScroller, EmptyStateIcon);
-        PageHelpers.PlaceSearchBox(ScanForm, FilterBox, besideMinWidth: 620);
+        PageHelpers.PlaceSearchBox(ScanForm, FilterBox, besideMinWidth: 700);
         SizeChanged += (_, e) => ApplyDetailsMode(e.NewSize.Width);
         HostsList.AddHandler(PointerPressedEvent, new PointerEventHandler((_, _) => doubleClickedOn = null), handledEventsToo: true);
         HostsList.AddHandler(PointerReleasedEvent, new PointerEventHandler(HostsList_PointerReleased), handledEventsToo: true);
@@ -91,9 +91,14 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
     /// <summary>One button for both, so that the keyboard stays on it when a scan starts or ends.</summary>
     private void ScanButton_Click(object sender, RoutedEventArgs e)
     {
+        if (!ViewModel.IsScanButtonReady)
+        {
+            return;
+        }
+
         if (ViewModel.IsScanning)
         {
-            ViewModel.StopFromButton();
+            ViewModel.CancelCommand.Execute(null);
         }
         else if (ViewModel.ScanCommand.CanExecute(null))
         {

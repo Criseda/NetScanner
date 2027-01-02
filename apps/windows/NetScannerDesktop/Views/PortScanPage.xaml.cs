@@ -79,9 +79,14 @@ public sealed partial class PortScanPage : Page, IResponsivePage
     /// <summary>One button for both, so that the keyboard stays on it when a scan starts or ends.</summary>
     private void ScanButton_Click(object sender, RoutedEventArgs e)
     {
+        if (!ViewModel.IsScanButtonReady)
+        {
+            return;
+        }
+
         if (ViewModel.IsScanning)
         {
-            ViewModel.StopFromButton();
+            ViewModel.CancelCommand.Execute(null);
         }
         else if (ViewModel.ScanCommand.CanExecute(null))
         {
