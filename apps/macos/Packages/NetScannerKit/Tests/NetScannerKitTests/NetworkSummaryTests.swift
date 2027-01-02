@@ -314,17 +314,15 @@ struct ListedFiguresTests {
         expect(list, devices: 1, new: nil, unidentified: 0, lastScan: clock.now)
     }
 
-    @Test func countsWhatNothingIsKnownOf() {
+    @Test func countsDevicesWithoutANameOrKind() {
         func host(_ last: UInt8, _ vendor: String? = nil, name: String? = nil, kind: DeviceKind? = nil) -> DiscoveredHost {
             DiscoveredHost(ip: IPv4(192, 168, 1, last), source: .arp, hostname: name, vendor: vendor, kind: kind)
         }
         #expect(host(1).isUnidentified())
-        // The manufacturer is not disclosed, which says nothing either.
-        #expect(host(2, "Private").isUnidentified())
-        #expect(host(3, " ").isUnidentified())
-        #expect(!host(4, "Espressif Inc.").isUnidentified())
-        #expect(!host(5, name: "nas").isUnidentified())
-        #expect(!host(6, kind: .phone).isUnidentified())
+        // From whom it is does not say what it is.
+        #expect(host(2, "Espressif Inc.").isUnidentified())
+        #expect(!host(3, name: "nas").isUnidentified())
+        #expect(!host(4, kind: .phone).isUnidentified())
         // Everybody knows what this Mac is.
         #expect(!host(1).isUnidentified(isThisMac: true))
 

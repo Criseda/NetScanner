@@ -112,8 +112,11 @@ public sealed partial class HostResult : ObservableObject, IDevice
 
     public bool HasNoHostname => !HasHostname;
 
-    /// <summary>Nothing says what it is: no hostname, manufacturer or kind. The list calls it an unknown device.</summary>
-    public bool IsUnidentified => HasNoHostname && !IsKindKnown && NameWithoutHostname == KindLabel;
+    /// <summary>
+    /// Nothing says what it is: no hostname and no kind. The manufacturer
+    /// does not: one from Apple can be a phone, a computer or a TV.
+    /// </summary>
+    public bool IsUnidentified => HasNoHostname && !IsKindKnown;
 
     /// <summary>Shown in the Name column instead of a missing hostname.</summary>
     public string NameWithoutHostname => DeviceName.WithoutHostname(Vendor, KindLabel);

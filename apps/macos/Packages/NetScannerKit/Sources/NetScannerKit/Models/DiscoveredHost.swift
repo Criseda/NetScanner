@@ -78,10 +78,10 @@ public struct DiscoveredHost: Identifiable, Hashable, Sendable {
         DeviceName.withoutHostname(vendor: vendor, kindLabel: kindLabel(isThisMac: isThisMac))
     }
 
-    /// Nothing says what it is: no hostname, manufacturer or kind. The list
-    /// calls it an unknown device.
+    /// Nothing says what it is: no hostname and no kind. The manufacturer
+    /// does not: one from Apple can be a phone, a computer or a TV.
     public func isUnidentified(isThisMac: Bool = false) -> Bool {
-        !isThisMac && hostname == nil && kind == nil && !DeviceName.isManufacturer(vendor)
+        !isThisMac && hostname == nil && kind == nil
     }
 
     /// The web pages that a port scan found.
