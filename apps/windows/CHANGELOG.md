@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The window no longer stops responding when a scan starts or ends, or the
+  network changes, while Windows is busy, as in the first minutes after the
+  PC was turned on. It waited until Windows had started the engine, and had
+  listed the network adapters, which also took a moment each time on a PC
+  with many of them, such as those of virtual machines and VPNs.
 - "Open in browser" and double-click use HTTPS for Webmin (port 10000) and
   IIS remote admin (8172), which usually do not open with HTTP. The menu of
   a port that usually uses HTTPS now offers HTTP as well, for a service set

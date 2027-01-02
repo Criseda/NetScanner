@@ -4,6 +4,7 @@ using System.Linq;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 
 namespace NetScannerDesktop.Services;
 
@@ -29,7 +30,29 @@ public sealed class NetworkSnapshot
         this.ownAddresses = ownAddresses;
     }
 
-    public static NetworkSnapshot Read() => new(LocalNetwork.Attachments(), LocalNetwork.OwnAddresses());
+    /// <summary>
+    /// The last one that was read, for what cannot wait for a new one. The
+    /// Discovery page reads one whenever the networks change.
+    /// </summary>
+    public static NetworkSnapshot Latest => latest;
+
+    private static volatile NetworkSnapshot latest = Empty;
+
+    /// <summary>
+    /// Takes a moment with many adapters, and Windows can take long to answer
+    /// while it is busy: see <see cref="ReadAsync"/>.
+    /// </summary>
+    public static NetworkSnapshot Read()
+    {
+        NetworkInterface[] adapters = NetworkInterface.GetAllNetworkInterfaces(); // The slow part, so only once.
+        return latest = new(LocalNetwork.Attachments(adapters), LocalNetwork.OwnAddresses(adapters));
+    }
+
+    /// <summary>As <see cref="Read"/>, without the window waiting for it.</summary>
+    public static Task<NetworkSnapshot> ReadAsync() => Task.Run(Read);
+
+    /// <summary>As <see cref="LocalNetwork.GetLocalSubnets"/> lists them.</summary>
+    public List<LocalSubnet> LocalSubnets() => LocalNetwork.SubnetsOf(attachments);
 
     /// <summary>Whether <paramref name="ip"/> is one of this computer's own addresses.</summary>
     public bool IsThisPc(string ip) =>
@@ -202,6 +225,9 @@ public sealed class PlaceWatch : IDisposable
     private readonly RouteWatch route;
     private readonly string? network;
 
+    /// <summary>Starts to watch, without the window waiting for it.</summary>
+    public static Task<PlaceWatch> StartAsync(string ip) => Task.Run(() => new PlaceWatch(ip));
+
     public PlaceWatch(string ip)
     {
         this.ip = ip;
@@ -220,6 +246,8 @@ public sealed class PlaceWatch : IDisposable
         place = place with { Network = place.Network ?? network };
         return !route.HasChanged && (network is null || network == place.Network) ? place : null;
     }
+
+    public Task<HostPlace?> StayedAsync() => Task.Run(Stayed);
 
     public void Dispose() => route.Dispose();
 }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net.NetworkInformation;
 using NetScannerDesktop.Models;
 using NetScannerDesktop.Services;
 using Xunit;
@@ -577,8 +578,8 @@ public class DeviceKindTests
     public void This_pc_is_known_by_all_its_addresses()
     {
         NetworkSnapshot networks = NetworkSnapshot.Read();
-        Assert.All(LocalNetwork.OwnAddresses(), ip => Assert.True(networks.IsThisPc(ip)));
-        Assert.All(LocalNetwork.Attachments(), a => Assert.True(networks.IsThisPc(a.Address)));
+        Assert.All(LocalNetwork.OwnAddresses(NetworkInterface.GetAllNetworkInterfaces()), ip => Assert.True(networks.IsThisPc(ip)));
+        Assert.All(LocalNetwork.Attachments(NetworkInterface.GetAllNetworkInterfaces()), a => Assert.True(networks.IsThisPc(a.Address)));
         Assert.True(networks.IsThisPc("127.0.0.9"));
         Assert.False(networks.IsThisPc("192.0.2.1")); // TEST-NET-1, for documentation only
     }

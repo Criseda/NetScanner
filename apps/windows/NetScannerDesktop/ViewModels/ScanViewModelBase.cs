@@ -162,11 +162,13 @@ public abstract partial class ScanViewModelBase : ObservableObject
     /// would hide the column headings for a moment, and one that has the focus
     /// would lose it.
     /// </param>
+    /// <param name="ending">Runs last, however the scan ended, while it still counts as running.</param>
     protected async Task<ScanOutcome> RunScanAsync(
         Action clearResults,
         Func<TimeSpan, string> progressStatus,
         Func<CancellationToken, Stopwatch, Task> scan,
-        Func<TimeSpan, string> cancelledStatus)
+        Func<TimeSpan, string> cancelledStatus,
+        Func<Task>? ending = null)
     {
         HideNotice();
         Diagnostics.ScanStarted();
@@ -209,6 +211,11 @@ public abstract partial class ScanViewModelBase : ObservableObject
             timer.Stop();
             Callbacks.End();
             refreshProgress = null;
+            if (ending is not null)
+            {
+                await ending();
+            }
+
             scanStopwatch = null;
             CurrentProgress = null;
             runningScan = null;

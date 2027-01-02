@@ -47,17 +47,20 @@ public static class LocalNetwork
     /// which have no neighbors to discover.
     /// </summary>
     public static List<LocalSubnet> GetLocalSubnets() =>
-        InOrder(MarkPrimary(Attachments().Select(a => (a.Subnet, a.DefaultRouteMetric)).ToList()));
+        SubnetsOf(Attachments(NetworkInterface.GetAllNetworkInterfaces()));
+
+    internal static List<LocalSubnet> SubnetsOf(IEnumerable<Attachment> attachments) =>
+        InOrder(MarkPrimary(attachments.Select(a => (a.Subnet, a.DefaultRouteMetric)).ToList()));
 
     /// <summary>
     /// Every IPv4 address of this computer, also those on networks that are
     /// not offered for scanning, such as a VPN's. An adapter that is down does
     /// not count: another device can have its address by now.
     /// </summary>
-    internal static HashSet<string> OwnAddresses()
+    internal static HashSet<string> OwnAddresses(IEnumerable<NetworkInterface> adapters)
     {
         var found = new HashSet<string>();
-        foreach (NetworkInterface adapter in NetworkInterface.GetAllNetworkInterfaces())
+        foreach (NetworkInterface adapter in adapters)
         {
             if (adapter.OperationalStatus != OperationalStatus.Up)
             {
@@ -83,12 +86,12 @@ public static class LocalNetwork
     /// The same networks as this computer is connected to them, in no order.
     /// One reached by cable and by Wi-Fi is there twice.
     /// </summary>
-    internal static List<Attachment> Attachments()
+    internal static List<Attachment> Attachments(IEnumerable<NetworkInterface> adapters)
     {
         var found = new List<Attachment>();
         Dictionary<uint, uint> defaultRoutes = DefaultRouteMetrics();
 
-        foreach (NetworkInterface adapter in NetworkInterface.GetAllNetworkInterfaces())
+        foreach (NetworkInterface adapter in adapters)
         {
             if (adapter.OperationalStatus != OperationalStatus.Up ||
                 adapter.NetworkInterfaceType is NetworkInterfaceType.Loopback

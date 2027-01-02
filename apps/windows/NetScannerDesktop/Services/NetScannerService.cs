@@ -316,7 +316,9 @@ public sealed class NetScannerService(string? enginePath = null) : INetScannerSe
 
         try
         {
-            if (!process.Start())
+            // Not on the thread of the window: a virus scanner can look at the
+            // engine first, and Windows only returns after that.
+            if (!await Task.Run(process.Start, cancellationToken))
             {
                 throw new InvalidOperationException("The scan engine could not be started.");
             }
@@ -329,7 +331,7 @@ public sealed class NetScannerService(string? enginePath = null) : INetScannerSe
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
 
-        using (cancellationToken.Register(TryKillTree))
+        using (cancellationToken.Register(TryKill))
         {
             await process.WaitForExitAsync(cancellationToken);
             await Task.WhenAll(stdoutDone.Task, stderrDone.Task);
@@ -337,13 +339,13 @@ public sealed class NetScannerService(string? enginePath = null) : INetScannerSe
 
         return process.ExitCode;
 
-        void TryKillTree()
+        void TryKill()
         {
             try
             {
                 if (!process.HasExited)
                 {
-                    process.Kill(entireProcessTree: true);
+                    process.Kill(); // Only on Linux does the engine start others, and looking for them takes a while.
                 }
             }
             catch

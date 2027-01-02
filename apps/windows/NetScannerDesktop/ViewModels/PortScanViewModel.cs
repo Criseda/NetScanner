@@ -323,7 +323,6 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
         AppSettings.PushRecent(AppSettings.PortRecent, target);
 
         int clearCount = ScanHistoryService.Shared.ClearCount;
-        using var place = new PlaceWatch(target);
         var portProgress = Callbacks.Create<PortResult>(port =>
         {
             AddPort(port);
@@ -337,16 +336,18 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
                 : $"Scanning {target} • {ProgressStatusPart(withRemaining: true)} • {FormatElapsed(elapsed)} • {PortCountTitle}…",
             async (token, stopwatch) =>
             {
+                using PlaceWatch place = await PlaceWatch.StartAsync(target);
                 PortScanResult result = await Scanner.ScanPortsAsync(
                     target, start, end, portProgress, Callbacks.Create<string>(AppendLogLine), token, timeout,
                     Callbacks.Create<ScanProgress>(ReportScanProgress));
 
                 string total = FormatElapsed(stopwatch.Elapsed);
+                HostPlace? stayed = await place.StayedAsync();
                 StatusText = result.OpenPorts.Count == 0
                     ? $"No open ports on {target} ({range}, {total})."
                     : $"{PortCountTitle} on {target} ({range}, {total}).";
 
-                if (place.Stayed() is { } at)
+                if (stayed is { } at)
                 {
                     ScanHistoryService.Shared.Record(target, at, range, OpenPorts, clearCount);
                 }
@@ -466,7 +467,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
         IpAddress = cleanIp;
         ClearPorts();
 
-        HostPlace place = NetworkSnapshot.Read().PlaceOf(cleanIp);
+        HostPlace place = NetworkSnapshot.Latest.PlaceOf(cleanIp);
         place = place with { Mac = macAddress ?? place.Mac };
         if (ScanHistoryService.Shared.TryGet(cleanIp, place, out var history))
         {
