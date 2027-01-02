@@ -40,11 +40,7 @@ struct DiscoveryView: View {
         } message: {
             Text("Large sweeps take longer and send many probes. Make sure you are allowed to scan this network.")
         }
-        .fileExporter(
-            isPresented: Binding(get: { exportedCSV != nil }, set: { if !$0 { exportedCSV = nil } }),
-            document: exportedCSV, contentType: .commaSeparatedText,
-            defaultFilename: "Hosts \(model.scannedSubnet?.description ?? "")"
-        ) { _ in }
+        .csvExporter($exportedCSV, defaultFilename: "Hosts \(model.scannedSubnet?.description ?? "")")
     }
 
     // MARK: Toolbar

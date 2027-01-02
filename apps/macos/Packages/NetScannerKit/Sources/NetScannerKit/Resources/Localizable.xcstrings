@@ -48,6 +48,9 @@
     "File sharing" : {
 
     },
+    "Found At" : {
+
+    },
     "Found Via" : {
 
     },
@@ -58,6 +61,9 @@
 
     },
     "IP Address" : {
+
+    },
+    "Kind" : {
 
     },
     "MAC Address" : {

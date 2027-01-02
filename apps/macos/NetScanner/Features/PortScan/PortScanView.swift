@@ -23,11 +23,7 @@ struct PortScanView: View {
             .navigationSubtitle(subtitle)
             .searchable(text: $model.searchText, prompt: "Search ports")
             .toolbar { toolbar }
-            .fileExporter(
-                isPresented: Binding(get: { exportedCSV != nil }, set: { if !$0 { exportedCSV = nil } }),
-                document: exportedCSV, contentType: .commaSeparatedText,
-                defaultFilename: "Open ports \(model.scannedHost?.description ?? "")"
-            ) { _ in }
+            .csvExporter($exportedCSV, defaultFilename: "Open ports \(model.scannedHost?.description ?? "")")
     }
 
     // MARK: Toolbar
@@ -56,7 +52,8 @@ struct PortScanView: View {
                     SystemActions.copy(ResultExport.tabSeparated(model.visiblePorts))
                 }
                 Button("Export as CSV…") {
-                    exportedCSV = CSVDocument(text: ResultExport.csv(model.visiblePorts))
+                    guard let host = model.scannedHost else { return }
+                    exportedCSV = CSVDocument(text: ResultExport.csv(model.visiblePorts, host: host))
                 }
             }
             .disabled(model.visiblePorts.isEmpty)

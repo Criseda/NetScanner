@@ -9,6 +9,21 @@
   differently, the menu of a port also offers the other of HTTP and HTTPS,
   except on 80 and 443. Which ports have a web page, and
   whether it is HTTPS, now comes from the engine.
+- Exported CSV files have the same columns as those of the Windows app, so
+  a script can read either. **A script that reads the old files needs a
+  change:** the names are now `ip_address`, `hostname` and so on, whatever
+  the language of the Mac, and the address comes first. New are
+  when a device was found (`found_at`), its kind, and in a list of ports the
+  address of the device they belong to. `status` is there, but still empty.
+- Copied rows of devices also say when each was found and what kind of
+  device it is, and "None open" after a port scan that found nothing.
+- A device's name that starts with a `"` also gets a `'` in front in copied
+  rows. A spreadsheet took it as the start of a quoted cell, which could
+  hide a formula or swallow the cells after it. An accent right after such a
+  character, or after `=`, `+`, `-` or `@`, no longer gets a name past the
+  check.
+- A CSV export that cannot be saved shows an alert with the reason. Nothing
+  was said before.
 
 ## 2.0.0
 

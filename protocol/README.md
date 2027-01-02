@@ -22,8 +22,9 @@ The apps' Export buttons write the same columns, whichever app is used:
 
 `kind` is the id the engine gives. `status` is `new`, `not_seen` or empty:
 a device that was not seen is listed with the time it last was. Scripts read these files, so columns
-are only ever added, at the end. The Windows app's tests compare its
-export with them; the macOS app is to follow (#134).
+are only ever added, at the end. The tests of both apps compare their
+export with them. The macOS app leaves `status` empty until it can tell
+(#121).
 
 `networks.json` has cases of when a computer is on the same network as
 before. Both apps save results and show them only there, so the rule has

@@ -1,6 +1,12 @@
 import Foundation
 
 /// Plain-text forms of scan results, for the clipboard and for files.
+///
+/// The files are for scripts: they have the same columns as those of the
+/// Windows app, with names that do not change with the language
+/// (`protocol/export` at the top of the repository has an example of each).
+/// Only add new columns, at the end. Copied rows are for people, and have
+/// the headings of the tables.
 public enum ResultExport {
     // MARK: Hosts
 
@@ -12,18 +18,46 @@ public enum ResultExport {
             String(localized: "MAC Address", bundle: .module),
             String(localized: "Found Via", bundle: .module),
             String(localized: "Open Ports", bundle: .module),
+            String(localized: "Found At", bundle: .module),
+            String(localized: "Kind", bundle: .module),
         ]
     }
 
     private static func row(_ host: DiscoveredHost) -> [String] {
         [
             host.hostname ?? "", host.ip.description, host.vendor ?? "", host.macAddress ?? "",
-            host.source.label, host.openPorts.map { $0.map(\.shortText).joined(separator: ", ") } ?? "",
+            host.source.label,
+            // All of them; `summary` is only asked for its "None open".
+            host.openPorts.map { $0.summary(limit: $0.count) } ?? "",
+            // With the day, as rows may be pasted and read much later.
+            host.foundAt.formatted(date: .numeric, time: .standard),
+            host.kind?.label ?? "",
         ]
     }
 
     public static func csv(_ hosts: some Sequence<DiscoveredHost>) -> String {
-        csv(headers: hostHeaders, rows: hosts.map(row))
+        csv(
+            headers: [
+                "ip_address", "hostname", "mac_address", "vendor", "source", "found_at", "ports", "kind", "status",
+            ],
+            rows: hosts.map { host in
+                [
+                    host.ip.description, host.hostname ?? "", host.macAddress ?? "", host.vendor ?? "",
+                    host.source.label, localTimestamp(host.foundAt), portList(host.openPorts ?? []),
+                    host.kind?.engineValue ?? "",
+                    // Whether a device is new or was not seen: this app does not know yet.
+                    "",
+                ]
+            })
+    }
+
+    /// "2026-10-01T18:30:05", in this Mac's time zone, as the Windows app writes it.
+    private static func localTimestamp(_ date: Date) -> String {
+        date.formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day().time(includingFractionalSeconds: false))
+    }
+
+    private static func portList(_ ports: [OpenPort]) -> String {
+        ports.sorted { $0.port < $1.port }.map(\.shortText).joined(separator: ", ")
     }
 
     /// Tab-separated, so it pastes into Numbers or a spreadsheet as cells
@@ -51,8 +85,16 @@ public enum ResultExport {
         ]
     }
 
-    public static func csv(_ ports: some Sequence<OpenPort>) -> String {
-        csv(headers: portHeaders, rows: ports.map(row))
+    /// `host` is the one the ports were found on, so the file says it too.
+    public static func csv(_ ports: some Sequence<OpenPort>, host: IPv4) -> String {
+        csv(
+            headers: ["ip_address", "port", "service", "iana_service", "category", "description"],
+            rows: ports.map { port in
+                [
+                    host.description, String(port.port), port.service ?? "", port.iana ?? "",
+                    port.category?.label ?? "", port.description ?? "",
+                ]
+            })
     }
 
     public static func tabSeparated(_ ports: some Sequence<OpenPort>) -> String {
@@ -69,19 +111,28 @@ public enum ResultExport {
             .joined(separator: "\r\n") + "\r\n"
     }
 
+    // The fields below are read by Unicode scalar, not by `Character`: to
+    // Swift, a `=` or `"` with a combining accent after it is one other
+    // character, but a spreadsheet still sees the `=` or `"`.
+
     private static func csvField(_ text: String) -> String {
         let field = withoutFormula(text)
-        guard field.contains(where: { $0 == "," || $0 == "\"" || $0.isNewline }) else {
+        guard field.unicodeScalars.contains(where: { ",\"\r\n".unicodeScalars.contains($0) }) else {
             return field
         }
-        return "\"" + field.replacingOccurrences(of: "\"", with: "\"\"") + "\""
+        var quoted = "\""
+        for scalar in field.unicodeScalars {
+            if scalar == "\"" { quoted.unicodeScalars.append(scalar) }
+            quoted.unicodeScalars.append(scalar)
+        }
+        return quoted + "\""
     }
 
     /// Devices choose their own names, and a spreadsheet runs a cell that
     /// starts with one of these as a formula. A `'` in front makes it text,
     /// as in the Windows app (`Csv.cs`).
     private static func withoutFormula(_ field: String) -> String {
-        guard let first = field.first, "=+-@".contains(first) else { return field }
+        guard let first = field.unicodeScalars.first, "=+-@".unicodeScalars.contains(first) else { return field }
         return "'" + field
     }
 
@@ -91,7 +142,21 @@ public enum ResultExport {
             .joined(separator: "\n") + "\n"
     }
 
+    /// One cell of copied rows. A `"` in front would start a quoted cell,
+    /// which can hide a formula or swallow the cells after it, so it becomes
+    /// text as well. A file needs no such rule: there it is always quoted.
     private static func tsvField(_ field: String) -> String {
-        String(withoutFormula(field).map { $0 == "\t" || $0.isNewline ? " " : $0 })
+        let cell = field.unicodeScalars.first == "\"" ? "'" + field : withoutFormula(field)
+        return String(cell.map { $0 == "\t" || $0.isNewline ? " " : $0 })
+    }
+
+    // MARK: Saving
+
+    /// Why a file was not saved, to show to the user. Nil when it was, and
+    /// when the user cancelled, who needs no message about that.
+    public static func failureReason(_ result: Result<URL, any Error>) -> String? {
+        guard case .failure(let error) = result else { return nil }
+        if error is CancellationError || (error as? CocoaError)?.code == .userCancelled { return nil }
+        return error.localizedDescription
     }
 }

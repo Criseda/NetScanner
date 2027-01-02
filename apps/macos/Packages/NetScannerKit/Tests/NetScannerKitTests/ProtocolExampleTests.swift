@@ -7,10 +7,13 @@ import Testing
 /// (`protocol/README.md` at the top of the repository).
 @Suite("Shared protocol examples")
 struct ProtocolExampleTests {
-    private func lines(of name: String) throws -> [Data] {
+    private func example(_ path: String) throws -> String {
         let root = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../../../../..").standardized
-        let text = try String(contentsOf: root.appending(path: "protocol/\(name).ndjson"), encoding: .utf8)
-        return text.split(separator: "\n").map { Data($0.utf8) }
+        return try String(contentsOf: root.appending(path: "protocol/\(path)"), encoding: .utf8)
+    }
+
+    private func lines(of name: String) throws -> [Data] {
+        try example("\(name).ndjson").split(separator: "\n").map { Data($0.utf8) }
     }
 
     private func events(in name: String) throws -> [EngineEvent?] {
@@ -58,6 +61,36 @@ struct ProtocolExampleTests {
                 .progress(ScanProgress(phase: .ports, done: 1024, total: 1024)),
                 .portScanFinished(openPorts: [4, 22, 443], elapsed: .milliseconds(512)),
             ])
+    }
+
+    /// The Windows app's tests compare its export with the same files.
+    @Test func exportsTheSameColumnsAsTheWindowsApp() throws {
+        var ports: [OpenPort] = []
+        for case .portFound(let port) in try events(in: "ports").compactMap({ $0 }) {
+            ports.append(port)
+        }
+        let sorted = ports.sorted { $0.port < $1.port }
+        #expect(try ResultExport.csv(sorted, host: IPv4(192, 168, 1, 10)) == example("export/ports.csv"))
+
+        // The file has the time on the clock of the computer, without its zone.
+        let foundAt = try #require(
+            Calendar(identifier: .gregorian).date(
+                from: DateComponents(year: 2026, month: 10, day: 1, hour: 18, minute: 30, second: 5)))
+        var hosts: [DiscoveredHost] = []
+        for event in try events(in: "discovery") {
+            switch event {
+            case .hostFound(let ip, let source):
+                // Ports in the order the scan found them: the file sorts them.
+                let known = ip == IPv4(192, 168, 1, 10) ? ports : nil
+                hosts.append(DiscoveredHost(ip: ip, source: source, foundAt: foundAt, openPorts: known))
+            case .hostDetail(let detail):
+                let index = try #require(hosts.firstIndex { $0.ip == detail.ip })
+                hosts[index].apply(detail)
+            default:
+                continue
+            }
+        }
+        #expect(try ResultExport.csv(hosts) == example("export/hosts.csv"))
     }
 
     @Test func readsAnError() throws {

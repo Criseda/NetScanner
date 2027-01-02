@@ -72,7 +72,8 @@ yet tried it on a real machine of that kind. "–" means it does not apply.
 | Which ports have a web page, and if it is HTTPS (`port.web`) | ✓ | Check | ✓ |
 | The other of HTTP and HTTPS in the menu of a port | – | Check | Check |
 | Copy as text, CSV export | – | ✓ | ✓ |
-| The same CSV columns from both apps (`protocol/export`) | – | To do | ✓ |
+| The same CSV columns from both apps (`protocol/export`) | – | Check | ✓ |
+| A reason when an export cannot be saved | – | Check | ✓ |
 | The last devices of a network shown at launch | – | To do | ✓ |
 | Scan at launch on a network scanned before | – | To do | ✓ |
 | New devices marked, and those not seen in a scan listed | – | To do | ✓ |
