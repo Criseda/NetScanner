@@ -66,8 +66,10 @@ public sealed partial class HostResult : ObservableObject
     [NotifyPropertyChangedFor(nameof(KindGlyph), nameof(KindLabel), nameof(NameWithoutHostname), nameof(ShowKindIcon), nameof(ShowUnknownIcon), nameof(KnownKind), nameof(DetailsTitle), nameof(AllDetailsText))]
     private string? kind;
 
-    /// <summary>One of this computer's own addresses.</summary>
-    public bool IsThisPc { get; set; }
+    /// <summary>One of this computer's own addresses. Those can change between two scans.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(KindGlyph), nameof(KindLabel), nameof(NameWithoutHostname), nameof(ShowKindIcon), nameof(ShowUnknownIcon), nameof(KnownKind), nameof(DetailsTitle), nameof(AllDetailsText))]
+    private bool isThisPc;
 
     public bool IsKindKnown => IsThisPc || !string.IsNullOrEmpty(Kind);
 

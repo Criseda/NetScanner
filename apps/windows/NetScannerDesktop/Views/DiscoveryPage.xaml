@@ -471,7 +471,7 @@
                                                     Glyph="{x:Bind KindGlyph, Mode=OneWay}"
                                                     FontSize="16"
                                                     HorizontalAlignment="Left"
-                                                    Visibility="{x:Bind IsThisPc}"
+                                                    Visibility="{x:Bind IsThisPc, Mode=OneWay}"
                                                     ToolTipService.ToolTip="{x:Bind KindLabel, Mode=OneWay}"
                                                     Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
                                                 <FontIcon
