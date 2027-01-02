@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The scan fields, the results and the details of a device each have a
+  rounded panel again, as in the Settings of Windows 11.
 - A port scan says early on when the device does not answer and this PC is
   not on its network, for example because Wi-Fi is off. Before, it ran to
   the end, and then said that there were no open ports. The scan can be

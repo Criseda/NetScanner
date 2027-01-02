@@ -38,10 +38,13 @@
         <SplitView.Pane>
             <Grid>
                 <!-- Here and not as the PaneBackground, which would not follow the theme when code sets it. -->
-                <Border x:Name="DetailsOverlayBackground" Background="{ThemeResource AcrylicInAppFillColorDefaultBrush}" />
                 <Border
+                    x:Name="DetailsOverlayBackground"
+                    Background="{ThemeResource AcrylicInAppFillColorDefaultBrush}"
                     BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
-                    BorderThickness="1,0,0,0">
+                    BorderThickness="1,0,0,0" />
+                <Border x:Name="DetailsCard" Style="{StaticResource CardBorderStyle}" Margin="{x:Bind local:DiscoveryPage.DetailsCardMargin}" Padding="0" />
+                <Border x:Name="DetailsContent" CornerRadius="{StaticResource OverlayCornerRadius}">
                     <local:HostDetailsPane x:Name="DetailsPane" Summary="{x:Bind ViewModel.Summary, Mode=OneWay}" PreviewKeyDown="DetailsPane_PreviewKeyDown" />
                 </Border>
             </Grid>
@@ -139,104 +142,108 @@
                 </CommandBar>
             </Grid>
 
-            <Grid x:Name="ScanForm" Grid.Row="1" Margin="0,4,0,8" ColumnSpacing="16">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-                <StackPanel Orientation="Horizontal" Spacing="12">
-                    <Grid ColumnSpacing="10" RowSpacing="4">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="240" />
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-                        <TextBlock Text="Subnet" Style="{StaticResource ToolbarLabelStyle}" />
-                        <AutoSuggestBox
-                            x:Name="SubnetBox"
-                            Grid.Column="1"
-                            PlaceholderText="192.168.1.0/24"
-                            Text="{x:Bind ViewModel.Subnet, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                            ItemsSource="{x:Bind ViewModel.SubnetSuggestions}"
-                            ToolTipService.ToolTip="{x:Bind ViewModel.HostEstimateText, Mode=OneWay}"
-                            AutomationProperties.Name="Subnet"
-                            AutomationProperties.HelpText="{x:Bind ViewModel.SubnetErrorText, Mode=OneWay}"
-                            SuggestionChosen="SubnetBox_SuggestionChosen"
-                            QuerySubmitted="SubnetBox_QuerySubmitted">
-                            <AutoSuggestBox.ItemTemplate>
-                                <!--
-                                    The dropdown is only as wide as the box, so the
-                                    subnet always gets its full width and the adapter
-                                    name takes what is left, trimmed (tooltip has it all).
-                                -->
-                                <DataTemplate x:DataType="services:SubnetSuggestion">
-                                    <Grid ColumnSpacing="12" ToolTipService.ToolTip="{x:Bind Label}">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="{x:Bind Cidr}" TextWrapping="NoWrap" VerticalAlignment="Center" />
-                                        <TextBlock
-                                            Grid.Column="1"
-                                            Text="{x:Bind Label}"
-                                            Style="{StaticResource CaptionTextBlockStyle}"
-                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                            TextWrapping="NoWrap"
-                                            TextTrimming="CharacterEllipsis"
-                                            HorizontalAlignment="Right"
-                                            VerticalAlignment="Center" />
-                                    </Grid>
-                                </DataTemplate>
-                            </AutoSuggestBox.ItemTemplate>
-                        </AutoSuggestBox>
-                        <TextBlock
-                            Grid.Row="1"
-                            Grid.Column="1"
-                            Text="{x:Bind ViewModel.SubnetErrorText, Mode=OneWay}"
-                            Style="{StaticResource ErrorTextStyle}"
-                            Visibility="{x:Bind ViewModel.HasSubnetError, Mode=OneWay}" />
-                    </Grid>
-                    <Button
-                        Style="{StaticResource AccentButtonStyle}"
-                        MinWidth="92"
-                        VerticalAlignment="Top"
-                        Click="ScanButton_Click"
-                        IsEnabled="{x:Bind ViewModel.CanScanOrStop, Mode=OneWay}"
-                        ToolTipService.ToolTip="{x:Bind local:PageHelpers.ScanButtonTip(ViewModel.IsScanning), Mode=OneWay}"
-                        AutomationProperties.Name="{x:Bind local:PageHelpers.ScanButtonName(ViewModel.IsScanning, 'discovery'), Mode=OneWay}">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <FontIcon Glyph="{x:Bind local:PageHelpers.ScanButtonGlyph(ViewModel.IsScanning), Mode=OneWay}" FontSize="14" />
-                            <TextBlock Text="{x:Bind local:PageHelpers.ScanButtonText(ViewModel.IsScanning), Mode=OneWay}" />
-                        </StackPanel>
-                    </Button>
-                </StackPanel>
+            <Border Grid.Row="1" Style="{StaticResource CardBorderStyle}" Margin="0,8,0,0" Padding="16,12">
+                <Grid x:Name="ScanForm" ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <Grid ColumnSpacing="10" RowSpacing="4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="240" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="Subnet" Style="{StaticResource ToolbarLabelStyle}" />
+                            <AutoSuggestBox
+                                x:Name="SubnetBox"
+                                Grid.Column="1"
+                                PlaceholderText="192.168.1.0/24"
+                                Text="{x:Bind ViewModel.Subnet, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                ItemsSource="{x:Bind ViewModel.SubnetSuggestions}"
+                                ToolTipService.ToolTip="{x:Bind ViewModel.HostEstimateText, Mode=OneWay}"
+                                AutomationProperties.Name="Subnet"
+                                AutomationProperties.HelpText="{x:Bind ViewModel.SubnetErrorText, Mode=OneWay}"
+                                SuggestionChosen="SubnetBox_SuggestionChosen"
+                                QuerySubmitted="SubnetBox_QuerySubmitted">
+                                <AutoSuggestBox.ItemTemplate>
+                                    <!--
+                                        The dropdown is only as wide as the box, so the
+                                        subnet always gets its full width and the adapter
+                                        name takes what is left, trimmed (tooltip has it all).
+                                    -->
+                                    <DataTemplate x:DataType="services:SubnetSuggestion">
+                                        <Grid ColumnSpacing="12" ToolTipService.ToolTip="{x:Bind Label}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{x:Bind Cidr}" TextWrapping="NoWrap" VerticalAlignment="Center" />
+                                            <TextBlock
+                                                Grid.Column="1"
+                                                Text="{x:Bind Label}"
+                                                Style="{StaticResource CaptionTextBlockStyle}"
+                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                TextWrapping="NoWrap"
+                                                TextTrimming="CharacterEllipsis"
+                                                HorizontalAlignment="Right"
+                                                VerticalAlignment="Center" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </AutoSuggestBox.ItemTemplate>
+                            </AutoSuggestBox>
+                            <TextBlock
+                                Grid.Row="1"
+                                Grid.Column="1"
+                                Text="{x:Bind ViewModel.SubnetErrorText, Mode=OneWay}"
+                                Style="{StaticResource ErrorTextStyle}"
+                                Visibility="{x:Bind ViewModel.HasSubnetError, Mode=OneWay}" />
+                        </Grid>
+                        <Button
+                            Style="{StaticResource AccentButtonStyle}"
+                            MinWidth="92"
+                            VerticalAlignment="Top"
+                            Click="ScanButton_Click"
+                            IsEnabled="{x:Bind ViewModel.CanScanOrStop, Mode=OneWay}"
+                            ToolTipService.ToolTip="{x:Bind local:PageHelpers.ScanButtonTip(ViewModel.IsScanning), Mode=OneWay}"
+                            AutomationProperties.Name="{x:Bind local:PageHelpers.ScanButtonName(ViewModel.IsScanning, 'discovery'), Mode=OneWay}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="{x:Bind local:PageHelpers.ScanButtonGlyph(ViewModel.IsScanning), Mode=OneWay}" FontSize="14" />
+                                <TextBlock Text="{x:Bind local:PageHelpers.ScanButtonText(ViewModel.IsScanning), Mode=OneWay}" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
 
-                <!-- Below the other fields in a narrow window: see PlaceSearchBox. -->
-                <TextBox
-                    x:Name="FilterBox"
-                    Grid.Column="1"
-                    Width="260"
-                    VerticalAlignment="Top"
-                    PlaceholderText="Search devices (Ctrl+F)"
-                    AutomationProperties.Name="Search devices"
-                    Text="{x:Bind ViewModel.FilterText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-            </Grid>
+                    <!-- Below the other fields in a narrow window: see PlaceSearchBox. -->
+                    <TextBox
+                        x:Name="FilterBox"
+                        Grid.Column="1"
+                        Width="260"
+                        VerticalAlignment="Top"
+                        PlaceholderText="Search devices (Ctrl+F)"
+                        AutomationProperties.Name="Search devices"
+                        Text="{x:Bind ViewModel.FilterText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                </Grid>
+            </Border>
 
             <StackPanel Grid.Row="2">
                 <InfoBar
+                    Margin="{x:Bind local:PageHelpers.NoticeMargin(ViewModel.IsFirstRunTipOpen), Mode=OneWay}"
                     IsOpen="{x:Bind ViewModel.IsFirstRunTipOpen, Mode=TwoWay}"
                     Title="Find the devices on your network"
                     Message="Your subnet is pre-filled. Press Scan; results stream in live. Click a column header to sort, right-click a device for more actions."
                     Severity="Informational"
                     Closed="FirstRunTipBar_Closed" />
                 <InfoBar
+                    Margin="{x:Bind local:PageHelpers.NoticeMargin(ViewModel.IsNoticeOpen), Mode=OneWay}"
                     IsOpen="{x:Bind ViewModel.IsNoticeOpen, Mode=TwoWay}"
                     Message="{x:Bind ViewModel.NoticeText, Mode=OneWay}"
                     Severity="{x:Bind ViewModel.NoticeSeverity, Mode=OneWay}">
@@ -251,257 +258,258 @@
             </StackPanel>
 
             <!-- One device per row. Its text lines up with the title; the highlight of a row is wider. -->
-            <ScrollViewer
-                x:Name="HostsTableScroller"
-                Grid.Row="3"
-                Margin="-12,0,-12,0"
-                HorizontalScrollMode="Auto"
-                HorizontalScrollBarVisibility="Auto"
-                VerticalScrollMode="Disabled"
-                VerticalScrollBarVisibility="Disabled">
-                <Grid x:Name="HostsTable" HorizontalAlignment="Left">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                    </Grid.RowDefinitions>
+            <Border Grid.Row="3" Style="{StaticResource CardBorderStyle}" Margin="0,12,0,0" Padding="0">
+                <ScrollViewer
+                    x:Name="HostsTableScroller"
+                    Margin="4"
+                    HorizontalScrollMode="Auto"
+                    HorizontalScrollBarVisibility="Auto"
+                    VerticalScrollMode="Disabled"
+                    VerticalScrollBarVisibility="Disabled">
+                    <Grid x:Name="HostsTable" HorizontalAlignment="Left">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
 
-                    <!-- Column headers: click to sort, click again to reverse. -->
-                    <Border
-                        Visibility="{x:Bind ViewModel.ShowHeadings, Mode=OneWay}"
-                        Padding="{StaticResource TableRowPadding}"
-                        BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
-                        BorderThickness="0,0,0,1">
-                        <local:TableHeader x:Name="HostsHeader" Columns="{x:Bind local:DiscoveryPage.Columns}">
-                            <Button Grid.Column="1" Style="{StaticResource TableHeaderButtonStyle}" Command="{x:Bind ViewModel.SortByCommand}" CommandParameter="name" AutomationProperties.Name="{x:Bind ViewModel.SortLabel('name', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}">
-                                <TextBlock Style="{StaticResource TableHeaderTextStyle}"><Run Text="Name" /><Run Text="  " /><Run Text="{x:Bind ViewModel.SortGlyph('name', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}" FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="10" /></TextBlock>
-                            </Button>
-                            <Button Grid.Column="2" Style="{StaticResource TableHeaderButtonStyle}" Command="{x:Bind ViewModel.SortByCommand}" CommandParameter="ip" AutomationProperties.Name="{x:Bind ViewModel.SortLabel('ip', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}">
-                                <TextBlock Style="{StaticResource TableHeaderTextStyle}"><Run Text="IP address" /><Run Text="  " /><Run Text="{x:Bind ViewModel.SortGlyph('ip', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}" FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="10" /></TextBlock>
-                            </Button>
-                            <Button Grid.Column="3" Style="{StaticResource TableHeaderButtonStyle}" Command="{x:Bind ViewModel.SortByCommand}" CommandParameter="vendor" AutomationProperties.Name="{x:Bind ViewModel.SortLabel('vendor', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}">
-                                <TextBlock Style="{StaticResource TableHeaderTextStyle}"><Run Text="Manufacturer" /><Run Text="  " /><Run Text="{x:Bind ViewModel.SortGlyph('vendor', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}" FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="10" /></TextBlock>
-                            </Button>
-                            <Button Grid.Column="4" Style="{StaticResource TableHeaderButtonStyle}" Command="{x:Bind ViewModel.SortByCommand}" CommandParameter="mac" AutomationProperties.Name="{x:Bind ViewModel.SortLabel('mac', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}">
-                                <TextBlock Style="{StaticResource TableHeaderTextStyle}"><Run Text="MAC address" /><Run Text="  " /><Run Text="{x:Bind ViewModel.SortGlyph('mac', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}" FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="10" /></TextBlock>
-                            </Button>
-                            <Button
-                                Grid.Column="5"
-                                Style="{StaticResource TableHeaderButtonStyle}"
-                                Command="{x:Bind ViewModel.SortByCommand}"
-                                CommandParameter="source"
-                                ToolTipService.ToolTip="How the device was first seen: TCP probe, mDNS or SSDP reply, the ARP table (quiet on TCP) or ICMP ping"
-                                AutomationProperties.Name="{x:Bind ViewModel.SortLabel('source', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}">
-                                <TextBlock Style="{StaticResource TableHeaderTextStyle}"><Run Text="Found via" /><Run Text="  " /><Run Text="{x:Bind ViewModel.SortGlyph('source', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}" FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="10" /></TextBlock>
-                            </Button>
-                            <Button
-                                Grid.Column="6"
-                                Style="{StaticResource TableHeaderButtonStyle}"
-                                Command="{x:Bind ViewModel.SortByCommand}"
-                                CommandParameter="ports"
-                                ToolTipService.ToolTip="From the last port scan of each device"
-                                AutomationProperties.Name="{x:Bind ViewModel.SortLabel('ports', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}">
-                                <TextBlock Style="{StaticResource TableHeaderTextStyle}"><Run Text="Open ports" /><Run Text="  " /><Run Text="{x:Bind ViewModel.SortGlyph('ports', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}" FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="10" /></TextBlock>
-                            </Button>
-                            <Button Grid.Column="7" Style="{StaticResource TableHeaderButtonStyle}" Command="{x:Bind ViewModel.SortByCommand}" CommandParameter="found" AutomationProperties.Name="{x:Bind ViewModel.SortLabel('found', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}">
-                                <TextBlock Style="{StaticResource TableHeaderTextStyle}"><Run Text="Found at" /><Run Text="  " /><Run Text="{x:Bind ViewModel.SortGlyph('found', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}" FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="10" /></TextBlock>
-                            </Button>
-                        </local:TableHeader>
-                    </Border>
+                        <!-- Column headers: click to sort, click again to reverse. -->
+                        <Border
+                            Visibility="{x:Bind ViewModel.ShowHeadings, Mode=OneWay}"
+                            Padding="{StaticResource TableRowPadding}"
+                            BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                            BorderThickness="0,0,0,1">
+                            <local:TableHeader x:Name="HostsHeader" Columns="{x:Bind local:DiscoveryPage.Columns}">
+                                <Button Grid.Column="1" Style="{StaticResource TableHeaderButtonStyle}" Command="{x:Bind ViewModel.SortByCommand}" CommandParameter="name" AutomationProperties.Name="{x:Bind ViewModel.SortLabel('name', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}">
+                                    <TextBlock Style="{StaticResource TableHeaderTextStyle}"><Run Text="Name" /><Run Text="  " /><Run Text="{x:Bind ViewModel.SortGlyph('name', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}" FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="10" /></TextBlock>
+                                </Button>
+                                <Button Grid.Column="2" Style="{StaticResource TableHeaderButtonStyle}" Command="{x:Bind ViewModel.SortByCommand}" CommandParameter="ip" AutomationProperties.Name="{x:Bind ViewModel.SortLabel('ip', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}">
+                                    <TextBlock Style="{StaticResource TableHeaderTextStyle}"><Run Text="IP address" /><Run Text="  " /><Run Text="{x:Bind ViewModel.SortGlyph('ip', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}" FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="10" /></TextBlock>
+                                </Button>
+                                <Button Grid.Column="3" Style="{StaticResource TableHeaderButtonStyle}" Command="{x:Bind ViewModel.SortByCommand}" CommandParameter="vendor" AutomationProperties.Name="{x:Bind ViewModel.SortLabel('vendor', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}">
+                                    <TextBlock Style="{StaticResource TableHeaderTextStyle}"><Run Text="Manufacturer" /><Run Text="  " /><Run Text="{x:Bind ViewModel.SortGlyph('vendor', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}" FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="10" /></TextBlock>
+                                </Button>
+                                <Button Grid.Column="4" Style="{StaticResource TableHeaderButtonStyle}" Command="{x:Bind ViewModel.SortByCommand}" CommandParameter="mac" AutomationProperties.Name="{x:Bind ViewModel.SortLabel('mac', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}">
+                                    <TextBlock Style="{StaticResource TableHeaderTextStyle}"><Run Text="MAC address" /><Run Text="  " /><Run Text="{x:Bind ViewModel.SortGlyph('mac', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}" FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="10" /></TextBlock>
+                                </Button>
+                                <Button
+                                    Grid.Column="5"
+                                    Style="{StaticResource TableHeaderButtonStyle}"
+                                    Command="{x:Bind ViewModel.SortByCommand}"
+                                    CommandParameter="source"
+                                    ToolTipService.ToolTip="How the device was first seen: TCP probe, mDNS or SSDP reply, the ARP table (quiet on TCP) or ICMP ping"
+                                    AutomationProperties.Name="{x:Bind ViewModel.SortLabel('source', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}">
+                                    <TextBlock Style="{StaticResource TableHeaderTextStyle}"><Run Text="Found via" /><Run Text="  " /><Run Text="{x:Bind ViewModel.SortGlyph('source', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}" FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="10" /></TextBlock>
+                                </Button>
+                                <Button
+                                    Grid.Column="6"
+                                    Style="{StaticResource TableHeaderButtonStyle}"
+                                    Command="{x:Bind ViewModel.SortByCommand}"
+                                    CommandParameter="ports"
+                                    ToolTipService.ToolTip="From the last port scan of each device"
+                                    AutomationProperties.Name="{x:Bind ViewModel.SortLabel('ports', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}">
+                                    <TextBlock Style="{StaticResource TableHeaderTextStyle}"><Run Text="Open ports" /><Run Text="  " /><Run Text="{x:Bind ViewModel.SortGlyph('ports', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}" FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="10" /></TextBlock>
+                                </Button>
+                                <Button Grid.Column="7" Style="{StaticResource TableHeaderButtonStyle}" Command="{x:Bind ViewModel.SortByCommand}" CommandParameter="found" AutomationProperties.Name="{x:Bind ViewModel.SortLabel('found', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}">
+                                    <TextBlock Style="{StaticResource TableHeaderTextStyle}"><Run Text="Found at" /><Run Text="  " /><Run Text="{x:Bind ViewModel.SortGlyph('found', ViewModel.SortColumn, ViewModel.SortDescending), Mode=OneWay}" FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="10" /></TextBlock>
+                                </Button>
+                            </local:TableHeader>
+                        </Border>
 
-                    <!--
-                        While scanning, the header underline becomes the progress bar:
-                        indeterminate until the engine's first progress event,
-                        then the current phase's share done.
-                    -->
-                    <ProgressBar
-                        VerticalAlignment="Bottom"
-                        Maximum="100"
-                        Value="{x:Bind ViewModel.ProgressPercent, Mode=OneWay}"
-                        IsIndeterminate="{x:Bind ViewModel.IsProgressIndeterminate, Mode=OneWay}"
-                        Visibility="{x:Bind ViewModel.IsScanning, Mode=OneWay}"
-                        AutomationProperties.Name="Scan progress" />
+                        <!--
+                            While scanning, the header underline becomes the progress bar:
+                            indeterminate until the engine's first progress event,
+                            then the current phase's share done.
+                        -->
+                        <ProgressBar
+                            VerticalAlignment="Bottom"
+                            Maximum="100"
+                            Value="{x:Bind ViewModel.ProgressPercent, Mode=OneWay}"
+                            IsIndeterminate="{x:Bind ViewModel.IsProgressIndeterminate, Mode=OneWay}"
+                            Visibility="{x:Bind ViewModel.IsScanning, Mode=OneWay}"
+                            AutomationProperties.Name="Scan progress" />
 
-                    <ListView
-                        x:Name="HostsList"
-                        Grid.Row="1"
-                        ItemsSource="{x:Bind GroupedHosts.View}"
-                        IsSynchronizedWithCurrentItem="False"
-                        ItemContainerStyle="{StaticResource TableRowContainerStyle}"
-                        SelectionMode="Extended"
-                        DoubleTapped="HostsList_DoubleTapped"
-                        PreviewKeyDown="HostsList_PreviewKeyDown"
-                        ContextRequested="Rows_ContextRequested"
-                        AutomationProperties.Name="Devices">
-                        <!-- For the selected rows: RowMenu_Prepare fills it in. Opened by Rows_ContextRequested. -->
-                        <FlyoutBase.AttachedFlyout>
-                            <MenuFlyout>
-                                <MenuFlyoutItem x:Name="MenuScanPorts" Text="Scan ports" Click="ScanPorts_Click">
-                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE839;" /></MenuFlyoutItem.Icon>
-                                </MenuFlyoutItem>
-                                <MenuFlyoutItem x:Name="MenuShowDetails" Text="Show details" Click="ShowDetails_Click">
-                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE946;" /></MenuFlyoutItem.Icon>
-                                </MenuFlyoutItem>
-                                <MenuFlyoutItem x:Name="MenuOpenPortScan" Text="Open in Port scan" Click="OpenPortScan_Click" />
-                                <!-- One entry per column; what is not known of any row is greyed out. -->
-                                <MenuFlyoutSubItem Text="Copy">
-                                    <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xE8C8;" /></MenuFlyoutSubItem.Icon>
-                                    <MenuFlyoutItem x:Name="MenuCopyRows" Click="CopyRows_Click" KeyboardAcceleratorTextOverride="Ctrl+C" />
-                                    <MenuFlyoutSeparator />
-                                    <MenuFlyoutItem Text="IP address" Click="CopyIp_Click" />
-                                    <MenuFlyoutItem x:Name="MenuCopyName" Text="Name" Click="CopyName_Click" />
-                                    <MenuFlyoutItem x:Name="MenuCopyMac" Text="MAC address" Click="CopyMac_Click" />
-                                    <MenuFlyoutItem x:Name="MenuCopyVendor" Text="Manufacturer" Click="CopyVendor_Click" />
-                                    <MenuFlyoutItem x:Name="MenuCopyPorts" Text="Open ports" Click="CopyPorts_Click" />
-                                    <MenuFlyoutSeparator />
-                                    <MenuFlyoutItem Text="All details" Click="CopyAll_Click" />
-                                </MenuFlyoutSubItem>
-                                <!-- A guess until a port scan has looked; then the web pages it found. -->
-                                <MenuFlyoutSeparator x:Name="MenuOpenSeparator" />
-                                <MenuFlyoutItem x:Name="MenuOpen" Text="Open in browser" Click="OpenHost_Click">
-                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE774;" /></MenuFlyoutItem.Icon>
-                                </MenuFlyoutItem>
-                                <MenuFlyoutSubItem x:Name="MenuOpenPages" Text="Open in browser">
-                                    <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xE774;" /></MenuFlyoutSubItem.Icon>
-                                </MenuFlyoutSubItem>
-                            </MenuFlyout>
-                        </FlyoutBase.AttachedFlyout>
-                        <ListView.GroupStyle>
-                            <GroupStyle HidesIfEmpty="True">
-                                <GroupStyle.HeaderTemplate>
-                                    <DataTemplate x:DataType="models:HostGroup">
-                                        <TextBlock
-                                            Text="{x:Bind Heading, Mode=OneWay}"
-                                            Visibility="{x:Bind HasHeading}"
-                                            Style="{StaticResource BodyStrongTextBlockStyle}"
-                                            Margin="12,16,12,8" />
-                                    </DataTemplate>
-                                </GroupStyle.HeaderTemplate>
-                                <!-- Only as high as its text, so that the section without a heading has none. -->
-                                <GroupStyle.HeaderContainerStyle>
-                                    <Style TargetType="ListViewHeaderItem">
-                                        <Setter Property="Margin" Value="0" />
-                                        <Setter Property="Padding" Value="0" />
-                                        <Setter Property="MinHeight" Value="0" />
-                                        <Setter Property="IsTabStop" Value="False" />
-                                        <Setter Property="Template">
-                                            <Setter.Value>
-                                                <ControlTemplate TargetType="ListViewHeaderItem">
-                                                    <ContentPresenter />
-                                                </ControlTemplate>
-                                            </Setter.Value>
-                                        </Setter>
-                                    </Style>
-                                </GroupStyle.HeaderContainerStyle>
-                            </GroupStyle>
-                        </ListView.GroupStyle>
-                        <!-- A heading that stays at the top would be see-through there. -->
-                        <ListView.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <ItemsStackPanel AreStickyGroupHeadersEnabled="False" />
-                            </ItemsPanelTemplate>
-                        </ListView.ItemsPanel>
-                        <ListView.ItemTemplate>
-                            <DataTemplate x:DataType="models:HostResult">
-                                <Border Style="{StaticResource TableRowBorderStyle}">
-                                    <local:TableRowPanel
-                                        Columns="{x:Bind local:DiscoveryPage.Columns}"
-                                        Opacity="{x:Bind RowOpacity, Mode=OneWay}"
-                                        Margin="{StaticResource TableRowPadding}">
-                                        <FontIcon
-                                            Glyph="{x:Bind KindGlyph, Mode=OneWay}"
-                                            FontSize="16"
-                                            HorizontalAlignment="Left"
-                                            Visibility="{x:Bind IsThisPc, Mode=OneWay}"
-                                            ToolTipService.ToolTip="{x:Bind KindLabel, Mode=OneWay}"
-                                            Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
-                                        <FontIcon
-                                            Glyph="{x:Bind KindGlyph, Mode=OneWay}"
-                                            FontSize="16"
-                                            HorizontalAlignment="Left"
-                                            Visibility="{x:Bind ShowKindIcon, Mode=OneWay}"
-                                            ToolTipService.ToolTip="{x:Bind KindLabel, Mode=OneWay}"
-                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                        <FontIcon
-                                            Glyph="{x:Bind KindGlyph, Mode=OneWay}"
-                                            FontSize="16"
-                                            HorizontalAlignment="Left"
-                                            Visibility="{x:Bind ShowUnknownIcon, Mode=OneWay}"
-                                            ToolTipService.ToolTip="{x:Bind KindLabel, Mode=OneWay}"
-                                            Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-                                        <Grid Grid.Column="1" ColumnSpacing="8">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
+                        <ListView
+                            x:Name="HostsList"
+                            Grid.Row="1"
+                            ItemsSource="{x:Bind GroupedHosts.View}"
+                            IsSynchronizedWithCurrentItem="False"
+                            ItemContainerStyle="{StaticResource TableRowContainerStyle}"
+                            SelectionMode="Extended"
+                            DoubleTapped="HostsList_DoubleTapped"
+                            PreviewKeyDown="HostsList_PreviewKeyDown"
+                            ContextRequested="Rows_ContextRequested"
+                            AutomationProperties.Name="Devices">
+                            <!-- For the selected rows: RowMenu_Prepare fills it in. Opened by Rows_ContextRequested. -->
+                            <FlyoutBase.AttachedFlyout>
+                                <MenuFlyout>
+                                    <MenuFlyoutItem x:Name="MenuScanPorts" Text="Scan ports" Click="ScanPorts_Click">
+                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE839;" /></MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem x:Name="MenuShowDetails" Text="Show details" Click="ShowDetails_Click">
+                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE946;" /></MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem x:Name="MenuOpenPortScan" Text="Open in Port scan" Click="OpenPortScan_Click" />
+                                    <!-- One entry per column; what is not known of any row is greyed out. -->
+                                    <MenuFlyoutSubItem Text="Copy">
+                                        <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xE8C8;" /></MenuFlyoutSubItem.Icon>
+                                        <MenuFlyoutItem x:Name="MenuCopyRows" Click="CopyRows_Click" KeyboardAcceleratorTextOverride="Ctrl+C" />
+                                        <MenuFlyoutSeparator />
+                                        <MenuFlyoutItem Text="IP address" Click="CopyIp_Click" />
+                                        <MenuFlyoutItem x:Name="MenuCopyName" Text="Name" Click="CopyName_Click" />
+                                        <MenuFlyoutItem x:Name="MenuCopyMac" Text="MAC address" Click="CopyMac_Click" />
+                                        <MenuFlyoutItem x:Name="MenuCopyVendor" Text="Manufacturer" Click="CopyVendor_Click" />
+                                        <MenuFlyoutItem x:Name="MenuCopyPorts" Text="Open ports" Click="CopyPorts_Click" />
+                                        <MenuFlyoutSeparator />
+                                        <MenuFlyoutItem Text="All details" Click="CopyAll_Click" />
+                                    </MenuFlyoutSubItem>
+                                    <!-- A guess until a port scan has looked; then the web pages it found. -->
+                                    <MenuFlyoutSeparator x:Name="MenuOpenSeparator" />
+                                    <MenuFlyoutItem x:Name="MenuOpen" Text="Open in browser" Click="OpenHost_Click">
+                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE774;" /></MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutSubItem x:Name="MenuOpenPages" Text="Open in browser">
+                                        <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xE774;" /></MenuFlyoutSubItem.Icon>
+                                    </MenuFlyoutSubItem>
+                                </MenuFlyout>
+                            </FlyoutBase.AttachedFlyout>
+                            <ListView.GroupStyle>
+                                <GroupStyle HidesIfEmpty="True">
+                                    <GroupStyle.HeaderTemplate>
+                                        <DataTemplate x:DataType="models:HostGroup">
                                             <TextBlock
-                                                Text="{x:Bind Hostname, Mode=OneWay}"
-                                                ToolTipService.ToolTip="{x:Bind Hostname, Mode=OneWay}"
-                                                Visibility="{x:Bind HasHostname, Mode=OneWay}"
-                                                Style="{StaticResource TableCellStrongTextStyle}" />
-                                            <TextBlock
-                                                Text="{x:Bind NameWithoutHostname, Mode=OneWay}"
-                                                ToolTipService.ToolTip="{x:Bind NameWithoutHostname, Mode=OneWay}"
-                                                Visibility="{x:Bind HasNoHostname, Mode=OneWay}"
-                                                Style="{StaticResource TableCellSecondaryTextStyle}" />
-                                            <Border
-                                                Grid.Column="1"
-                                                Style="{StaticResource ChipBorderStyle}"
-                                                Visibility="{x:Bind IsNew, Mode=OneWay}"
-                                                ToolTipService.ToolTip="Not on this network before. A phone that changes its MAC address can look new again.">
-                                                <TextBlock
-                                                    Text="New"
-                                                    Style="{StaticResource CaptionTextBlockStyle}"
-                                                    Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
-                                            </Border>
-                                        </Grid>
-                                        <TextBlock
-                                            Grid.Column="2"
-                                            Text="{x:Bind IpAddress}"
-                                            Style="{StaticResource TableCellTextStyle}" />
-                                        <TextBlock
-                                            Grid.Column="3"
-                                            Text="{x:Bind Vendor, Mode=OneWay}"
-                                            ToolTipService.ToolTip="{x:Bind Vendor, Mode=OneWay}"
-                                            Style="{StaticResource TableCellTextStyle}" />
-                                        <TextBlock
-                                            Grid.Column="4"
-                                            Text="{x:Bind MacAddress, Mode=OneWay}"
-                                            Style="{StaticResource TableCellSecondaryTextStyle}" />
-                                        <Border Grid.Column="5" Style="{StaticResource ChipBorderStyle}">
-                                            <TextBlock
-                                                Text="{x:Bind Source, Mode=OneWay}"
-                                                ToolTipService.ToolTip="{x:Bind Source, Mode=OneWay}"
-                                                TextWrapping="NoWrap"
-                                                TextTrimming="CharacterEllipsis"
-                                                Style="{StaticResource CaptionTextBlockStyle}"
+                                                Text="{x:Bind Heading, Mode=OneWay}"
+                                                Visibility="{x:Bind HasHeading}"
+                                                Style="{StaticResource BodyStrongTextBlockStyle}"
+                                                Margin="12,16,12,8" />
+                                        </DataTemplate>
+                                    </GroupStyle.HeaderTemplate>
+                                    <!-- Only as high as its text, so that the section without a heading has none. -->
+                                    <GroupStyle.HeaderContainerStyle>
+                                        <Style TargetType="ListViewHeaderItem">
+                                            <Setter Property="Margin" Value="0" />
+                                            <Setter Property="Padding" Value="0" />
+                                            <Setter Property="MinHeight" Value="0" />
+                                            <Setter Property="IsTabStop" Value="False" />
+                                            <Setter Property="Template">
+                                                <Setter.Value>
+                                                    <ControlTemplate TargetType="ListViewHeaderItem">
+                                                        <ContentPresenter />
+                                                    </ControlTemplate>
+                                                </Setter.Value>
+                                            </Setter>
+                                        </Style>
+                                    </GroupStyle.HeaderContainerStyle>
+                                </GroupStyle>
+                            </ListView.GroupStyle>
+                            <!-- A heading that stays at the top would be see-through there. -->
+                            <ListView.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <ItemsStackPanel AreStickyGroupHeadersEnabled="False" />
+                                </ItemsPanelTemplate>
+                            </ListView.ItemsPanel>
+                            <ListView.ItemTemplate>
+                                <DataTemplate x:DataType="models:HostResult">
+                                    <Border Style="{StaticResource TableRowBorderStyle}">
+                                        <local:TableRowPanel
+                                            Columns="{x:Bind local:DiscoveryPage.Columns}"
+                                            Opacity="{x:Bind RowOpacity, Mode=OneWay}"
+                                            Margin="{StaticResource TableRowPadding}">
+                                            <FontIcon
+                                                Glyph="{x:Bind KindGlyph, Mode=OneWay}"
+                                                FontSize="16"
+                                                HorizontalAlignment="Left"
+                                                Visibility="{x:Bind IsThisPc, Mode=OneWay}"
+                                                ToolTipService.ToolTip="{x:Bind KindLabel, Mode=OneWay}"
+                                                Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                            <FontIcon
+                                                Glyph="{x:Bind KindGlyph, Mode=OneWay}"
+                                                FontSize="16"
+                                                HorizontalAlignment="Left"
+                                                Visibility="{x:Bind ShowKindIcon, Mode=OneWay}"
+                                                ToolTipService.ToolTip="{x:Bind KindLabel, Mode=OneWay}"
                                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                        </Border>
-                                        <TextBlock
-                                            Grid.Column="6"
-                                            Text="{x:Bind PortsCellText, Mode=OneWay}"
-                                            ToolTipService.ToolTip="{x:Bind PortsDetail, Mode=OneWay}"
-                                            Style="{StaticResource TableCellSecondaryTextStyle}" />
-                                        <TextBlock
-                                            Grid.Column="7"
-                                            Text="{x:Bind FoundAtShort, Mode=OneWay}"
-                                            ToolTipService.ToolTip="{x:Bind FoundAtText, Mode=OneWay}"
-                                            Style="{StaticResource TableCellSecondaryTextStyle}" />
-                                        <HyperlinkButton
-                                            Grid.Column="8"
-                                            Padding="8,2"
-                                            HorizontalAlignment="Right"
-                                            VerticalAlignment="Center"
-                                            Content="{x:Bind PortsButtonText, Mode=OneWay}"
-                                            AutomationProperties.Name="{x:Bind PortsButtonLabel, Mode=OneWay}"
-                                            Tag="{x:Bind}"
-                                            Click="PortsButton_Click" />
-                                    </local:TableRowPanel>
-                                </Border>
-                            </DataTemplate>
-                        </ListView.ItemTemplate>
-                    </ListView>
-                </Grid>
-            </ScrollViewer>
+                                            <FontIcon
+                                                Glyph="{x:Bind KindGlyph, Mode=OneWay}"
+                                                FontSize="16"
+                                                HorizontalAlignment="Left"
+                                                Visibility="{x:Bind ShowUnknownIcon, Mode=OneWay}"
+                                                ToolTipService.ToolTip="{x:Bind KindLabel, Mode=OneWay}"
+                                                Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                            <Grid Grid.Column="1" ColumnSpacing="8">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock
+                                                    Text="{x:Bind Hostname, Mode=OneWay}"
+                                                    ToolTipService.ToolTip="{x:Bind Hostname, Mode=OneWay}"
+                                                    Visibility="{x:Bind HasHostname, Mode=OneWay}"
+                                                    Style="{StaticResource TableCellStrongTextStyle}" />
+                                                <TextBlock
+                                                    Text="{x:Bind NameWithoutHostname, Mode=OneWay}"
+                                                    ToolTipService.ToolTip="{x:Bind NameWithoutHostname, Mode=OneWay}"
+                                                    Visibility="{x:Bind HasNoHostname, Mode=OneWay}"
+                                                    Style="{StaticResource TableCellSecondaryTextStyle}" />
+                                                <Border
+                                                    Grid.Column="1"
+                                                    Style="{StaticResource ChipBorderStyle}"
+                                                    Visibility="{x:Bind IsNew, Mode=OneWay}"
+                                                    ToolTipService.ToolTip="Not on this network before. A phone that changes its MAC address can look new again.">
+                                                    <TextBlock
+                                                        Text="New"
+                                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                                        Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                                </Border>
+                                            </Grid>
+                                            <TextBlock
+                                                Grid.Column="2"
+                                                Text="{x:Bind IpAddress}"
+                                                Style="{StaticResource TableCellTextStyle}" />
+                                            <TextBlock
+                                                Grid.Column="3"
+                                                Text="{x:Bind Vendor, Mode=OneWay}"
+                                                ToolTipService.ToolTip="{x:Bind Vendor, Mode=OneWay}"
+                                                Style="{StaticResource TableCellTextStyle}" />
+                                            <TextBlock
+                                                Grid.Column="4"
+                                                Text="{x:Bind MacAddress, Mode=OneWay}"
+                                                Style="{StaticResource TableCellSecondaryTextStyle}" />
+                                            <Border Grid.Column="5" Style="{StaticResource ChipBorderStyle}">
+                                                <TextBlock
+                                                    Text="{x:Bind Source, Mode=OneWay}"
+                                                    ToolTipService.ToolTip="{x:Bind Source, Mode=OneWay}"
+                                                    TextWrapping="NoWrap"
+                                                    TextTrimming="CharacterEllipsis"
+                                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                            </Border>
+                                            <TextBlock
+                                                Grid.Column="6"
+                                                Text="{x:Bind PortsCellText, Mode=OneWay}"
+                                                ToolTipService.ToolTip="{x:Bind PortsDetail, Mode=OneWay}"
+                                                Style="{StaticResource TableCellSecondaryTextStyle}" />
+                                            <TextBlock
+                                                Grid.Column="7"
+                                                Text="{x:Bind FoundAtShort, Mode=OneWay}"
+                                                ToolTipService.ToolTip="{x:Bind FoundAtText, Mode=OneWay}"
+                                                Style="{StaticResource TableCellSecondaryTextStyle}" />
+                                            <HyperlinkButton
+                                                Grid.Column="8"
+                                                Padding="8,2"
+                                                HorizontalAlignment="Right"
+                                                VerticalAlignment="Center"
+                                                Content="{x:Bind PortsButtonText, Mode=OneWay}"
+                                                AutomationProperties.Name="{x:Bind PortsButtonLabel, Mode=OneWay}"
+                                                Tag="{x:Bind}"
+                                                Click="PortsButton_Click" />
+                                        </local:TableRowPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ListView.ItemTemplate>
+                        </ListView>
+                    </Grid>
+                </ScrollViewer>
+            </Border>
 
             <!-- Beside the table, not in it: in a small window the table is wider than what shows. -->
             <StackPanel
