@@ -27,6 +27,7 @@
 		<Compile Include="$(AppDir)Services\EngineLog.cs" Link="App\EngineLog.cs" />
 		<Compile Include="$(AppDir)Services\DeviceChanges.cs" Link="App\DeviceChanges.cs" />
 		<Compile Include="$(AppDir)Services\FilteredSortedView.cs" Link="App\FilteredSortedView.cs" />
+		<Compile Include="$(AppDir)Services\RememberedRows.cs" Link="App\RememberedRows.cs" />
 		<Compile Include="$(AppDir)Services\Csv.cs" Link="App\Csv.cs" />
 		<Compile Include="$(AppDir)Services\ScanCallbacks.cs" Link="App\ScanCallbacks.cs" />
 		<Compile Include="$(AppDir)Services\TableSort.cs" Link="App\TableSort.cs" />

@@ -10,6 +10,14 @@
   results saved by an earlier version do not have it: for a few devices,
   such as Home Assistant and Plex, the command is back after the next scan
   of their ports.
+- Several devices or ports can be selected, with Ctrl+click, Shift+click
+  and Ctrl+A. The menu of a row is for all of them: it copies their rows or
+  one column, and opens the web pages of up to 10 ports. With several
+  devices selected, the details only say how many, as does the status bar.
+- Ctrl+C copies the whole selected rows, with the headings of the table, to
+  paste into a spreadsheet or a note. Before, it copied only the address.
+- The list keeps its scroll position when it is sorted or filtered, and the
+  ports keep their selection as the devices do.
 - The scan pages have the layout of File Explorer and Task Manager: the
   title and the commands share the first line, the fields of the scan are
   below it, and the results fill the rest of the window, with a status bar

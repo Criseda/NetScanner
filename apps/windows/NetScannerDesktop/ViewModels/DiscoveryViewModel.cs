@@ -223,39 +223,17 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
 
     private static bool IsSameDevice(HostResult a, HostResult b) => a.IpAddress == b.IpAddress && a.MacAddress == b.MacAddress;
 
-    /// <summary>
-    /// The list is being filled again, for which it loses its selection. Not
-    /// the user's doing, also if the selected row is still there.
-    /// </summary>
-    public bool IsRefilling { get; private set; }
-
-    private void Refresh() => Refill(() =>
+    private void Refresh()
     {
         hostView.Refresh();
         missingView.Refresh();
-    });
-
-    private void Refill(Action fill)
-    {
-        IsRefilling = true;
-        try
-        {
-            fill();
-        }
-        finally
-        {
-            IsRefilling = false;
-        }
     }
 
     private void ClearHosts()
     {
         hostsByIp.Clear();
-        Refill(() =>
-        {
-            hostView.Clear();
-            missingView.Clear();
-        });
+        hostView.Clear();
+        missingView.Clear();
         OnPropertyChanged(nameof(HostCount));
         OnPropertyChanged(nameof(HostCountTitle));
     }
@@ -267,11 +245,8 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
     {
         string f = value.Trim();
         Func<HostResult, bool> filter = f.Length == 0 ? _ => true : h => h.Matches(f);
-        Refill(() =>
-        {
-            hostView.SetFilter(filter);
-            missingView.SetFilter(filter);
-        });
+        hostView.SetFilter(filter);
+        missingView.SetFilter(filter);
     }
 
     private static readonly IComparer<HostResult> ByIp =
@@ -291,11 +266,8 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
     protected override void ApplySort()
     {
         IComparer<HostResult> comparer = HostComparer(SortColumn, SortDescending);
-        Refill(() =>
-        {
-            hostView.SetComparer(comparer);
-            missingView.SetComparer(comparer);
-        });
+        hostView.SetComparer(comparer);
+        missingView.SetComparer(comparer);
     }
 
     /// <summary>
@@ -1005,6 +977,37 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
             CopyToClipboard(HostResult.FormatTable(ListedHosts), $"Copied a table of {ListedCountText} to the clipboard.");
         }
     }
+
+    // The selected rows, or those of the row menu.
+
+    /// <summary>As the table, so that they paste into the cells of a spreadsheet.</summary>
+    public void CopyRows(IReadOnlyList<HostResult> hosts) =>
+        CopyToClipboard(HostResult.FormatTable(hosts), $"Copied {NamesOf(hosts)} to the clipboard.");
+
+    /// <summary>One value per line, of the devices where it is known.</summary>
+    public void CopyField(IReadOnlyList<HostResult> hosts, string what, Func<HostResult, string?> field)
+    {
+        List<string> values = hosts.Select(field).OfType<string>().Where(value => value.Length > 0).ToList();
+        if (values is [var value] && hosts.Count == 1)
+        {
+            CopyToClipboard(value, value == hosts[0].IpAddress
+                ? $"Copied {value} to the clipboard."
+                : $"Copied {what} for {hosts[0].IpAddress}: {value}");
+        }
+        else if (values.Count > 0)
+        {
+            CopyToClipboard(TextTable.Column(values),
+                $"Copied {what} for {(values.Count == hosts.Count ? "" : $"{values.Count:N0} of ")}{hosts.Count:N0} devices.");
+        }
+    }
+
+    public void CopyAllDetails(IReadOnlyList<HostResult> hosts) =>
+        CopyToClipboard(
+            string.Join(Environment.NewLine + Environment.NewLine, hosts.Select(h => h.AllDetailsText)),
+            $"Copied all details for {NamesOf(hosts)}.");
+
+    private static string NamesOf(IReadOnlyList<HostResult> hosts) =>
+        hosts.Count == 1 ? hosts[0].IpAddress : $"{hosts.Count:N0} devices";
 
     private string ListedCountText => CountText(VisibleHosts.Count, missingView.View.Count);
 

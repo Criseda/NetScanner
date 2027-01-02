@@ -61,7 +61,7 @@ yet tried it on a real machine of that kind. "–" means it does not apply.
 | A device without a hostname is called after its manufacturer | – | To do | ✓ |
 | Column headings hidden until there are results | – | To do | ✓ |
 | Details of the selected device | – | ✓ | ✓ |
-| Selecting several rows | – | ✓ | To do |
+| Selecting several rows | – | ✓ | ✓ |
 | Resizing, moving and hiding columns | – | ✓ | To do |
 | Scan Ports runs in the details, without leaving Discovery | – | To do | ✓ |
 | Scan Ports starts the scan at once | – | ✓ | ✓ |

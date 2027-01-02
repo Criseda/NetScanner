@@ -324,37 +324,39 @@
                     Grid.Row="1"
                     ItemsSource="{x:Bind ViewModel.VisiblePorts}"
                     ItemContainerStyle="{StaticResource TableRowContainerStyle}"
-                    SelectionMode="Single"
+                    SelectionMode="Extended"
                     DoubleTapped="PortsList_DoubleTapped"
                     PreviewKeyDown="PortsList_PreviewKeyDown"
                     ContextRequested="Rows_ContextRequested"
                     AutomationProperties.Name="Open ports">
+                    <!-- For the selected rows, the same shape as on Discovery: RowMenu_Prepare fills it in. -->
+                    <FlyoutBase.AttachedFlyout>
+                        <MenuFlyout>
+                            <MenuFlyoutSubItem Text="Copy">
+                                <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xE8C8;" /></MenuFlyoutSubItem.Icon>
+                                <MenuFlyoutItem x:Name="MenuCopyRows" Click="CopyRows_Click" KeyboardAcceleratorTextOverride="Ctrl+C" />
+                                <MenuFlyoutSeparator />
+                                <MenuFlyoutItem Text="host:port" Click="CopyHostPort_Click" />
+                                <MenuFlyoutItem Text="Port number" Click="CopyPort_Click" />
+                                <MenuFlyoutItem x:Name="MenuCopyService" Text="Service" Click="CopyService_Click" />
+                                <MenuFlyoutSeparator />
+                                <MenuFlyoutItem Text="All details" Click="CopyPortDetails_Click" />
+                            </MenuFlyoutSubItem>
+                            <MenuFlyoutSeparator x:Name="MenuOpenSeparator" />
+                            <MenuFlyoutItem x:Name="MenuOpen" Click="OpenMenuPorts_Click">
+                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE774;" /></MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutItem x:Name="MenuOpenHttps" Text="Open in browser (HTTPS)" Click="OpenOtherScheme_Click">
+                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE72E;" /></MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutItem x:Name="MenuOpenHttp" Text="Open in browser (HTTP)" Click="OpenOtherScheme_Click">
+                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE774;" /></MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                        </MenuFlyout>
+                    </FlyoutBase.AttachedFlyout>
                     <ListView.ItemTemplate>
                         <DataTemplate x:DataType="models:PortResult">
                             <Border Style="{StaticResource TableRowBorderStyle}">
-                                <Border.ContextFlyout>
-                                    <MenuFlyout>
-                                        <!-- Same shape as the Discovery row menu; unknown fields are greyed out. -->
-                                        <MenuFlyoutSubItem Text="Copy">
-                                            <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xE8C8;" /></MenuFlyoutSubItem.Icon>
-                                            <MenuFlyoutItem Text="host:port" Tag="{x:Bind Port}" Click="CopyHostPort_Click" KeyboardAcceleratorTextOverride="Ctrl+C" />
-                                            <MenuFlyoutItem Text="Port number" Tag="{x:Bind Port}" Click="CopyPort_Click" />
-                                            <MenuFlyoutItem Text="Service" Tag="{x:Bind Port}" Click="CopyService_Click" IsEnabled="{x:Bind HasService}" />
-                                            <MenuFlyoutSeparator />
-                                            <MenuFlyoutItem Text="All details" Tag="{x:Bind Port}" Click="CopyPortDetails_Click" />
-                                        </MenuFlyoutSubItem>
-                                        <MenuFlyoutSeparator Visibility="{x:Bind IsWebPort}" />
-                                        <MenuFlyoutItem Text="Open in browser" Tag="{x:Bind Port}" Click="OpenWebPort_Click" Visibility="{x:Bind IsWebPort}">
-                                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE774;" /></MenuFlyoutItem.Icon>
-                                        </MenuFlyoutItem>
-                                        <MenuFlyoutItem Text="Open in browser (HTTPS)" Tag="{x:Bind Port}" Click="OpenOtherScheme_Click" Visibility="{x:Bind MayUseHttps}">
-                                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE72E;" /></MenuFlyoutItem.Icon>
-                                        </MenuFlyoutItem>
-                                        <MenuFlyoutItem Text="Open in browser (HTTP)" Tag="{x:Bind Port}" Click="OpenOtherScheme_Click" Visibility="{x:Bind MayUseHttp}">
-                                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE774;" /></MenuFlyoutItem.Icon>
-                                        </MenuFlyoutItem>
-                                    </MenuFlyout>
-                                </Border.ContextFlyout>
                                 <Grid
                                     Padding="{StaticResource TableRowPadding}"
                                     ColumnSpacing="{StaticResource TableColumnSpacing}">
@@ -409,7 +411,7 @@
                                         VerticalAlignment="Center"
                                         Content="Open"
                                         AutomationProperties.Name="{x:Bind OpenLabel}"
-                                        Tag="{x:Bind Port}"
+                                        Tag="{x:Bind}"
                                         Visibility="{x:Bind IsWebPort}"
                                         Click="OpenWebPort_Click"
                                         ToolTipService.ToolTip="Open in browser" />
@@ -454,7 +456,10 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
-            <TextBlock Text="{x:Bind ViewModel.PortCountTitle, Mode=OneWay}" Style="{StaticResource StatusLineTextStyle}" />
+            <StackPanel Orientation="Horizontal" Spacing="12">
+                <TextBlock Text="{x:Bind ViewModel.PortCountTitle, Mode=OneWay}" Style="{StaticResource StatusLineTextStyle}" />
+                <TextBlock x:Name="SelectedCount" Visibility="Collapsed" Style="{StaticResource StatusLineTextStyle}" />
+            </StackPanel>
             <Border Grid.Column="1" Width="1" Margin="0,2" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
             <TextBlock
                 x:Name="StatusLine"
