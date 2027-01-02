@@ -13,14 +13,13 @@ namespace NetScannerDesktop.ViewModels;
 
 /// <summary>
 /// What the Discovery and Port scan pages share: running one engine scan
-/// at a time with cancel, a ticking status line, the progress bar, the bounded engine log,
+/// at a time with cancel, a ticking status line, the progress bar,
 /// the notice InfoBar, and the dialog/save hooks the view provides.
 /// </summary>
 public abstract partial class ScanViewModelBase : ObservableObject
 {
     protected readonly INetScannerService Scanner;
     protected readonly ScanCallbacks Callbacks = new();
-    private readonly EngineLog log = new();
     private CancellationTokenSource? runningScan;
     private Action? refreshProgress;
     private Stopwatch? scanStopwatch;
@@ -34,6 +33,9 @@ public abstract partial class ScanViewModelBase : ObservableObject
 
     /// <summary>Set by the view: (suggestedName, extension, content) -> saved path or null.</summary>
     public Func<string, string, string, Task<string?>>? SaveFileAsync { get; set; }
+
+    /// <summary>The last scan of this page, for a bug report.</summary>
+    public Diagnostics Diagnostics { get; } = new();
 
     /// <summary>Set by the view: says a message to a screen reader.</summary>
     public Action<string>? Announce { get; set; }
@@ -51,16 +53,17 @@ public abstract partial class ScanViewModelBase : ObservableObject
     private string statusText = string.Empty;
 
     [ObservableProperty]
-    private string logText = string.Empty;
-
-    [ObservableProperty]
     private bool isNoticeOpen;
 
     [ObservableProperty]
     private string noticeText = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsErrorNotice))]
     private InfoBarSeverity noticeSeverity = InfoBarSeverity.Informational;
+
+    /// <summary>Something for a bug report, if it keeps happening.</summary>
+    public bool IsErrorNotice => NoticeSeverity == InfoBarSeverity.Error;
 
     private bool isProgressStatus;
 
@@ -83,8 +86,6 @@ public abstract partial class ScanViewModelBase : ObservableObject
         StatusText = status;
         isProgressStatus = false;
     }
-
-    public string LogLineCountText => log.LineCountText;
 
     /// <summary>
     /// Latest engine progress event of the running scan; null before the
@@ -160,7 +161,7 @@ public abstract partial class ScanViewModelBase : ObservableObject
     protected abstract void OnScanStateChanged();
 
     /// <summary>
-    /// Runs one scan with the shared plumbing: clears the log and notice,
+    /// Runs one scan with the shared plumbing: starts new diagnostics, clears the notice,
     /// ticks <paramref name="progressStatus"/> into the status line (and on
     /// <see cref="RefreshProgress"/>), and turns cancellation and failures
     /// into a status line / error notice.
@@ -177,7 +178,7 @@ public abstract partial class ScanViewModelBase : ObservableObject
         Func<TimeSpan, string> cancelledStatus)
     {
         HideNotice();
-        ClearLog();
+        Diagnostics.ScanStarted();
 
         using var cts = new CancellationTokenSource();
         runningScan = cts;
@@ -220,7 +221,6 @@ public abstract partial class ScanViewModelBase : ObservableObject
             scanStopwatch = null;
             CurrentProgress = null;
             runningScan = null;
-            FlushLog();
             IsScanning = false;
         }
     }
@@ -279,39 +279,8 @@ public abstract partial class ScanViewModelBase : ObservableObject
     /// <summary>A column as it reads after "Sort by".</summary>
     protected abstract string ColumnName(string column);
 
-    // Engine log ---------------------------------------------------------------
-
     /// <summary>Progress&lt;string&gt; target for engine output lines.</summary>
-    protected void AppendLogLine(string line)
-    {
-        if (log.Append(line))
-        {
-            LogText = log.Text;
-            OnPropertyChanged(nameof(LogLineCountText));
-        }
-    }
-
-    protected void ClearLog()
-    {
-        log.Clear();
-        LogText = string.Empty;
-        OnPropertyChanged(nameof(LogLineCountText));
-    }
-
-    protected void FlushLog()
-    {
-        LogText = log.Flush();
-        OnPropertyChanged(nameof(LogLineCountText));
-    }
-
-    [RelayCommand]
-    private void CopyLog()
-    {
-        if (!string.IsNullOrEmpty(LogText))
-        {
-            CopyToClipboard(LogText, $"Copied engine log ({LogLineCountText}) to the clipboard.");
-        }
-    }
+    protected void AppendLogLine(string line) => Diagnostics.Append(line);
 
     // Helpers ------------------------------------------------------------------
 
@@ -320,6 +289,10 @@ public abstract partial class ScanViewModelBase : ObservableObject
         NoticeText = text;
         NoticeSeverity = severity;
         IsNoticeOpen = true;
+        if (severity == InfoBarSeverity.Error)
+        {
+            Diagnostics.Failed(text);
+        }
     }
 
     protected void HideNotice() => IsNoticeOpen = false;
@@ -355,20 +328,18 @@ public abstract partial class ScanViewModelBase : ObservableObject
         StatusText = path is null ? "Export cancelled." : $"Saved {what} to {path}.";
     }
 
-    /// <summary>Probes the engine once at startup; false (with an error notice) when it is missing.</summary>
-    protected async Task<string?> ProbeEngineAsync()
+    /// <summary>Probes the engine once at startup; with an error notice when it is missing.</summary>
+    protected async Task ProbeEngineAsync()
     {
         try
         {
-            string version = await Scanner.GetVersionAsync(CancellationToken.None);
+            await Scanner.GetVersionAsync(CancellationToken.None);
             IsEngineMissing = false;
-            return version;
         }
         catch (Exception ex)
         {
             IsEngineMissing = true;
             ShowNotice(ex.Message, InfoBarSeverity.Error);
-            return null;
         }
     }
 }

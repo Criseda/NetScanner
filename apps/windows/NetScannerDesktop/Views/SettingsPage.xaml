@@ -127,6 +127,13 @@
                                 <Run Text="ns " /><Run Text="{x:Bind ViewModel.EngineVersion, Mode=OneWay}" />
                             </TextBlock>
                         </toolkit:SettingsCard>
+                        <toolkit:SettingsCard Header="Diagnostics" Description="The versions and the output of the last scan, for a bug report.">
+                            <DropDownButton Content="Copy diagnostics" AutomationProperties.Name="Copy diagnostics">
+                                <DropDownButton.Flyout>
+                                    <Flyout Placement="BottomEdgeAlignedRight"><views:DiagnosticsPanel /></Flyout>
+                                </DropDownButton.Flyout>
+                            </DropDownButton>
+                        </toolkit:SettingsCard>
                         <toolkit:SettingsCard Header="Crash log" Description="{x:Bind ViewModel.CrashLogPath}">
                             <Button Content="Copy path" Click="CopyCrashLogPath_Click" />
                         </toolkit:SettingsCard>

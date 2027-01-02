@@ -82,4 +82,4 @@ yet tried it on a real machine of that kind. "–" means it does not apply.
 | The window opens as it was closed | – | ✓ | ✓ |
 | A button to the releases page, not in a version a store updates | – | To do | ✓ |
 | The agreed words | – | To do | ✓ |
-| Engine output, for a bug report | – | To do | ✓ |
+| Copy diagnostics for a bug report, with or without names and addresses | – | To do | ✓ |

@@ -1,66 +1,30 @@
+using System;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace NetScannerDesktop.Services;
 
 /// <summary>
-/// Bounded, throttled engine-output buffer.
-/// Keeps the last <see cref="MaxLines"/> lines so a /16 scan (65k lines)
-/// cannot freeze the UI with O(n^2) TextBox rebuilds. Callers append every
-/// engine line but only push <see cref="Text"/> to the UI when
-/// <see cref="ShouldRefresh"/> is true, plus a final <see cref="Flush"/>.
+/// The last lines of what the engine said during a scan. Bounded, as a scan
+/// of a /16 can say 65,000.
 /// </summary>
 public sealed class EngineLog
 {
     public const int MaxLines = 800;
-    public const int RefreshEvery = 20;
 
     private readonly Queue<string> lines = new();
-    private int sinceRefresh;
+    private int dropped;
 
-    public string Text { get; private set; } = string.Empty;
-
-    public int LineCount => lines.Count;
-
-    public string LineCountText => LineCount == 1 ? "1 line" : $"{LineCount:N0} lines";
-
-    public void Clear()
-    {
-        lines.Clear();
-        sinceRefresh = 0;
-        Text = string.Empty;
-    }
-
-    /// <summary>
-    /// Append one engine line. Returns true when the UI should refresh.
-    /// </summary>
-    public bool Append(string line)
+    public void Append(string line)
     {
         lines.Enqueue(line);
-        while (lines.Count > MaxLines)
+        if (lines.Count > MaxLines)
         {
             lines.Dequeue();
+            dropped++;
         }
-
-        sinceRefresh++;
-        if (sinceRefresh >= RefreshEvery)
-        {
-            Flush();
-            return true;
-        }
-
-        return false;
     }
 
-    public string Flush()
-    {
-        sinceRefresh = 0;
-        Text = string.Join(System.Environment.NewLine, lines);
-        if (lines.Count >= MaxLines)
-        {
-            Text += System.Environment.NewLine + $"… showing last {MaxLines:N0} lines";
-        }
-
-        return Text;
-    }
+    public override string ToString() =>
+        (dropped > 0 ? $"({dropped:N0} earlier lines left out){Environment.NewLine}" : string.Empty) +
+        string.Join(Environment.NewLine, lines);
 }

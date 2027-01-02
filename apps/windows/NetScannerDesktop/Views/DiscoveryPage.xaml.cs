@@ -474,9 +474,6 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
         args.Handled = true;
     }
 
-    private void LogBox_TextChanged(object sender, TextChangedEventArgs e) =>
-        PageHelpers.ScrollLogToEnd(sender as TextBox);
-
     // Layout -------------------------------------------------------------------
 
     /// <summary>

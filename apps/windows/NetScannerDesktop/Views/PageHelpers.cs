@@ -38,31 +38,6 @@ internal static class PageHelpers
         FileSaver.SaveTextWithPickerAsync(Shell, name, extension, content);
 
     /// <summary>
-    /// Keep the newest engine line visible without stealing focus.
-    /// Deferred + guarded: Select() during TextChanged can throw
-    /// (reentrant layout), which would otherwise crash the app.
-    /// </summary>
-    public static void ScrollLogToEnd(TextBox? box)
-    {
-        if (box is null || string.IsNullOrEmpty(box.Text))
-        {
-            return;
-        }
-
-        box.DispatcherQueue.TryEnqueue(() =>
-        {
-            try
-            {
-                box.Select(box.Text.Length, 0);
-            }
-            catch
-            {
-                // Autoscroll is best-effort only.
-            }
-        });
-    }
-
-    /// <summary>
     /// Opens the list of a box with everything in it on focus, like a combo
     /// box, and narrows it down while typing.
     /// </summary>

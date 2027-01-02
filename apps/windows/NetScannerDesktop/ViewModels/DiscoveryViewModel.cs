@@ -370,9 +370,6 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
 
     partial void OnIdentifyDevicesChanged(bool value) => AppSettings.SetBool(AppSettings.DiscoveryResolve, value);
 
-    [ObservableProperty]
-    private string engineVersion = "…";
-
     /// <summary>First-run guidance banner. Dismissed permanently via <see cref="DismissFirstRunTip"/>.</summary>
     [ObservableProperty]
     private bool isFirstRunTipOpen;
@@ -752,7 +749,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         SavedScans.Shared.ForgetOld();
         ShowSavedScan();
 
-        EngineVersion = await ProbeEngineAsync() ?? "missing";
+        await ProbeEngineAsync();
         await RescanAtLaunchAsync();
     }
 

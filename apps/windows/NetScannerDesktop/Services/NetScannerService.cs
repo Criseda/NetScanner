@@ -129,10 +129,11 @@ public sealed class NetScannerService(string? enginePath = null) : INetScannerSe
             }
         }
 
+        logLine?.Report($"ns {string.Join(' ', arguments)}");
         int exit = await RunEngineAsync(
             arguments,
             line => HandleStdout(line, rawLog, logLine, Handle),
-            // Diagnostics only; errors are still recognised by their prefix.
+            // For a bug report only; errors are still recognised by their prefix.
             line => { Append(rawLog, line); logLine?.Report(line); Handle(EngineOutputParser.Parse(line) as EngineErrorEvent); },
             cancellationToken);
 
@@ -206,6 +207,7 @@ public sealed class NetScannerService(string? enginePath = null) : INetScannerSe
             }
         }
 
+        logLine?.Report($"ns {string.Join(' ', arguments)}");
         int exit = await RunEngineAsync(
             arguments,
             line => HandleStdout(line, rawLog, logLine, Handle),
