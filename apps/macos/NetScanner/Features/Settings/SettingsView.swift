@@ -184,6 +184,7 @@ private struct AboutSettings: View {
                 }
                 LabeledContent("Version", value: Bundle.main.versionDescription)
                 LabeledContent("Scan engine", value: engineDescription)
+                CopyDiagnosticsButton()
             }
 
             Section {
@@ -213,7 +214,7 @@ extension Bundle {
     }
 
     /// "0.1.0 (1)"
-    fileprivate var versionDescription: String {
+    var versionDescription: String {
         let version = object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
         let build = object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
         return "\(version) (\(build))"

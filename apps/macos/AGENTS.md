@@ -132,6 +132,7 @@ Packages/NetScannerKit/      Swift package: everything that is not UI
     Network/                 IPv4/CIDR types, validation, local subnets
     Storage/                 Results of earlier scans, kept between launches
     Export/                  CSV and plain-text table formatting
+    Diagnostics/             What a bug report needs, and what is left out of it
   Tests/NetScannerKitTests/  Swift Testing suites
 Config/                      Info.plist (merged into the generated one), Version.xcconfig
 Engine/                      ns, built by build-engine.sh (gitignored)

@@ -65,7 +65,7 @@ yet tried it on a real machine of that kind. "–" means it does not apply.
 | Selecting several rows | – | ✓ | ✓ |
 | Resizing and hiding columns | – | ✓ | ✓ |
 | Moving columns | – | ✓ | To do |
-| Scan Ports runs in the details, without leaving Discovery | – | To do | ✓ |
+| Scan Ports runs in the details, without leaving Discovery | – | Check | ✓ |
 | Scan Ports starts the scan at once | – | ✓ | ✓ |
 | Open in browser: one HTTP entry before a port scan | – | Check | ✓ |
 | Open in browser: every open web port after one | – | ✓ | ✓ |
@@ -90,4 +90,4 @@ yet tried it on a real machine of that kind. "–" means it does not apply.
 | A button to the releases page, not in a version a store updates | – | Check | ✓ |
 | The agreed words | – | Check | ✓ |
 | Every action in the menu bar | – | Check | – |
-| Copy diagnostics for a bug report, with or without names and addresses | – | To do | ✓ |
+| Copy diagnostics for a bug report, with or without names and addresses | – | Check | ✓ |

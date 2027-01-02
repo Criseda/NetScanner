@@ -197,6 +197,73 @@ struct PortHistoryTests {
                 == yesterday.formatted(date: .abbreviated, time: .shortened))
     }
 
+    // The list tells which device had the address, also where macOS does not.
+
+    private func listed(_ macAddress: String?) -> DiscoveredHost {
+        DiscoveredHost(ip: nas, source: .tcp, macAddress: macAddress)
+    }
+
+    private var tvMAC: String { "00:11:32:11:22:34" }
+
+    private var homeWithoutMAC: HostPlace {
+        var place = home
+        place.macAddress = nil
+        return place
+    }
+
+    @Test func keepsThePortsOfADeviceThatIsNotListed() {
+        var history = launch()
+        let isKept = history.record(result(ports), of: nas, at: homeWithoutMAC, macAddress: nasMAC, listed: nil)
+        #expect(isKept)
+        #expect(history.record(of: listed(nasMAC), at: homeWithoutMAC)?.openPorts == ports)
+        let other = DiscoveredHost(ip: IPv4(192, 168, 1, 8), source: .tcp)
+        #expect(history.record(of: other, at: homeWithoutMAC) == nil)
+    }
+
+    @Test func keepsNothingWhenAnotherDeviceGotTheAddressDuringTheScan() {
+        var history = launch()
+        history.record(result([]), of: nas, at: homeWithoutMAC, macAddress: tvMAC, listed: listed(tvMAC))
+        let isKept = history.record(
+            result(ports), of: nas, at: homeWithoutMAC, macAddress: nasMAC, listed: listed(tvMAC))
+        #expect(!isKept)
+        // What was known of the other device stays.
+        #expect(history.record(of: listed(tvMAC), at: homeWithoutMAC)?.openPorts == [])
+        #expect(launch().record(of: listed(tvMAC), at: homeWithoutMAC)?.openPorts == [])
+    }
+
+    /// The MAC address at the start counts, also when macOS has that of the
+    /// next device by the end.
+    @Test func belongsToTheDeviceThatWasScannedFirst() {
+        var history = launch()
+        var place = home
+        place.macAddress = tvMAC
+        history.record(result(ports), of: nas, at: place, macAddress: nasMAC)
+        #expect(history.record(of: nas, at: place) == nil)
+        #expect(history.record(of: listed(tvMAC), at: homeWithoutMAC) == nil)
+        #expect(history.record(of: listed(nasMAC), at: homeWithoutMAC)?.openPorts == ports)
+    }
+
+    @Test func dropsThePortsOnceTheMACAddressShowsAnotherDevice() {
+        var history = launch()
+        history.record(result(ports), of: nas, at: homeWithoutMAC, macAddress: nasMAC, listed: listed(nil))
+        // Found, but not identified yet.
+        var list = DeviceList()
+        let isFound = list.apply(.hostFound(nas, .tcp)) { history.record(of: $0, at: homeWithoutMAC) }
+        #expect(isFound)
+        #expect(list.hosts[nas]?.openPorts == ports)
+        let detail = HostDetail(ip: nas, hostname: nil, macAddress: tvMAC, vendor: nil)
+        let isIdentified = list.apply(.hostDetail(detail)) { history.record(of: $0, at: homeWithoutMAC) }
+        #expect(isIdentified)
+        #expect(list.hosts[nas]?.openPorts == nil)
+    }
+
+    @Test func learnsTheMACAddressFromTheList() {
+        var history = launch()
+        history.record(result(ports), of: nas, at: homeWithoutMAC, macAddress: nil, listed: listed(nasMAC.uppercased()))
+        #expect(history.record(of: listed(nasMAC), at: homeWithoutMAC)?.openPorts == ports)
+        #expect(history.record(of: listed(tvMAC), at: homeWithoutMAC) == nil)
+    }
+
     @Test func clears() {
         var history = launch()
         history.record(result(ports), of: nas, at: home)

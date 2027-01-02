@@ -46,6 +46,11 @@ final class PortScanModel {
         didSet { UserDefaults.standard.set(recentHosts.saved, forKey: PortScanDefaults.recentHostsKey) }
     }
 
+    /// For a port scan that runs in the inspector.
+    func addRecentHost(_ host: IPv4) {
+        recentHosts.add(host)
+    }
+
     func clearRecentHosts() {
         recentHosts = RecentHosts()
     }
@@ -107,7 +112,7 @@ final class PortScanModel {
         scannedHost = options.host
         refreshVisiblePorts()
 
-        activity.run(engine.scan(.portScan(options))) { [weak self] batch in
+        activity.run(.portScan(options), with: engine) { [weak self] batch in
             guard let self else { return }
             apply(batch)
             if batch.contains(where: \.isPortScanSummary) {
@@ -122,6 +127,18 @@ final class PortScanModel {
 
     func stop() {
         activity.stop()
+    }
+
+    /// Fills in the host of the next scan. The ports of another host go,
+    /// as they would seem to be its own. Those of a running scan stay.
+    func fillIn(_ host: IPv4) {
+        hostText = host.description
+        guard scannedHost != host, !activity.isRunning else { return }
+        portsByNumber = [:]
+        selection = []
+        scannedHost = nil
+        activity.reset()
+        refreshVisiblePorts()
     }
 
     // MARK: - Private

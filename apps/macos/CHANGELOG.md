@@ -85,6 +85,25 @@
   seen, for up to 90 days. That does not say that they are gone: a quiet
   device can miss a scan. Nothing is new at an address that was never
   scanned before.
+- Scan Ports on a device stays on the Discovery screen: the inspector
+  opens and its ports show up there as they are found, with the progress
+  and a Stop button. Selecting another device does not stop the scan, and
+  scanning another one does. A stopped scan does not replace the saved
+  result. Stop Scan (⌘.) stops the scan in the inspector when the device
+  it is for is shown. The Port Scan screen keeps its own host and results.
+- The result of a port scan stays with its device. When the address went
+  to another one, known by its MAC address, that one no longer gets the
+  ports of the device before. The port scan in the inspector stops if a
+  new discovery scan does not find its device again.
+- The Port Scan screen says which host its results are of.
+- "Open in Port Scan", in the inspector and in the menu of a device, is
+  for other ports and everything known about each.
+- View ▸ Show Inspector (⌥⌘I), and the app remembers whether the inspector
+  was open.
+- "Copy Diagnostics" next to the versions in Settings, and where a scan
+  failed, copies what a bug report needs: the versions of the app, its
+  engine and macOS, and the output of the last scan. It can leave out the
+  names, addresses and MAC addresses of your devices.
 
 ## 2.0.0
 

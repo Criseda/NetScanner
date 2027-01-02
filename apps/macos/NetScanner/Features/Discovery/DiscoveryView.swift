@@ -4,18 +4,50 @@ import SwiftUI
 /// Find the devices on a subnet (`ns -s`).
 struct DiscoveryView: View {
     @Environment(AppModel.self) private var app
-    @State private var showsInspector = false
     @SceneStorage("discovery.columns") private var columns = TableColumnCustomization<DiscoveredHost>()
 
     private var model: DiscoveryModel { app.discovery }
 
     var body: some View {
         @Bindable var model = model
+        @Bindable var inspector = app.inspector
 
+        devices
+            .navigationTitle("Discovery")
+            .navigationSubtitle(subtitle)
+            .searchable(text: $model.searchText, prompt: "Search devices")
+            .toolbar { toolbar }
+            .inspector(isPresented: $inspector.isShown) {
+                HostInspector(
+                    hosts: model.selectedHosts, isThisMac: app.isThisMac, inspector: inspector,
+                    canScanPorts: app.canScanDevicePorts, scanPorts: { app.scanPorts(of: $0) },
+                    openInPortScan: app.openInPortScan)
+                    .inspectorColumnWidth(min: 260, ideal: 300, max: 420)
+            }
+            .confirmationDialog(
+                largeScanTitle, isPresented: $model.needsLargeScanConfirmation, titleVisibility: .visible
+            ) {
+                Button("Scan") { app.startDiscovery(confirmed: true) }
+            } message: {
+                Text("Large sweeps take longer and send many probes. Make sure you are allowed to scan this network.")
+            }
+            .confirmationDialog(
+                slowScanTitle, isPresented: asksAboutSlowScan, titleVisibility: .visible,
+                presenting: app.inspector.slowScan
+            ) { scan in
+                Button("Scan") { app.scanPorts(of: scan.host, confirmed: true) }
+            } message: { scan in
+                Text(scan.warning)
+            }
+            .csvExporter($model.exportedCSV, defaultFilename: "Devices \(model.scannedSubnet?.description ?? "")")
+    }
+
+    /// The table, with what is said above, below and in place of it.
+    private var devices: some View {
         HostTable(
-            model: model, columns: $columns, isThisMac: app.isThisMac,
-            scanPorts: app.scanPorts(of:),
-            showDetails: { showsInspector = true }
+            model: model, inspector: app.inspector, columns: $columns, isThisMac: app.isThisMac,
+            canScanPorts: app.canScanDevicePorts, scanPorts: { app.scanPorts(of: $0) },
+            openInPortScan: app.openInPortScan, showDetails: { app.inspector.isShown = true }
         )
         .overlay { emptyState }
         .overlay(alignment: .bottom) {
@@ -29,23 +61,15 @@ struct DiscoveryView: View {
                 NotSeenDevices(devices: model.visibleNotSeen)
             }
         }
-        .navigationTitle("Discovery")
-        .navigationSubtitle(subtitle)
-        .searchable(text: $model.searchText, prompt: "Search devices")
-        .toolbar { toolbar }
-        .inspector(isPresented: $showsInspector) {
-            HostInspector(
-                hosts: model.selectedHosts, isThisMac: app.isThisMac, scanPorts: app.scanPorts(of:))
-                .inspectorColumnWidth(min: 260, ideal: 300, max: 420)
-        }
-        .confirmationDialog(
-            largeScanTitle, isPresented: $model.needsLargeScanConfirmation, titleVisibility: .visible
-        ) {
-            Button("Scan") { app.startDiscovery(confirmed: true) }
-        } message: {
-            Text("Large sweeps take longer and send many probes. Make sure you are allowed to scan this network.")
-        }
-        .csvExporter($model.exportedCSV, defaultFilename: "Devices \(model.scannedSubnet?.description ?? "")")
+    }
+
+    private var slowScanTitle: String {
+        String(localized: "Start a slow scan of \(app.inspector.slowScan?.host.description ?? "")?")
+    }
+
+    private var asksAboutSlowScan: Binding<Bool> {
+        Binding(
+            get: { app.inspector.slowScan != nil }, set: { if !$0 { app.inspector.slowScan = nil } })
     }
 
     // MARK: Toolbar
@@ -83,8 +107,8 @@ struct DiscoveryView: View {
         }
 
         ToolbarItem {
-            Button("Inspector", systemImage: "sidebar.trailing") { showsInspector.toggle() }
-                .help("Show or hide device details")
+            Button("Inspector", systemImage: "sidebar.trailing") { app.inspector.isShown.toggle() }
+                .help("Show or hide device details (⌥⌘I)")
         }
     }
 
@@ -133,7 +157,9 @@ struct DiscoveryView: View {
                     title: "Scan Engine Unavailable",
                     message: [error.localizedDescription, error.failureReason].compactMap(\.self).joined(separator: " "),
                     symbolName: "exclamationmark.octagon"
-                ) {}
+                ) {
+                    CopyDiagnosticsButton()
+                }
             } else if app.localNetworkAccess == .denied {
                 DiscoveryBanner(
                     title: "Local Network Access Needed",
@@ -160,6 +186,7 @@ struct DiscoveryView: View {
                 DiscoveryEmptyState(
                     state: model.activity.state,
                     subnet: try? model.validatedSubnet.get(),
+                    diagnostics: model.activity.diagnostics,
                     scan: app.startScan)
             }
         }

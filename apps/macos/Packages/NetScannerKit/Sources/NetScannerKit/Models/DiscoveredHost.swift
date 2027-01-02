@@ -94,6 +94,13 @@ public struct DiscoveredHost: Identifiable, Hashable, Sendable {
     /// Whether "Open in Browser" has anything to offer.
     public var hasBrowserEntry: Bool { !webPages.isEmpty || possibleWebPage != nil }
 
+    /// Whether this can be the device with MAC address `other`. An address
+    /// can go to another device, which then has another MAC address; one
+    /// that is not known, here or there, says nothing.
+    public func canHave(macAddress other: String?) -> Bool {
+        !HostPlace.areDifferent(macAddress, other)
+    }
+
     public mutating func apply(_ detail: HostDetail) {
         hostname = detail.hostname
         macAddress = detail.macAddress

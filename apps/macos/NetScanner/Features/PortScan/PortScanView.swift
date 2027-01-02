@@ -21,7 +21,7 @@ struct PortScanView: View {
                     isWaitingForPermission: app.isWaitingForLocalNetwork)
             }
             .navigationTitle("Port Scan")
-            .navigationSubtitle(subtitle)
+            .navigationSubtitle(subtitleWithHost)
             .searchable(text: $model.searchText, prompt: "Search ports")
             .toolbar { toolbar }
             .csvExporter($model.exportedCSV, defaultFilename: "Open ports \(model.scannedHost?.description ?? "")")
@@ -75,6 +75,12 @@ struct PortScanView: View {
 
     // MARK: Status
 
+    /// The form can already have another host than the results are of.
+    private var subtitleWithHost: String {
+        guard let host = model.scannedHost, !subtitle.isEmpty else { return subtitle }
+        return "\(host): \(subtitle)"
+    }
+
     private var subtitle: String {
         switch model.activity.state {
         case .idle, .failed:
@@ -97,6 +103,7 @@ struct PortScanView: View {
             } else {
                 PortScanEmptyState(
                     state: model.activity.state, host: model.scannedHost,
+                    diagnostics: model.activity.diagnostics,
                     canScan: app.canStartScan, scan: app.startScan)
             }
         }
@@ -194,6 +201,7 @@ private struct PortScanForm: View {
 private struct PortScanEmptyState: View {
     let state: ScanActivity.State
     let host: IPv4?
+    let diagnostics: Diagnostics
     let canScan: Bool
     let scan: () -> Void
 
@@ -232,6 +240,7 @@ private struct PortScanEmptyState: View {
                 }
             } actions: {
                 Button("Try Again", action: scan)
+                CopyDiagnosticsButton(source: diagnostics)
             }
         }
     }

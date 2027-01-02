@@ -101,6 +101,30 @@ struct ScanEngineTests {
         #expect(try await collect(engine) == [.hostFound(IPv4(10, 0, 0, 2), .arp)])
     }
 
+    @Test func logsTheCommandAndTheOutputButNotProgressOrTheARPTable() async throws {
+        let table = [NeighborEntry(ip: IPv4(10, 0, 0, 2), macAddress: "aa:bb:cc:dd:ee:ff")]
+        let engine = try fakeEngine(
+            """
+            echo '{"type":"progress","phase":"sweep","done":1,"total":2}'
+            echo '{"type":"neighbors_request","id":1}'
+            read -r reply
+            echo '{"type":"host","ip":"10.0.0.1","source":"tcp"}'
+            printf 'a warning' >&2
+            """, neighborTable: table)
+        let log = EngineLog()
+        for try await _ in engine.scan(request, log: log) {}
+
+        // Output and errors come through two pipes, in any order.
+        let lines = log.text.split(separator: "\n").map(String.init)
+        #expect(lines.first == "ns -s 10.0.0.0/30 --resolve --json --neighbor-table=parent")
+        #expect(
+            Set(lines.dropFirst()) == [
+                #"{"type":"neighbors_request","id":1}"#,
+                #"{"type":"host","ip":"10.0.0.1","source":"tcp"}"#,
+                "a warning",
+            ])
+    }
+
     @Test func readsTheVersion() async throws {
         let engine = try fakeEngine("echo v9.9.9")
         #expect(try await engine.version() == "v9.9.9")

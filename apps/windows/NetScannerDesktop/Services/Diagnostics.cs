@@ -62,12 +62,21 @@ public sealed partial class Diagnostics
     /// </summary>
     public static string Redact(string text)
     {
+        // A stopped engine can leave half a line, and the message of a failed
+        // scan is cut to fit. Half a name or address tells enough, and the
+        // other patterns do not know it, so a value without an end goes whole.
+        text = CutOffValue().Replace(text, "$1(cut off)");
+
         // Names first, as one can hold an address ("ip-192-168-1-7"), and also
         // where a message repeats one.
         var names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         text = Hostname().Replace(text, m => m.Groups[1].Value + Number(names, "name", m.Groups[2].Value) + "\"");
         text = Ip().Replace(text, Numbered("ip"));
-        return Mac().Replace(text, Numbered("mac"));
+        text = Mac().Replace(text, Numbered("mac"));
+
+        // What is left of an address before the "…" of a message that was cut,
+        // or before the " | " between its lines.
+        return CutOffAddress().Replace(text, "(cut off)");
     }
 
     private static MatchEvaluator Numbered(string what)
@@ -90,7 +99,13 @@ public sealed partial class Diagnostics
     public static string WithoutUserFolder(string text, string folder) =>
         folder.Length == 0 ? text : text.Replace(folder, "%USERPROFILE%", StringComparison.OrdinalIgnoreCase);
 
-    [GeneratedRegex("(\"hostname\"\\s*:\\s*\")((?:[^\"\\\\]|\\\\.)*)\"")]
+    [GeneratedRegex("""("\s*:\s*")(?:[^"\\\r\n]|\\[^\r\n])*\\?(?=[\r\n]|\z)""")]
+    private static partial Regex CutOffValue();
+
+    [GeneratedRegex(@"(?<![\w.:-])[0-9a-f]+(?:[.:-][0-9a-f]*)+(?=\u2026| \| )", RegexOptions.IgnoreCase)]
+    private static partial Regex CutOffAddress();
+
+    [GeneratedRegex("(\"hostname\"\\s*:\\s*\")((?:[^\"\\\\\r\n]|\\\\.)*)\"")]
     private static partial Regex Hostname();
 
     [GeneratedRegex(@"(?<![\d.])\d{1,3}(?:\.\d{1,3}){3}(?![\d.]*\d)")]
