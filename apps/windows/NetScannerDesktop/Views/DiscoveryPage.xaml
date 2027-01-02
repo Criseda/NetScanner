@@ -70,7 +70,6 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
-                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
             <StackPanel Grid.Row="0" Spacing="2">
@@ -92,7 +91,15 @@
                 <InfoBar
                     IsOpen="{x:Bind ViewModel.IsNoticeOpen, Mode=TwoWay}"
                     Message="{x:Bind ViewModel.NoticeText, Mode=OneWay}"
-                    Severity="{x:Bind ViewModel.NoticeSeverity, Mode=OneWay}" />
+                    Severity="{x:Bind ViewModel.NoticeSeverity, Mode=OneWay}">
+                    <InfoBar.ActionButton>
+                        <DropDownButton Content="Copy diagnostics" Visibility="{x:Bind ViewModel.IsErrorNotice, Mode=OneWay}">
+                            <DropDownButton.Flyout>
+                                <Flyout><local:DiagnosticsPanel /></Flyout>
+                            </DropDownButton.Flyout>
+                        </DropDownButton>
+                    </InfoBar.ActionButton>
+                </InfoBar>
             </StackPanel>
 
             <!--
@@ -626,37 +633,6 @@
                     </StackPanel>
                 </Grid>
             </Border>
-
-            <Expander Grid.Row="4" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" AutomationProperties.Name="Engine output">
-                <Expander.Header>
-                    <Grid>
-                        <TextBlock Text="Engine output" VerticalAlignment="Center" />
-                        <TextBlock HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource HintTextStyle}">
-                            <Run Text="ns " /><Run Text="{x:Bind ViewModel.EngineVersion, Mode=OneWay}" />
-                        </TextBlock>
-                    </Grid>
-                </Expander.Header>
-                <StackPanel Spacing="8">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button Content="Copy log" Command="{x:Bind ViewModel.CopyLogCommand}" />
-                        <TextBlock
-                            Text="{x:Bind ViewModel.LogLineCountText, Mode=OneWay}"
-                            Style="{StaticResource HintTextStyle}"
-                            VerticalAlignment="Center" />
-                    </StackPanel>
-                    <TextBox
-                        Text="{x:Bind ViewModel.LogText, Mode=OneWay}"
-                        IsReadOnly="True"
-                        AcceptsReturn="True"
-                        TextWrapping="Wrap"
-                        FontFamily="Cascadia Mono, Consolas"
-                        MinHeight="120"
-                        MaxHeight="200"
-                        AutomationProperties.Name="Engine output"
-                        ScrollViewer.VerticalScrollBarVisibility="Auto"
-                        TextChanged="LogBox_TextChanged" />
-                </StackPanel>
-            </Expander>
         </Grid>
     </SplitView>
 </Page>

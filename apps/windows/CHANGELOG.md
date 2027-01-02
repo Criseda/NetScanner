@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- "Copy diagnostics" under About in Settings, and in the message when a scan
+  fails, copies what a bug report needs: the versions of the app, its engine
+  and Windows, and the output of the last scan. It can leave out the names,
+  addresses and MAC addresses of your devices. The scan pages no longer
+  have an Engine output section, so that the results get its room.
 - The app says the same as the macOS app: what a scan finds is called a
   device, and a scan is stopped, not cancelled, since what it found stays.
   "Host" is only the address you type on the Port scan page. The search

@@ -433,7 +433,6 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
 
         IpAddress = cleanIp;
         ClearPorts();
-        ClearLog();
 
         HostPlace place = NetworkSnapshot.Read().PlaceOf(cleanIp);
         place = place with { Mac = macAddress ?? place.Mac };

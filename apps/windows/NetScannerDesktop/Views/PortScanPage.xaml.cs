@@ -238,9 +238,6 @@ public sealed partial class PortScanPage : Page, IResponsivePage
         args.Handled = true;
     }
 
-    private void LogBox_TextChanged(object sender, TextChangedEventArgs e) =>
-        PageHelpers.ScrollLogToEnd(sender as TextBox);
-
     // Layout -------------------------------------------------------------------
 
     public void SetWideLayout(bool wide)
