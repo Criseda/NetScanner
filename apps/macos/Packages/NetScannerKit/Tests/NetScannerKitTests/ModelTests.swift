@@ -104,7 +104,73 @@ struct ExportTests {
                 == "A\tB\n'=HYPERLINK(\"x\")\ta=b\n'+cmd\t'-1\n'@SUM(A1)\t\n")
     }
 
+    /// A spreadsheet takes a leading quote as the start of a quoted cell.
+    @Test func keepsQuotesInCopiedNamesFromStartingACell() {
+        let rows = [["\"=1+1\"", "\"Bob"], ["say \"hi\"", ""]]
+        #expect(
+            ResultExport.tabSeparated(headers: ["A", "B"], rows: rows)
+                == "A\tB\n'\"=1+1\"\t'\"Bob\nsay \"hi\"\t\n")
+        // In a file the quotes are doubled, which already makes them text.
+        #expect(
+            ResultExport.csv(headers: ["A", "B"], rows: rows)
+                == "A,B\r\n\"\"\"=1+1\"\"\",\"\"\"Bob\"\r\n\"say \"\"hi\"\"\",\r\n")
+    }
+
+    /// With an accent after it, Swift no longer finds the `=` or the `"` as a character.
+    @Test func seesSpecialCharactersUnderAnAccent() {
+        let rows = [["=\u{301}1", "\"\u{301}x", "a,\u{301}b"]]
+        // By scalar here too: comparing strings is what must not hide a mistake.
+        let csv = ResultExport.csv(headers: ["A", "B", "C"], rows: rows)
+        #expect(
+            Array(csv.unicodeScalars)
+                == Array("A,B,C\r\n'=\u{301}1,\"\"\"\u{301}x\",\"a,\u{301}b\"\r\n".unicodeScalars))
+        let copied = ResultExport.tabSeparated(headers: ["A", "B", "C"], rows: rows)
+        #expect(
+            Array(copied.unicodeScalars)
+                == Array("A\tB\tC\n'=\u{301}1\t'\"\u{301}x\ta,\u{301}b\n".unicodeScalars))
+    }
+
     @Test func flattensTabsInTSV() {
         #expect(ResultExport.tabSeparated(headers: ["A"], rows: [["a\tb\nc"]]) == "A\na b c\n")
+    }
+
+    @Test func copiesEverythingKnownOfAHost() {
+        let found = Date(timeIntervalSince1970: 1_790_000_000)
+        let time = found.formatted(date: .numeric, time: .standard)
+        let hosts = [
+            DiscoveredHost(
+                ip: IPv4(10, 0, 0, 1), source: .ssdp, foundAt: found, hostname: "gateway",
+                macAddress: "00:50:56:a1:b2:c3", vendor: "Example Networks", kind: .router,
+                openPorts: [OpenPort(port: 80, service: "HTTP"), OpenPort(port: 4)]),
+            DiscoveredHost(ip: IPv4(10, 0, 0, 2), source: .arp, foundAt: found, openPorts: []),
+            DiscoveredHost(ip: IPv4(10, 0, 0, 3), source: .tcp, foundAt: found),
+        ]
+        #expect(
+            ResultExport.tabSeparated(hosts) == """
+                Name\tIP Address\tManufacturer\tMAC Address\tFound Via\tOpen Ports\tFound At\tKind
+                gateway\t10.0.0.1\tExample Networks\t00:50:56:a1:b2:c3\tSSDP\t4, 80 HTTP\t\(time)\tRouter
+                \t10.0.0.2\t\t\tARP\tNone open\t\(time)\t
+                \t10.0.0.3\t\t\tTCP\t\t\(time)\t
+
+                """)
+    }
+
+    @Test(arguments: [
+        "router", "tv", "speaker", "console", "camera", "nas", "computer", "tablet", "phone", "printer", "home",
+        "drone",
+    ])
+    func keepsTheEnginesIdOfAKind(id: String) {
+        #expect(DeviceKind(engineValue: id)?.engineValue == id)
+    }
+
+    @Test func saysWhyAFileWasNotSavedUnlessCancelled() {
+        let file = URL(filePath: "/tmp/hosts.csv")
+        #expect(ResultExport.failureReason(.success(file)) == nil)
+        #expect(ResultExport.failureReason(.failure(CocoaError(.userCancelled))) == nil)
+        #expect(
+            ResultExport.failureReason(.failure(NSError(domain: NSCocoaErrorDomain, code: NSUserCancelledError))) == nil)
+
+        let full = CocoaError(.fileWriteOutOfSpace)
+        #expect(ResultExport.failureReason(.failure(full)) == full.localizedDescription)
     }
 }

@@ -29,6 +29,24 @@ public enum DeviceKind: Hashable, Sendable {
             }
     }
 
+    /// The engine's id, which stays the same in every language.
+    public var engineValue: String {
+        switch self {
+        case .router: "router"
+        case .tv: "tv"
+        case .speaker: "speaker"
+        case .console: "console"
+        case .camera: "camera"
+        case .nas: "nas"
+        case .computer: "computer"
+        case .tablet: "tablet"
+        case .phone: "phone"
+        case .printer: "printer"
+        case .home: "home"
+        case .other(let id): id
+        }
+    }
+
     public var label: String {
         switch self {
         case .router: String(localized: "Router", bundle: .module)
