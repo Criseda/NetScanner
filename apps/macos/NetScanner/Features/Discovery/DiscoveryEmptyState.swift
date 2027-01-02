@@ -5,6 +5,7 @@ import SwiftUI
 struct DiscoveryEmptyState: View {
     let state: ScanActivity.State
     let subnet: Subnet?
+    let diagnostics: Diagnostics
     let scan: () -> Void
 
     var body: some View {
@@ -49,6 +50,7 @@ struct DiscoveryEmptyState: View {
                 }
             } actions: {
                 Button("Try Again", action: scan)
+                CopyDiagnosticsButton(source: diagnostics)
             }
         }
     }
@@ -66,6 +68,8 @@ struct EngineUnavailableView: View {
             if let reason = error.failureReason {
                 Text(reason)
             }
+        } actions: {
+            CopyDiagnosticsButton()
         }
     }
 }

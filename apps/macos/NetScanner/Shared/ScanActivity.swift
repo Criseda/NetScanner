@@ -21,6 +21,9 @@ final class ScanActivity {
     /// The progress of the latest run, for the time left in it.
     private(set) var tracker = ProgressTracker(scanStarted: .now)
 
+    /// What the engine said during the latest run, for a bug report.
+    let diagnostics = Diagnostics()
+
     private var task: Task<Void, Never>?
     /// Identifies the current run, so a stopped run that is still winding
     /// down cannot overwrite the state of the one that replaced it.
@@ -30,17 +33,17 @@ final class ScanActivity {
         if case .running = state { true } else { false }
     }
 
-    /// Runs `stream`, handing every batch to `handle` (after progress has
+    /// Runs `request`, handing every batch to `handle` (after progress has
     /// been applied) until it ends. Any scan already running is stopped.
     func run(
-        _ stream: AsyncThrowingStream<[EngineEvent], any Error>,
-        handle: @escaping ([EngineEvent]) -> Void
+        _ request: ScanRequest, with engine: ScanEngine, handle: @escaping ([EngineEvent]) -> Void
     ) {
         task?.cancel()
         generation += 1
         let run = generation
         state = .running(progress: nil)
         tracker = ProgressTracker(scanStarted: .now)
+        let stream = engine.scan(request, log: diagnostics.scanStarted())
         let clock = ContinuousClock()
         let started = clock.now
 
@@ -64,10 +67,10 @@ final class ScanActivity {
                 let stopped = Task.isCancelled
                 state = .finished(elapsed: engineElapsed ?? clock.now - started, stopped: stopped)
             } catch let error as EngineError {
-                if run == generation { state = .failed(error) }
+                if run == generation { fail(error) }
             } catch {
                 guard run == generation else { return }
-                state = .failed(.launchFailed(reason: error.localizedDescription))
+                fail(.launchFailed(reason: error.localizedDescription))
             }
         }
     }
@@ -81,6 +84,11 @@ final class ScanActivity {
     /// As before any scan, once the results are gone from the screen.
     func reset() {
         if !isRunning { state = .idle }
+    }
+
+    private func fail(_ error: EngineError) {
+        state = .failed(error)
+        diagnostics.failed(error)
     }
 
     /// Shows the latest event, unless the tracker finds it stale.

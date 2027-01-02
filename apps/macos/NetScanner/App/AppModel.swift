@@ -47,6 +47,7 @@ final class AppModel {
 
     let discovery: DiscoveryModel
     let portScan = PortScanModel()
+    let inspector = DeviceInspectorModel()
 
     /// Local Network access, from the check at launch; nil until macOS
     /// (or the user, at the prompt) has answered.
@@ -105,11 +106,13 @@ final class AppModel {
         localNetworks.contains { $0.address == ip }
     }
 
+    /// Also run when a discovery scan has ended.
     func refreshLocalNetworks() {
         networks = .read()
         discovery.networksChanged(to: networks)
         portHistory.forgetUnrecognised(placeOf: networks.place(of:))
         showKnownPorts()
+        stopLostPortScan()
     }
 
     /// Keeps the networks current while the app is open. Joining one
@@ -142,6 +145,7 @@ final class AppModel {
         let isPortHistoryGone = portHistory.clear()
         let areDevicesGone = discovery.clearHistory()
         portScan.clearRecentHosts()
+        inspector.historyCleared()
         showKnownPorts()
         return isPortHistoryGone && areDevicesGone
     }
@@ -149,24 +153,38 @@ final class AppModel {
     // MARK: Port results
 
     /// Keeps the result of a finished port scan, and shows it on the
-    /// device if it is listed. `watch` is from the start of the scan: the
-    /// result is not kept when the Mac changed networks meanwhile.
-    func record(_ result: PortScanResult, of host: IPv4, watch: PlaceWatch) {
+    /// device if it is listed. `macAddress` and `watch` are from the start
+    /// of the scan: the result is not kept when the Mac changed networks
+    /// meanwhile, or when the address is another device's by now.
+    private func record(_ result: PortScanResult, of host: IPv4, macAddress: String?, watch: PlaceWatch) {
         guard let place = watch.stayed() else { return }
-        portHistory.record(result, of: host, at: place)
         networks = .read()
+        guard
+            portHistory.record(
+                result, of: host, at: place, macAddress: macAddress, listed: listedDevice(at: host))
+        else { return }
         showKnownPorts()
+        // The inspector goes on showing a result that the list does not have.
+        if let shown = discovery.host(host), shown.openPorts == nil { return }
+        inspector.resultSaved(for: host)
+    }
+
+    /// The device that is scanned at `ip`, as far as known: from macOS, or
+    /// else from the list.
+    private func knownMACAddress(of ip: IPv4, at place: HostPlace) -> String? {
+        place.macAddress ?? listedDevice(at: ip)?.macAddress
+    }
+
+    /// Nil as well when the list is from a network that the Mac has left.
+    private func listedDevice(at ip: IPv4) -> DiscoveredHost? {
+        discovery.isOnItsNetwork(networks) ? discovery.host(ip) : nil
     }
 
     /// The last port scan of a device of the list, on the network where the
     /// Mac is now.
     private func knownPorts(of host: DiscoveredHost) -> PortRecord? {
         guard discovery.isOnItsNetwork(networks) else { return nil }
-        let place = networks.place(of: host.ip)
-        guard let record = portHistory.record(of: host.ip, at: place),
-            !HostPlace.areDifferent(record.place.macAddress, host.macAddress)
-        else { return nil }
-        return record
+        return portHistory.record(of: host, at: networks.place(of: host.ip))
     }
 
     private func showKnownPorts() {
@@ -205,9 +223,19 @@ final class AppModel {
         }
     }
 
-    /// Stops the scan on the visible screen (⌘.).
+    /// What ⌘. stops: the visible screen's own scan, or else the port scan
+    /// in the inspector, but only if it is of the device shown there.
+    var stoppableActivity: ScanActivity? {
+        if activeActivity.isRunning { return activeActivity }
+        let shown = discovery.selectedHosts
+        guard section == .discovery, inspector.isShown, shown.count == 1, inspector.isScanning(shown[0])
+        else { return nil }
+        return inspector.activity
+    }
+
+    /// Stops the scan the user can see (⌘.).
     func stopScan() {
-        activeActivity.stop()
+        stoppableActivity?.stop()
     }
 
     /// `confirmed` skips the question asked before very large sweeps.
@@ -221,6 +249,7 @@ final class AppModel {
             discovery.scan(with: engine, on: networks, confirmed: confirmed) { [weak self] host in
                 self?.knownPorts(of: host)
             }
+            stopLostPortScan()
         }
     }
 
@@ -247,8 +276,9 @@ final class AppModel {
         afterLocalNetworkCheck(skipIfDenied: false) { [self] in
             guard let host = try? portScan.validatedOptions.get().host else { return }
             let watch = PlaceWatch(host)
+            let macAddress = knownMACAddress(of: host, at: watch.start)
             portScan.scan(with: engine, confirmed: confirmed) { [weak self] host, result in
-                self?.record(result, of: host, watch: watch)
+                self?.record(result, of: host, macAddress: macAddress, watch: watch)
             }
         }
     }
@@ -267,10 +297,49 @@ final class AppModel {
         }
     }
 
-    /// Switches to Port Scan and scans `host` with the default ports.
-    func scanPorts(of host: IPv4) {
+    var canScanDevicePorts: Bool { isEngineUsable && !isWaitingForLocalNetwork }
+
+    /// Scans the ports of a device in the inspector, so the list stays in
+    /// view. `confirmed` skips the question asked before a slow scan.
+    func scanPorts(of ip: IPv4, confirmed: Bool = false) {
+        guard canScanDevicePorts, let host = discovery.host(ip) else { return }
+        discovery.selection = [ip]
+        inspector.isShown = true
+        guard !inspector.isScanning(host) else { return }
+
+        // Asked before the scan of another device is stopped for this one,
+        // as it cannot be resumed.
+        let options = PortScanOptions.fromSettings(host: ip)
+        if !confirmed, let warning = ScanEstimate.slowPortScanWarning(for: options.ports, timeout: options.timeout) {
+            inspector.slowScan = DeviceInspectorModel.SlowScan(host: ip, warning: warning)
+            return
+        }
+
+        afterLocalNetworkCheck(skipIfDenied: false) { [self] in
+            portScan.addRecentHost(ip)
+            let watch = PlaceWatch(ip)
+            let macAddress = knownMACAddress(of: ip, at: watch.start)
+            inspector.scanPorts(of: host, listedAt: discovery.place, options: options, with: engine) {
+                [weak self] result in
+                self?.record(result, of: ip, macAddress: macAddress, watch: watch)
+            }
+        }
+    }
+
+    /// Ends the port scan of a device that the list no longer has, as when
+    /// a discovery scan did not find it again: nothing would show it, or
+    /// could stop it.
+    private func stopLostPortScan() {
+        inspector.forgetScan(unlessListIsAt: discovery.place)
+        // A running scan may still find it.
+        if !discovery.activity.isRunning {
+            inspector.stopScan(unlessListed: { discovery.host($0) })
+        }
+    }
+
+    /// Switches to Port Scan with `host` filled in, to choose other ports.
+    func openInPortScan(_ host: IPv4) {
+        portScan.fillIn(host)
         section = .portScan
-        portScan.hostText = host.description
-        startPortScan()
     }
 }

@@ -29,6 +29,7 @@ struct NetScannerApp: App {
         .commands {
             ResultCommands(model: model)
             ScanCommands(model: model)
+            InspectorMenuCommands(model: model)
         }
 
         Settings {

@@ -45,7 +45,7 @@ final class DiscoveryModel {
     private let savedScans: SavedScans
 
     /// Where the listed devices were found.
-    private var place: HostPlace?
+    private(set) var place: HostPlace?
 
     /// What the scan at launch brought up to date, until the user scans.
     private var scanAtLaunch: SavedScan?
@@ -217,7 +217,7 @@ final class DiscoveryModel {
 
         let options = DiscoveryOptions(
             subnet: subnet, method: method, identifyDevices: identifyDevices)
-        activity.run(engine.scan(.discovery(options))) { [weak self] batch in
+        activity.run(.discovery(options), with: engine) { [weak self] batch in
             guard let self else { return }
             apply(batch, knownPorts: knownPorts)
             if batch.contains(where: \.isSubnetSummary) { finishScan(of: options, watch: watch) }

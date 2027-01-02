@@ -55,12 +55,34 @@ public struct PortHistory: Sendable {
         return saved.count
     }
 
-    public mutating func record(_ result: PortScanResult, of ip: IPv4, at place: HostPlace) {
+    /// Keeps the result of a scan of the device that had `ip` and
+    /// `macAddress` when it started. `listed` is what the list has at that
+    /// address now. Returns false, and keeps nothing, if that is another
+    /// device.
+    @discardableResult
+    public mutating func record(
+        _ result: PortScanResult, of ip: IPv4, at place: HostPlace, macAddress: String? = nil,
+        listed: DiscoveredHost? = nil
+    ) -> Bool {
+        let macAddress = macAddress ?? place.macAddress
+        if let listed, !listed.canHave(macAddress: macAddress) { return false }
+        var place = place
+        place.macAddress = macAddress ?? listed?.macAddress
         records[Key(network: nil, ip: ip)] = nil
         records[Key(network: place.network, ip: ip)] = PortRecord(
             ip: ip, place: place, scannedAt: now(),
             openPorts: result.openPorts.sorted { $0.port < $1.port }, scannedPorts: result.scannedPorts)
         save()
+        return true
+    }
+
+    /// The result for a device of the list, whose MAC address can be known
+    /// from a scan when macOS has forgotten it. To be asked again when that
+    /// arrives: it can show that the address is another device's now.
+    public func record(of host: DiscoveredHost, at place: HostPlace) -> PortRecord? {
+        guard let record = record(of: host.ip, at: place), host.canHave(macAddress: record.place.macAddress)
+        else { return nil }
+        return record
     }
 
     /// The result for this address at this place, unless another device

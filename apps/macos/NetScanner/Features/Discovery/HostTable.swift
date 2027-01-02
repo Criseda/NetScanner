@@ -5,9 +5,12 @@ import SwiftUI
 /// customizable columns.
 struct HostTable: View {
     @Bindable var model: DiscoveryModel
+    let inspector: DeviceInspectorModel
     @Binding var columns: TableColumnCustomization<DiscoveredHost>
     let isThisMac: (IPv4) -> Bool
+    let canScanPorts: Bool
     let scanPorts: (IPv4) -> Void
+    let openInPortScan: (IPv4) -> Void
     let showDetails: () -> Void
 
     var body: some View {
@@ -58,8 +61,7 @@ struct HostTable: View {
             .customizationID("source")
 
             TableColumn("Open Ports", sortUsing: HostComparator(.openPorts)) { host in
-                OptionalText(host.openPorts?.summary())
-                    .help(portsHelp(for: host))
+                OpenPortsCell(host: host, inspector: inspector)
             }
             .width(min: 100, ideal: 180)
             .customizationID("ports")
@@ -77,17 +79,13 @@ struct HostTable: View {
         }
     }
 
-    /// Every open port, and which ports were scanned and when.
-    private func portsHelp(for host: DiscoveredHost) -> String {
-        let ports = host.openPorts?.map(\.shortText).joined(separator: ", ") ?? ""
-        return [ports, host.portScanNote() ?? ""].filter { !$0.isEmpty }.joined(separator: "\n")
-    }
-
     @ViewBuilder
     private func menu(for selection: Set<IPv4>) -> some View {
         let hosts = model.visibleHosts.filter { selection.contains($0.ip) }
         if let host = hosts.first, hosts.count == 1 {
             Button("Scan Ports", systemImage: "door.left.hand.open") { scanPorts(host.ip) }
+                .disabled(!canScanPorts)
+            Button("Open in Port Scan", systemImage: "arrow.up.forward.square") { openInPortScan(host.ip) }
             Button("Show Details", systemImage: "info.circle", action: showDetails)
             OpenInBrowserItem(host: host)
             Divider()
@@ -123,6 +121,28 @@ struct OpenInBrowserItem: View {
                 }
             }
         }
+    }
+}
+
+/// The saved open ports, or that the device is being scanned. A view of
+/// its own, so that a scan updates these cells and not the whole table.
+private struct OpenPortsCell: View {
+    let host: DiscoveredHost
+    let inspector: DeviceInspectorModel
+
+    var body: some View {
+        if inspector.isScanning(host) {
+            Text("Scanning…").foregroundStyle(.secondary)
+        } else {
+            OptionalText(host.openPorts?.summary())
+                .help(portsHelp)
+        }
+    }
+
+    /// Every open port, and which ports were scanned and when.
+    private var portsHelp: String {
+        let ports = host.openPorts?.map(\.shortText).joined(separator: ", ") ?? ""
+        return [ports, host.portScanNote() ?? ""].filter { !$0.isEmpty }.joined(separator: "\n")
     }
 }
 

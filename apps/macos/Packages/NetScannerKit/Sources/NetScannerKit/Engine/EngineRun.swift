@@ -19,6 +19,7 @@ final class EngineRun: Sendable {
     private let process: Process
     private let input = Pipe()
     private let readNeighborTable: ScanEngine.NeighborTableReader
+    private let log: EngineLog?
     private let continuation: Continuation
     private let state = Mutex(State())
     private let decoder = EngineEventDecoder()
@@ -34,18 +35,21 @@ final class EngineRun: Sendable {
         var exit: (status: Int32, reason: Process.TerminationReason)?
         var rejection: String?
         var diagnostics = Data()
+        var diagnosticsSplitter = LineSplitter()
         var cancelled = false
         var finished = false
     }
 
     init(
         executableURL: URL, arguments: [String],
-        readNeighborTable: @escaping ScanEngine.NeighborTableReader, continuation: Continuation
+        readNeighborTable: @escaping ScanEngine.NeighborTableReader, log: EngineLog?,
+        continuation: Continuation
     ) {
         process = Process()
         process.executableURL = executableURL
         process.arguments = arguments
         self.readNeighborTable = readNeighborTable
+        self.log = log
         self.continuation = continuation
     }
 
@@ -108,14 +112,18 @@ final class EngineRun: Sendable {
         let chunk = handle.availableData
         guard !chunk.isEmpty else {
             handle.readabilityHandler = nil
+            let lastLine = state.withLock { $0.diagnosticsSplitter.finish() }
+            if let lastLine { record(lastLine) }
             update { $0.stderrClosed = true }
             return
         }
-        state.withLock { state in
+        let lines = state.withLock { state in
             state.diagnostics.append(chunk)
             let excess = state.diagnostics.count - Self.diagnosticsLimit
             if excess > 0 { state.diagnostics.removeFirst(excess) }
+            return state.diagnosticsSplitter.append(chunk)
         }
+        lines.forEach(record)
     }
 
     /// Decodes lines and yields the events. Called only from the stdout
@@ -124,7 +132,11 @@ final class EngineRun: Sendable {
         var events: [EngineEvent] = []
         events.reserveCapacity(lines.count)
         for line in lines {
-            switch decoder.decode(line) {
+            let event = decoder.decode(line)
+            // Up to about 100 progress events per phase would push the
+            // results out of the log.
+            if case .progress? = event {} else { record(line) }
+            switch event {
             case .failure(let message)?:
                 state.withLock { $0.rejection = $0.rejection ?? message }
             case .neighborsRequest(let id)?:
@@ -136,6 +148,10 @@ final class EngineRun: Sendable {
             }
         }
         if !events.isEmpty { continuation.yield(events) }
+    }
+
+    private func record(_ line: Data) {
+        log?.append(String(decoding: line, as: UTF8.self))
     }
 
     /// Sends the ARP table, or why it could not be read. A failed write

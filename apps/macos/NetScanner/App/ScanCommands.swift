@@ -12,7 +12,7 @@ struct ScanCommands: Commands {
 
             Button("Stop Scan", systemImage: "stop.fill") { model.stopScan() }
                 .keyboardShortcut(".")
-                .disabled(!model.activeActivity.isRunning)
+                .disabled(model.stoppableActivity == nil)
 
             Divider()
 
@@ -46,7 +46,7 @@ private struct DeviceItems: View {
         Button("Scan Ports of Selected Device", systemImage: "door.left.hand.open") {
             if let device { model.scanPorts(of: device.ip) }
         }
-        .disabled(device == nil || !model.isEngineUsable)
+        .disabled(device == nil || !model.canScanDevicePorts)
 
         if let device, device.hasBrowserEntry {
             OpenInBrowserItem(host: device)

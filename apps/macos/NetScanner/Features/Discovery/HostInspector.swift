@@ -5,7 +5,10 @@ import SwiftUI
 struct HostInspector: View {
     let hosts: [DiscoveredHost]
     let isThisMac: (IPv4) -> Bool
+    let inspector: DeviceInspectorModel
+    let canScanPorts: Bool
     let scanPorts: (IPv4) -> Void
+    let openInPortScan: (IPv4) -> Void
 
     var body: some View {
         switch hosts.count {
@@ -14,7 +17,9 @@ struct HostInspector: View {
                 "No Selection", systemImage: "cursorarrow.click",
                 description: Text("Select a device to see its details."))
         case 1:
-            HostDetails(host: hosts[0], isThisMac: isThisMac(hosts[0].ip), scanPorts: scanPorts)
+            HostDetails(
+                host: hosts[0], isThisMac: isThisMac(hosts[0].ip), inspector: inspector,
+                canScanPorts: canScanPorts, scanPorts: scanPorts, openInPortScan: openInPortScan)
         default:
             ContentUnavailableView("\(hosts.count) Devices Selected", systemImage: "square.stack.3d.up")
         }
@@ -24,7 +29,10 @@ struct HostInspector: View {
 private struct HostDetails: View {
     let host: DiscoveredHost
     let isThisMac: Bool
+    let inspector: DeviceInspectorModel
+    let canScanPorts: Bool
     let scanPorts: (IPv4) -> Void
+    let openInPortScan: (IPv4) -> Void
 
     var body: some View {
         Form {
@@ -56,24 +64,9 @@ private struct HostDetails: View {
                 }
             }
 
-            Section("Open Ports") {
-                if let ports = host.openPorts {
-                    if ports.isEmpty {
-                        Text("No open ports found.")
-                            .foregroundStyle(.secondary)
-                    }
-                    ForEach(ports) { port in
-                        PortRow(port: port, host: host.ip)
-                    }
-                    row("Scanned Ports", host.scannedPorts?.description)
-                    row("Scanned At", host.portsScannedAt?.momentText())
-                    Button("Scan Again", systemImage: "arrow.clockwise") { scanPorts(host.ip) }
-                } else {
-                    Text("Not scanned yet.")
-                        .foregroundStyle(.secondary)
-                    Button("Scan Ports", systemImage: "door.left.hand.open") { scanPorts(host.ip) }
-                }
-            }
+            OpenPortsSection(
+                host: host, inspector: inspector, canScan: canScanPorts,
+                scan: { scanPorts(host.ip) }, openInPortScan: { openInPortScan(host.ip) })
         }
         .formStyle(.grouped)
     }
@@ -84,6 +77,107 @@ private struct HostDetails: View {
             LabeledContent(title) {
                 Text(value).textSelection(.enabled)
             }
+        }
+    }
+}
+
+/// The saved result, or the scan that runs or did not get to the end.
+private struct OpenPortsSection: View {
+    let host: DiscoveredHost
+    let inspector: DeviceInspectorModel
+    let canScan: Bool
+    let scan: () -> Void
+    let openInPortScan: () -> Void
+
+    var body: some View {
+        let unsaved = inspector.unsavedScan(of: host)
+
+        Section("Open Ports") {
+            if let unsaved {
+                DeviceScanStatus(scan: unsaved, activity: inspector.activity)
+            } else if host.openPorts == nil {
+                Text("Not scanned yet.")
+                    .foregroundStyle(.secondary)
+            } else if host.openPorts?.isEmpty == true {
+                Text("No open ports found.")
+                    .foregroundStyle(.secondary)
+            }
+
+            ForEach(unsaved?.ports ?? host.openPorts ?? []) { port in
+                PortRow(port: port, host: host.ip)
+            }
+
+            if unsaved == nil {
+                if let ports = host.scannedPorts {
+                    LabeledContent("Scanned Ports", value: ports.description)
+                }
+                if let date = host.portsScannedAt {
+                    LabeledContent("Scanned At", value: date.momentText())
+                }
+            }
+
+            if inspector.isScanning(host) {
+                Button("Stop", systemImage: "stop.fill") { inspector.activity.stop() }
+                    .help("Stop the port scan (⌘.)")
+            } else if unsaved != nil || host.openPorts != nil {
+                Button("Scan Again", systemImage: "arrow.clockwise", action: scan)
+                    .disabled(!canScan)
+            } else {
+                Button("Scan Ports", systemImage: "door.left.hand.open", action: scan)
+                    .disabled(!canScan)
+            }
+            Button("Open in Port Scan", systemImage: "arrow.up.forward.square", action: openInPortScan)
+                .help("Choose other ports, and see everything known about each")
+        }
+    }
+}
+
+/// How far the scan is, or how it ended.
+private struct DeviceScanStatus: View {
+    let scan: DevicePortScan
+    let activity: ScanActivity
+
+    var body: some View {
+        switch activity.state {
+        case .idle, .running:
+            ProgressView(value: scan.progress?.fraction) {
+                Text("Scanning…")
+            } currentValueLabel: {
+                if let progress = scan.progress {
+                    // Once a second, so that it also counts down between two
+                    // progress events.
+                    TimelineView(.periodic(from: activity.tracker.phaseStarted, by: 1)) { _ in
+                        Text("\(progress.countText), \(activity.tracker.timeLeftText(at: .now))")
+                            .monospacedDigit()
+                    }
+                }
+            }
+            .accessibilityAddTraits(.updatesFrequently)
+
+        case .finished:
+            VStack(alignment: .leading, spacing: 2) {
+                if !scan.isComplete {
+                    if let progress = scan.progress {
+                        Text("Scan stopped at \(progress.countText)")
+                    } else {
+                        Text("Scan stopped")
+                    }
+                }
+                Text(String.inflected("^[\(scan.ports.count) open port](inflect: true) found"))
+            }
+            .foregroundStyle(.secondary)
+
+        case .failed(let error):
+            VStack(alignment: .leading, spacing: 2) {
+                Label("Scan Failed", systemImage: "exclamationmark.triangle")
+                Text(error.localizedDescription)
+                    .foregroundStyle(.secondary)
+                if let reason = error.failureReason {
+                    Text(reason)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            CopyDiagnosticsButton(source: activity.diagnostics)
         }
     }
 }

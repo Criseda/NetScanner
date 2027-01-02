@@ -1,0 +1,50 @@
+/// A port scan of one device on the Discovery screen: what it found so
+/// far, and which device it is of.
+///
+/// A scan that gets to the end is kept with the device. Until then, and
+/// when it was stopped or failed, only this has its ports, so a saved
+/// result is never replaced by half of one.
+public struct DevicePortScan: Sendable {
+    public let device: DiscoveredHost
+    /// How far it got; stays when the scan is stopped.
+    public private(set) var progress: ScanProgress?
+    /// Whether every port was scanned.
+    public private(set) var isComplete = false
+    /// Open ports found so far, by number.
+    public private(set) var ports: [OpenPort] = []
+
+    public init(of device: DiscoveredHost) {
+        self.device = device
+    }
+
+    /// Whether `host` is the device of this scan. A discovery scan makes
+    /// new hosts, so this goes by what is known of them: the same address
+    /// with another MAC address is another device.
+    public func isOf(_ host: DiscoveredHost) -> Bool {
+        host.ip == device.ip && host.canHave(macAddress: device.macAddress)
+    }
+
+    public mutating func apply(_ batch: [EngineEvent]) {
+        var found = Dictionary(ports.map { ($0.port, $0) }, uniquingKeysWith: { first, _ in first })
+        for event in batch {
+            switch event {
+            case .portFound(let port):
+                found[port.port] = port
+            case .progress(let latest):
+                progress = latest
+            case .portScanFinished(let openPorts, _):
+                // Every port already streamed with its name; this only
+                // fills gaps, should a line ever be missed.
+                for number in openPorts where found[number] == nil {
+                    found[number] = OpenPort(port: number)
+                }
+                isComplete = true
+            default:
+                continue
+            }
+        }
+        if found.count != ports.count {
+            ports = found.values.sorted { $0.port < $1.port }
+        }
+    }
+}

@@ -32,15 +32,20 @@ public struct ScanEngine: Sendable {
     /// Cancelling the consuming task (or dropping the stream) terminates
     /// the engine. The stream finishes normally when the scan completes
     /// or is cancelled, and throws an ``EngineError`` otherwise.
-    public func scan(_ request: ScanRequest) -> AsyncThrowingStream<[EngineEvent], any Error> {
-        AsyncThrowingStream { continuation in
+    ///
+    /// `log` gets the command and what the engine says, for a bug report.
+    public func scan(
+        _ request: ScanRequest, log: EngineLog? = nil
+    ) -> AsyncThrowingStream<[EngineEvent], any Error> {
+        log?.append("ns \(request.arguments.joined(separator: " "))")
+        return AsyncThrowingStream { continuation in
             guard FileManager.default.isExecutableFile(atPath: executableURL.path) else {
                 continuation.finish(throwing: EngineError.missing(path: executableURL.path))
                 return
             }
             let run = EngineRun(
                 executableURL: executableURL, arguments: request.arguments,
-                readNeighborTable: readNeighborTable, continuation: continuation)
+                readNeighborTable: readNeighborTable, log: log, continuation: continuation)
             continuation.onTermination = { termination in
                 if case .cancelled = termination { run.cancel() }
             }

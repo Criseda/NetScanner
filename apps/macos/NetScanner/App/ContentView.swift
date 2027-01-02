@@ -23,9 +23,8 @@ struct ContentView: View {
             }
             .frame(minWidth: 620, minHeight: 380)
         }
-        // Here rather than on the Port Scan screen: a scan can be requested
-        // from Discovery, and can wait for Local Network access while the
-        // user goes to another screen.
+        // Here rather than on the Port Scan screen: a scan can wait for
+        // Local Network access while the user goes to another screen.
         .confirmationDialog(
             "Start a slow scan of \(portScan.hostText)?", isPresented: $portScan.needsSlowScanConfirmation,
             titleVisibility: .visible

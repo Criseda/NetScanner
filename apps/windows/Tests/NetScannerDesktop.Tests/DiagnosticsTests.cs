@@ -36,6 +36,24 @@ public class DiagnosticsTests
     [InlineData("Microsoft Windows 10.0.26300, X64", "Microsoft Windows 10.0.26300, X64")]
     public void Leaves_versions_and_ports(string text, string expected) => Assert.Equal(expected, Diagnostics.Redact(text));
 
+    [Theory]
+    [InlineData("""{"ip":"10.0.0.1","hostname":"Anna's P""", """{"ip":"ip-1","hostname":"(cut off)""")]
+    [InlineData("""{"ip":"10.0.0.1","hostname":"Anna's \"old\" P""", """{"ip":"ip-1","hostname":"(cut off)""")]
+    [InlineData("""{"ip":"10.0.0.1","hostname":"Anna's \""", """{"ip":"ip-1","hostname":"(cut off)""")]
+    [InlineData("""{"type":"host","ip":"10.0.0""", """{"type":"host","ip":"(cut off)""")]
+    [InlineData("""{"ip":"10.0.0.1","mac":"00:11:32:a""", """{"ip":"ip-1","mac":"(cut off)""")]
+    [InlineData("{\"hostname\":\"Anna\r\na warning\n{\"hostname\":\"nas\"}", "{\"hostname\":\"(cut off)\r\na warning\n{\"hostname\":\"name-1\"}")]
+    public void Leaves_out_a_value_that_was_cut_off(string text, string expected) => Assert.Equal(expected, Diagnostics.Redact(text));
+
+    // The message of a failed scan has the last lines on one line, and is cut at 300 characters.
+    [Theory]
+    [InlineData("failed (exit 3): {\"hostname\":\"Anna's P\u2026", "failed (exit 3): {\"hostname\":\"(cut off)")]
+    [InlineData("{\"ip\":\"10.0.0 | {\"type\":\"error\"}", "{\"ip\":\"(cut off) | {\"type\":\"error\"}")]
+    [InlineData("no route to 192.168.1\u2026", "no route to (cut off)\u2026")]
+    [InlineData("no answer from 00:11:32:\u2026", "no answer from (cut off)\u2026")]
+    [InlineData("10.0.0.1 | 00:11:32:aa:bb:cc | the scan failed\u2026", "ip-1 | mac-1 | the scan failed\u2026")]
+    public void Leaves_out_what_a_shortened_message_cut_off(string text, string expected) => Assert.Equal(expected, Diagnostics.Redact(text));
+
     [Fact]
     public void Leaves_out_the_folder_of_the_user() => Assert.Equal(
         @"missing: %USERPROFILE%\AppData\ns.exe",
