@@ -44,20 +44,40 @@ public class DiagnosticsTests
     [Fact]
     public void Reports_the_last_scan_and_its_error()
     {
-        var log = new EngineLog();
-        Diagnostics.ScanStarted(log);
+        var page = new Diagnostics();
+        page.ScanStarted();
         foreach (int i in Enumerable.Range(1, EngineLog.MaxLines + 2))
         {
-            log.Append($"line {i}");
+            page.Append($"line {i}");
         }
 
-        Diagnostics.Failed("It broke at 10.0.0.1");
-        string[] lines = Diagnostics.Report("App 1", isPrivate: true).Split(Environment.NewLine);
+        page.Failed("It broke at 10.0.0.1");
+        string[] lines = page.Report("App 1", isPrivate: true).Split(Environment.NewLine);
         Assert.Equal(
             ["App 1", "", "Error: It broke at ip-1", "", "Output of the last scan:", "(2 earlier lines left out)", "line 3"],
             lines.Take(7));
 
-        Diagnostics.ScanStarted(new EngineLog());
-        Assert.DoesNotContain("It broke", Diagnostics.Report("App 1", isPrivate: false));
+        page.ScanStarted();
+        Assert.DoesNotContain("It broke", page.Report("App 1", isPrivate: false));
+    }
+
+    [Fact]
+    public void Keeps_scans_of_two_pages_apart()
+    {
+        var discovery = new Diagnostics();
+        var ports = new Diagnostics();
+        discovery.ScanStarted();
+        ports.ScanStarted();
+        discovery.Append("discovery line");
+        ports.Append("ports line");
+        Assert.Same(ports, Diagnostics.Latest);
+
+        discovery.Failed("No network");
+        Assert.Same(discovery, Diagnostics.Latest);
+        string report = discovery.Report("App 1", isPrivate: false);
+        Assert.Contains("No network", report);
+        Assert.Contains("discovery line", report);
+        Assert.DoesNotContain("ports line", report);
+        Assert.DoesNotContain("No network", ports.Report("App 1", isPrivate: false));
     }
 }

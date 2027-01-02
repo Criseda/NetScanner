@@ -53,7 +53,7 @@
             <InfoBar.ActionButton>
                 <DropDownButton Content="Copy diagnostics" Visibility="{x:Bind ViewModel.IsErrorNotice, Mode=OneWay}">
                     <DropDownButton.Flyout>
-                        <Flyout><local:DiagnosticsPanel /></Flyout>
+                        <Flyout><local:DiagnosticsPanel Source="{x:Bind ViewModel.Diagnostics}" /></Flyout>
                     </DropDownButton.Flyout>
                 </DropDownButton>
             </InfoBar.ActionButton>

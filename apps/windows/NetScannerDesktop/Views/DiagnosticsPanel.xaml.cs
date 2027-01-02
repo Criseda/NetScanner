@@ -12,6 +12,9 @@ public sealed partial class DiagnosticsPanel : UserControl
 {
     private readonly SettingsViewModel about = new();
 
+    /// <summary>What to copy: that of a page, or the latest of any.</summary>
+    public Diagnostics? Source { get; set; }
+
     public DiagnosticsPanel()
     {
         InitializeComponent();
@@ -29,7 +32,7 @@ public sealed partial class DiagnosticsPanel : UserControl
             $"NetScanner for Windows {about.AppVersion} ({(about.ShowUpdates ? "installer or zip" : "Microsoft Store")})",
             $"Engine: ns {about.EngineVersion}",
             $"{RuntimeInformation.OSDescription}, {RuntimeInformation.OSArchitecture}");
-        ClipboardText.Copy(Diagnostics.Report(versions, isPrivate));
+        ClipboardText.Copy((Source ?? Diagnostics.Latest).Report(versions, isPrivate));
         CopiedText.Visibility = Visibility.Visible;
         CopiedText.Text = isPrivate
             ? "Copied without names and addresses."

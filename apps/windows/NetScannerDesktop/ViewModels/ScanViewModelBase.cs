@@ -20,7 +20,6 @@ public abstract partial class ScanViewModelBase : ObservableObject
 {
     protected readonly INetScannerService Scanner;
     protected readonly ScanCallbacks Callbacks = new();
-    private EngineLog log = new();
     private CancellationTokenSource? runningScan;
     private Action? refreshProgress;
     private Stopwatch? scanStopwatch;
@@ -34,6 +33,9 @@ public abstract partial class ScanViewModelBase : ObservableObject
 
     /// <summary>Set by the view: (suggestedName, extension, content) -> saved path or null.</summary>
     public Func<string, string, string, Task<string?>>? SaveFileAsync { get; set; }
+
+    /// <summary>The last scan of this page, for a bug report.</summary>
+    public Diagnostics Diagnostics { get; } = new();
 
     /// <summary>Set by the view: says a message to a screen reader.</summary>
     public Action<string>? Announce { get; set; }
@@ -159,7 +161,7 @@ public abstract partial class ScanViewModelBase : ObservableObject
     protected abstract void OnScanStateChanged();
 
     /// <summary>
-    /// Runs one scan with the shared plumbing: starts a new log, clears the notice,
+    /// Runs one scan with the shared plumbing: starts new diagnostics, clears the notice,
     /// ticks <paramref name="progressStatus"/> into the status line (and on
     /// <see cref="RefreshProgress"/>), and turns cancellation and failures
     /// into a status line / error notice.
@@ -176,8 +178,7 @@ public abstract partial class ScanViewModelBase : ObservableObject
         Func<TimeSpan, string> cancelledStatus)
     {
         HideNotice();
-        log = new EngineLog();
-        Diagnostics.ScanStarted(log);
+        Diagnostics.ScanStarted();
 
         using var cts = new CancellationTokenSource();
         runningScan = cts;
@@ -208,7 +209,6 @@ public abstract partial class ScanViewModelBase : ObservableObject
         }
         catch (Exception ex)
         {
-            Diagnostics.Failed(ex.Message);
             ShowNotice(ex.Message, InfoBarSeverity.Error);
             StatusText = "Scan failed.";
             return ScanOutcome.Failed;
@@ -280,7 +280,7 @@ public abstract partial class ScanViewModelBase : ObservableObject
     protected abstract string ColumnName(string column);
 
     /// <summary>Progress&lt;string&gt; target for engine output lines.</summary>
-    protected void AppendLogLine(string line) => log.Append(line);
+    protected void AppendLogLine(string line) => Diagnostics.Append(line);
 
     // Helpers ------------------------------------------------------------------
 
@@ -289,6 +289,10 @@ public abstract partial class ScanViewModelBase : ObservableObject
         NoticeText = text;
         NoticeSeverity = severity;
         IsNoticeOpen = true;
+        if (severity == InfoBarSeverity.Error)
+        {
+            Diagnostics.Failed(text);
+        }
     }
 
     protected void HideNotice() => IsNoticeOpen = false;
@@ -335,7 +339,6 @@ public abstract partial class ScanViewModelBase : ObservableObject
         catch (Exception ex)
         {
             IsEngineMissing = true;
-            Diagnostics.Failed(ex.Message);
             ShowNotice(ex.Message, InfoBarSeverity.Error);
         }
     }

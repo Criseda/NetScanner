@@ -6,35 +6,44 @@ using System.Text.RegularExpressions;
 namespace NetScannerDesktop.Services;
 
 /// <summary>
-/// What a bug report needs: the versions, and what the engine said during the
-/// last scan. Kept in memory only.
+/// What a bug report needs: the versions, and what the engine said during a
+/// scan. Kept in memory only. Each page has its own, as scans of several pages
+/// can run at the same time.
 /// </summary>
-public static partial class Diagnostics
+public sealed partial class Diagnostics
 {
-    private static EngineLog? lastScan;
-    private static string? lastError;
+    private EngineLog log = new();
+    private string? error;
 
-    /// <summary>A scan started, of any page. Its lines go to <paramref name="log"/>.</summary>
-    public static void ScanStarted(EngineLog log)
+    /// <summary>Of the page where a scan started, or something failed, last.</summary>
+    public static Diagnostics Latest { get; private set; } = new();
+
+    public void ScanStarted()
     {
-        lastScan = log;
-        lastError = null;
+        log = new EngineLog();
+        error = null;
+        Latest = this;
     }
 
-    /// <summary>A scan, or the start of the engine, failed.</summary>
-    public static void Failed(string error) => lastError = error;
+    public void Append(string line) => log.Append(line);
+
+    public void Failed(string message)
+    {
+        error = message;
+        Latest = this;
+    }
 
     /// <param name="versions">The app, the engine and Windows, one per line.</param>
     /// <param name="isPrivate">Leaves out what tells about the network: see <see cref="Redact"/>.</param>
-    public static string Report(string versions, bool isPrivate)
+    public string Report(string versions, bool isPrivate)
     {
         var report = new StringBuilder(versions).AppendLine();
-        if (lastError is not null)
+        if (error is not null)
         {
-            report.AppendLine().Append("Error: ").AppendLine(lastError);
+            report.AppendLine().Append("Error: ").AppendLine(error);
         }
 
-        string output = lastScan?.ToString() ?? string.Empty;
+        string output = log.ToString();
         report.AppendLine().AppendLine(output.Length > 0 ? "Output of the last scan:" : "No scan since the app was opened.");
         if (output.Length > 0)
         {
