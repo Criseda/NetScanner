@@ -466,10 +466,10 @@
                                                     <MenuFlyoutItem Text="Scan ports" Tag="{x:Bind}" Click="ScanPorts_Click">
                                                         <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE839;" /></MenuFlyoutItem.Icon>
                                                     </MenuFlyoutItem>
-                                                    <MenuFlyoutItem Text="View ports" Tag="{x:Bind}" Click="ViewPorts_Click" IsEnabled="{x:Bind HasScannedPorts, Mode=OneWay}" />
                                                     <MenuFlyoutItem Text="Show details" Tag="{x:Bind}" Click="ShowDetails_Click">
                                                         <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE946;" /></MenuFlyoutItem.Icon>
                                                     </MenuFlyoutItem>
+                                                    <MenuFlyoutItem Text="Open in Port scan" Tag="{x:Bind}" Click="OpenPortScan_Click" />
                                                     <!-- One entry per column; unknown fields are greyed out. -->
                                                     <MenuFlyoutSubItem Text="Copy">
                                                         <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xE8C8;" /></MenuFlyoutSubItem.Icon>
@@ -574,7 +574,7 @@
                                                 </Border>
                                                 <TextBlock
                                                     Grid.Column="6"
-                                                    Text="{x:Bind PortsSummary, Mode=OneWay}"
+                                                    Text="{x:Bind PortsCellText, Mode=OneWay}"
                                                     ToolTipService.ToolTip="{x:Bind PortsDetail, Mode=OneWay}"
                                                     Style="{StaticResource TableCellSecondaryTextStyle}" />
                                                 <TextBlock

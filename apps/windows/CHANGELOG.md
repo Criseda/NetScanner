@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Scan ports on a device stays on the Discovery page: the details of the
+  device open and its ports show up there as they are found, with the
+  progress and a Cancel button. Selecting another device does not stop the
+  scan, and scanning another one does. Esc cancels the scan in the details
+  when the device it is for is shown. The Port scan page keeps its own host
+  and results.
+- View ports opens the details as well. "Open in Port scan", there and in
+  the menu of a device, is for other ranges and everything known about a
+  port.
 - After a scan, devices that were not on this network before are marked as
   New, for a day. Those known from earlier scans that did not answer are
   listed below the others, under "Not seen in this scan", with the time

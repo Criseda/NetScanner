@@ -301,15 +301,12 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
         }
 
         int? timeout = TimeoutArgument;
-        bool confirmed = slowScanConfirmed;
-        slowScanConfirmed = false;
-        if (!confirmed && !await ConfirmSlowScanAsync(PortRange))
+        if (!await ConfirmSlowScanAsync(PortRange))
         {
             StatusText = "Slow scan not started.";
             return;
         }
 
-        latestRequest++;
         string target = NetworkValidation.NormalizeIpv4(IpAddress) ?? IpAddress.Trim();
         resultTarget = target;
         resultOutcome = null;
@@ -320,8 +317,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
         AppSettings.SetString(AppSettings.PortTimeout, timeout?.ToString(CultureInfo.InvariantCulture) ?? string.Empty);
         AppSettings.PushRecent(AppSettings.PortRecent, target);
 
-        using var route = new RouteWatch(target);
-        string? network = NetworkSnapshot.Read().PlaceOf(target).Network;
+        using var place = new PlaceWatch(target);
         var portProgress = Callbacks.Create<PortResult>(port =>
         {
             AddPort(port);
@@ -344,14 +340,9 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
                     ? $"No open ports on {target} ({range}, {total})."
                     : $"{PortCountTitle} on {target} ({range}, {total}).";
 
-                // Not when the computer changed networks meanwhile: the result
-                // could be from either. The router's MAC address may be known
-                // only before or after; that is no change.
-                HostPlace place = NetworkSnapshot.Read().PlaceOf(target);
-                place = place with { Network = place.Network ?? network };
-                if (!route.HasChanged && (network is null || network == place.Network))
+                if (place.Stayed() is { } at)
                 {
-                    ScanHistoryService.Shared.Record(target, place, range, OpenPorts);
+                    ScanHistoryService.Shared.Record(target, at, range, OpenPorts);
                 }
             },
             elapsed => CurrentProgress is { } at
@@ -435,7 +426,6 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
             return;
         }
 
-        latestRequest++;
         if (!IsEngineMissing)
         {
             HideNotice();
@@ -484,58 +474,8 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
         ScanEstimate.SlowPortScanWarning(end - start + 1, TimeoutArgument) is not { } warning ||
         await ConfirmLargeScanAsync(warning);
 
-    /// <summary>The next scan was already agreed to, before it replaced another.</summary>
-    private bool slowScanConfirmed;
-
     private static string RangeFromSettings =>
         AppSettings.GetString(AppSettings.DefaultPortRange, DefaultPortRange);
-
-    /// <summary>
-    /// Counts the hosts asked for, so that <see cref="ScanHostAsync"/> can
-    /// tell whether it still is the latest after a wait.
-    /// </summary>
-    private int latestRequest;
-
-    /// <summary>
-    /// "Scan ports" on a device: scans it with the default ports. Replaces a
-    /// running scan, as on macOS. Gives way to a later request for another host.
-    /// </summary>
-    public async Task ScanHostAsync(string ip, string? macAddress = null)
-    {
-        int request = ++latestRequest;
-        if (string.IsNullOrWhiteSpace(IpAddress))
-        {
-            IpAddress = ip.Trim(); // LoadAsync restores the last host into an empty box
-        }
-
-        await LoadAsync();
-
-        // Ask first: a scan that is stopped for this one cannot be resumed.
-        bool replaces = request == latestRequest && ScanCommand.IsRunning;
-        if (replaces && !await ConfirmSlowScanAsync(RangeFromSettings))
-        {
-            return;
-        }
-
-        while (request == latestRequest && ScanCommand.IsRunning)
-        {
-            CancelCommand.Execute(null);
-            await ScanCommand.ExecutionTask!;
-        }
-
-        if (request != latestRequest)
-        {
-            return;
-        }
-
-        LoadTargetIp(ip, macAddress);
-        FillRange(RangeFromSettings);
-        if (ScanCommand.CanExecute(null))
-        {
-            slowScanConfirmed = replaces;
-            await ScanCommand.ExecuteAsync(null);
-        }
-    }
 
     private bool loaded;
 

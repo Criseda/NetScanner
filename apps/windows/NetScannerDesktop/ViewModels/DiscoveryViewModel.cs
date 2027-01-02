@@ -48,6 +48,14 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
             group.CollectionChanged += (_, _) => NotifyEmptyStateChanged();
         }
 
+        PortScan.IsResultListed = () => AllHosts.Any(h => PortScan.IsFor(h) && h.HasScannedPorts);
+        PortScan.Changed += () =>
+        {
+            foreach (HostResult host in AllHosts)
+            {
+                host.IsScanningPorts = PortScan.IsScanningFor(host);
+            }
+        };
         PortScanViewModel.FoundHosts = () => Hosts.Where(IsOnCurrentNetwork);
 
         ScanHistoryService.Shared.HistoryUpdated += ip =>
@@ -85,8 +93,24 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
             }
 
             ShowMissing([]);
+            StopLostPortScan();
         };
     }
+
+    /// <summary>
+    /// Ends the port scan of a device that is no longer listed: nothing would
+    /// show it, or could cancel it.
+    /// </summary>
+    private void StopLostPortScan()
+    {
+        if (!IsScanning && PortScan.IsScanning && !AllHosts.Any(PortScan.IsFor))
+        {
+            PortScan.CancelCommand.Execute(null);
+        }
+    }
+
+    /// <summary>The port scan of a device in the list.</summary>
+    public DevicePortScanViewModel PortScan { get; } = new();
 
     // Results ----------------------------------------------------------------
 
@@ -562,6 +586,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
 
         // Also when the subnet is the same: that can be another network.
         ShowSavedScan();
+        StopLostPortScan();
     }
 
     // Results of an earlier launch -------------------------------------------
@@ -757,11 +782,13 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         if (!foundIn.IsSameNetworkAs(place))
         {
             host.OpenPorts = null;
+            host.IsScanningPorts = PortScan.IsScanningFor(host);
             return;
         }
 
         // The router's MAC address may only be known after the sweep.
         host.FoundIn = foundIn.Network is null ? place : foundIn;
+        host.IsScanningPorts = PortScan.IsScanningFor(host); // On a row that is new since.
         place = place with { Mac = host.CurrentMacAddress ?? place.Mac };
         bool isSaved = ScanHistoryService.Shared.TryGet(host.IpAddress, place, out var saved) &&
             !ScanHistoryService.AreDifferent(saved.MacAddress, host.MacAddress);
@@ -920,6 +947,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         // Names arrive after the sweep; filter and "Sort by name" need them.
         Refresh();
         NotifyEmptyStateChanged();
+        StopLostPortScan();
     }
 
     /// <summary>
