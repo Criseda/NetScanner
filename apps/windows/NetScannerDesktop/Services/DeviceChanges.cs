@@ -61,9 +61,23 @@ public static class DeviceChanges
             device.FirstSeen = before is not null ? before.FirstSeen : wasLookedAt(device.IpAddress) ? now : null;
         }
 
+        return Missing(known, found, here);
+    }
+
+    /// <summary>The known devices that are not among the found ones.</summary>
+    public static List<T> Missing<T>(IReadOnlyCollection<T> known, IReadOnlyCollection<IDevice> found) where T : class, IDevice
+    {
+        HashSet<string> shared = SharedMacs(found);
+        shared.UnionWith(SharedMacs(known));
+        return Missing(known, found, Match(known, found, shared));
+    }
+
+    private static List<T> Missing<T>(
+        IReadOnlyCollection<T> known, IReadOnlyCollection<IDevice> found, Dictionary<IDevice, T> matches) where T : class, IDevice
+    {
         // Nothing but its address is known of some. If that answered, it is not missing.
         HashSet<string> answered = found.Select(d => d.IpAddress).ToHashSet();
-        HashSet<T> seen = here.Values.ToHashSet();
+        HashSet<T> seen = matches.Values.ToHashSet();
         return known.Where(k => !seen.Contains(k) && !(MacOf(k) is null && answered.Contains(k.IpAddress))).ToList();
     }
 

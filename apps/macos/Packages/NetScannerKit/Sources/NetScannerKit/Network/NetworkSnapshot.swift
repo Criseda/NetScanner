@@ -15,15 +15,17 @@ public struct NetworkSnapshot: Sendable {
     public let networks: [LocalNetwork]
 
     private let interfaceIndexes: [String: Int]
+    private let loopbackIndex: Int
     private let routes: [RouteEntry]
     private let macAddresses: [IPv4: Set<String>]
 
     init(
-        networks: [LocalNetwork], interfaceIndexes: [String: Int], routes: [RouteEntry],
-        neighbors: [NeighborEntry]
+        networks: [LocalNetwork], interfaceIndexes: [String: Int], loopbackIndex: Int = 1,
+        routes: [RouteEntry], neighbors: [NeighborEntry]
     ) {
         self.networks = networks
         self.interfaceIndexes = interfaceIndexes
+        self.loopbackIndex = loopbackIndex
         self.routes = routes
         macAddresses = Dictionary(grouping: neighbors, by: \.ip).mapValues { Set($0.map(\.macAddress)) }
     }
@@ -35,9 +37,13 @@ public struct NetworkSnapshot: Sendable {
             interfaceIndexes: Dictionary(
                 networks.map { ($0.interfaceName, Int(if_nametoindex($0.interfaceName))) },
                 uniquingKeysWith: { first, _ in first }),
+            loopbackIndex: Int(if_nametoindex("lo0")),
             routes: RouteTable.read(),
             neighbors: (try? NeighborTable.read()) ?? [])
     }
+
+    /// This Mac's own address on each network.
+    public var ownAddresses: Set<IPv4> { Set(networks.map(\.address)) }
 
     /// Whether the likeliest network can be told from others with the same
     /// subnet. Also true without any.
@@ -83,8 +89,14 @@ public struct NetworkSnapshot: Sendable {
 
     /// How this Mac is connected to `range`; nil when it is not on it.
     public func connection(to range: Subnet) -> NetworkConnection? {
-        let index = place(of: range).route?.interfaceIndex
-        let interface = interfaceIndexes.first { $0.value == index }?.key
+        var interface: String?
+        // To an address of its own, the Mac goes over the loopback
+        // interface, which does not say what the range is on.
+        if let index = place(of: range).route?.interfaceIndex, index != loopbackIndex {
+            interface = interfaceIndexes.first { $0.value == index }?.key
+            // One without a network to scan, such as a VPN tunnel.
+            if interface == nil { return nil }
+        }
         return networks.network(of: range, via: interface).map {
             NetworkConnection(name: $0.displayName, address: $0.address, router: router(of: $0))
         }

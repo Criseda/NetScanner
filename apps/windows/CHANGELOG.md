@@ -99,6 +99,8 @@
 - Settings has a button that opens the page with the releases of this app.
   The app does not look for new versions by itself. The Microsoft Store version
   does not have the button, since the Store updates it.
+- "Clear history" during a port scan also counts for that scan: its result
+  was still saved when it was done.
 
 ## 2.0.2
 

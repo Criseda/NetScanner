@@ -29,6 +29,10 @@ public struct PortHistory: Sendable {
     /// saved: that would take the place of results nobody has seen.
     private var isUnread = false
 
+    /// How often the history was cleared. A scan keeps the number from its
+    /// start, for `record` to tell that it was cleared since.
+    public private(set) var clearCount = 0
+
     private let file: SavedFile<[SavedPortRecord]>
     private let now: @Sendable () -> Date
 
@@ -58,12 +62,14 @@ public struct PortHistory: Sendable {
     /// Keeps the result of a scan of the device that had `ip` and
     /// `macAddress` when it started. `listed` is what the list has at that
     /// address now. Returns false, and keeps nothing, if that is another
-    /// device.
+    /// device, or if the history was cleared since `clearCount` was read:
+    /// the user wants nothing kept of what was done before.
     @discardableResult
     public mutating func record(
         _ result: PortScanResult, of ip: IPv4, at place: HostPlace, macAddress: String? = nil,
-        listed: DiscoveredHost? = nil
+        listed: DiscoveredHost? = nil, clearCount: Int? = nil
     ) -> Bool {
+        if let clearCount, clearCount != self.clearCount { return false }
         let macAddress = macAddress ?? place.macAddress
         if let listed, !listed.canHave(macAddress: macAddress) { return false }
         var place = place
@@ -109,6 +115,7 @@ public struct PortHistory: Sendable {
 
     /// False when the results are still on the disk.
     public mutating func clear() -> Bool {
+        clearCount += 1
         records = [:]
         let isGone = file.delete()
         isUnread = isUnread && !isGone

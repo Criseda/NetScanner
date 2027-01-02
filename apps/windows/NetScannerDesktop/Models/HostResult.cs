@@ -69,6 +69,10 @@ public sealed partial class HostResult : ObservableObject, IDevice
     /// </summary>
     public HostPlace? FoundIn { get; set; }
 
+    /// <summary>False once this computer has left the network the host was found on.</summary>
+    public bool IsOn(NetworkSnapshot networks) =>
+        FoundIn is not { } foundIn || foundIn.IsSameNetworkAs(networks.PlaceOf(IpAddress));
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(DetailsLine), nameof(DisplayName), nameof(PortsButtonLabel), nameof(HasHostname), nameof(HasNoHostname), nameof(DetailsTitle), nameof(AllDetailsText))]
     private string? hostname;

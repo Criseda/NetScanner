@@ -20,7 +20,7 @@ struct DiscoveryView: View {
             .inspector(isPresented: $inspector.isShown) {
                 HostInspector(
                     hosts: model.selectedHosts, networkSummary: { app.networkSummary },
-                    isThisMac: app.isThisMac, inspector: inspector,
+                    isThisMac: model.isThisMac, inspector: inspector, isOnItsNetwork: app.isOnListedNetwork,
                     canScanPorts: app.canScanDevicePorts, scanPorts: { app.scanPorts(of: $0) },
                     openInPortScan: app.openInPortScan)
                     .inspectorColumnWidth(min: 260, ideal: 300, max: 420)
@@ -46,7 +46,7 @@ struct DiscoveryView: View {
     /// The table, with what is said above, below and in place of it.
     private var devices: some View {
         HostTable(
-            model: model, inspector: app.inspector, columns: $columns, isThisMac: app.isThisMac,
+            model: model, inspector: app.inspector, columns: $columns, isThisMac: model.isThisMac,
             canScanPorts: app.canScanDevicePorts, scanPorts: { app.scanPorts(of: $0) },
             openInPortScan: app.openInPortScan, showDetails: { app.inspector.isShown = true }
         )

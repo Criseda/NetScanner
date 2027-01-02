@@ -19,14 +19,20 @@ public struct DeviceList: Sendable {
     /// What the running scan has found, or the last one did.
     public private(set) var found: Set<IPv4> = []
 
+    /// This Mac's own addresses when the list was made. Later ones say
+    /// nothing about it: on another network, the Mac can get the address
+    /// that a listed device has on this one.
+    public private(set) var ownAddresses: Set<IPv4> = []
+
     /// Devices found again whose name is still the saved one.
     private var unidentified: Set<IPv4> = []
 
     public init() {}
 
     /// Lists an earlier scan, or nothing.
-    public mutating func show(_ scan: SavedScan?) {
+    public mutating func show(_ scan: SavedScan?, ownAddresses: Set<IPv4> = []) {
         self = DeviceList()
+        self.ownAddresses = ownAddresses
         savedScan = scan
         listedScan = scan.flatMap { ListedScan($0) }
         for host in scan?.hosts ?? [] { hosts[host.ip] = host }
@@ -35,7 +41,7 @@ public struct DeviceList: Sendable {
 
     /// `updating`: the scan is of the same network and range as the saved
     /// list, which stays until the new one is complete.
-    public mutating func startScan(of range: Subnet, updating: Bool) {
+    public mutating func startScan(of range: Subnet, updating: Bool, ownAddresses: Set<IPv4> = []) {
         if updating {
             found = []
             unidentified = []
@@ -44,6 +50,7 @@ public struct DeviceList: Sendable {
             self = DeviceList()
             listedScan = ListedScan(of: range)
         }
+        self.ownAddresses = ownAddresses
     }
 
     /// Takes over what an event says about a device. False when it says
@@ -83,13 +90,20 @@ public struct DeviceList: Sendable {
     /// The Mac changed networks during the scan, so what it found can be
     /// of either. A saved list goes back to what it was before.
     public mutating func discardScan() {
-        if let savedScan { show(savedScan) }
+        if let savedScan { show(savedScan, ownAddresses: ownAddresses) }
     }
 
     /// The scan was stopped or failed. A saved list stays, and so does the
-    /// time it is from.
+    /// time it is from. Of the devices that earlier scans did not see, those
+    /// that this one found go, or they would be listed twice.
     public mutating func endScanEarly(at date: Date = .now) {
-        if savedScan == nil { listedScan?.end(at: date, isComplete: false, identifies: false) }
+        guard let savedScan else {
+            listedScan?.end(at: date, isComplete: false, identifies: false)
+            return
+        }
+        let answered = hosts.values.filter { found.contains($0.ip) }.sorted { $0.ip < $1.ip }
+        notSeen = DeviceChanges.missing(savedScan.devices, in: answered.map(SavedDevice.init))
+            .filter(\.isMissing).compactMap(\.host)
     }
 
     /// The scan is complete: only what it found stays. `identified` is
@@ -127,7 +141,7 @@ public struct DeviceList: Sendable {
     }
 
     /// For the summary of the network.
-    public func counts(ownAddresses: Set<IPv4>) -> NetworkSummary.DeviceCounts {
+    public var counts: NetworkSummary.DeviceCounts {
         NetworkSummary.DeviceCounts(
             all: hosts.count, new: hosts.values.count(where: \.isNew),
             unidentified: hosts.values.count(where: { $0.isUnidentified(isThisMac: ownAddresses.contains($0.ip)) }))

@@ -49,6 +49,17 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         }
 
         PortScan.IsResultListed = () => AllHosts.Any(h => PortScan.IsFor(h) && h.HasScannedPorts);
+        PortScan.CanReach = host =>
+        {
+            networks = NetworkSnapshot.Read();
+            bool isHere = host.IsOn(networks);
+            if (!isHere)
+            {
+                ShowNotice($"This PC is not on the network of {host.DisplayName} now.", InfoBarSeverity.Warning);
+            }
+
+            return isHere;
+        };
         PortScan.Changed += () =>
         {
             foreach (HostResult host in AllHosts)
@@ -56,7 +67,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
                 host.IsScanningPorts = PortScan.IsScanningFor(host);
             }
         };
-        PortScanViewModel.FoundHosts = () => Hosts.Where(IsOnCurrentNetwork);
+        PortScanViewModel.FoundHosts = () => Hosts.Where(h => h.IsOn(networks));
 
         ScanHistoryService.Shared.HistoryUpdated += ip =>
         {
@@ -101,13 +112,15 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
 
     /// <summary>
     /// Ends the port scan of a device that is no longer listed: nothing would
-    /// show it, or could cancel it.
+    /// show it, or could cancel it. And of one on a network that this computer
+    /// has left: the ports can be of another device there.
     /// </summary>
     private void StopLostPortScan()
     {
-        if (!IsScanning && PortScan.IsScanning && !AllHosts.Any(PortScan.IsFor))
+        if (!PortScan.IsReachedOn(networks) ||
+            (!IsScanning && PortScan.IsScanning && !AllHosts.Any(PortScan.IsFor)))
         {
-            PortScan.CancelCommand.Execute(null);
+            PortScan.Forget();
         }
     }
 
@@ -233,6 +246,14 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
             missingView.Add(device);
         }
     }
+
+    /// <summary>
+    /// After a scan that did not finish: takes away the devices that it found
+    /// after all, or they would be listed twice.
+    /// </summary>
+    private void RemoveFoundFromMissing() => ShowMissing(
+        DeviceChanges.Missing(shownScan!.Hosts, Hosts.Where(h => foundIps.Contains(h.IpAddress)).ToList())
+            .Where(h => h.IsMissing).Select(h => h.ToHost()).ToList());
 
     private static bool IsSameDevice(HostResult a, HostResult b) => a.IpAddress == b.IpAddress && a.MacAddress == b.MacAddress;
 
@@ -784,10 +805,6 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         }
     }
 
-    /// <summary>False once the computer has left the network the host was found on.</summary>
-    private bool IsOnCurrentNetwork(HostResult host) =>
-        host.FoundIn is not { } foundIn || foundIn.IsSameNetworkAs(networks.PlaceOf(host.IpAddress));
-
     private void ShowSavedPorts(HostResult host)
     {
         HostPlace place = networks.PlaceOf(host.IpAddress);
@@ -959,6 +976,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
 
             // As before the scan, also if the computer changed networks meanwhile.
             lastScan = null;
+            RemoveFoundFromMissing();
             ShowSavedScan();
         }
         else if (listedScan is not null)

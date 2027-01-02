@@ -9,6 +9,8 @@ struct HostInspector: View {
     let networkSummary: () -> NetworkSummary?
     let isThisMac: (IPv4) -> Bool
     let inspector: DeviceInspectorModel
+    /// False once the Mac has left the network of the list.
+    let isOnItsNetwork: Bool
     let canScanPorts: Bool
     let scanPorts: (IPv4) -> Void
     let openInPortScan: (IPv4) -> Void
@@ -26,7 +28,8 @@ struct HostInspector: View {
         case 1:
             HostDetails(
                 host: hosts[0], isThisMac: isThisMac(hosts[0].ip), inspector: inspector,
-                canScanPorts: canScanPorts, scanPorts: scanPorts, openInPortScan: openInPortScan)
+                isOnItsNetwork: isOnItsNetwork, canScanPorts: canScanPorts, scanPorts: scanPorts,
+                openInPortScan: openInPortScan)
         default:
             ContentUnavailableView("\(hosts.count) Devices Selected", systemImage: "square.stack.3d.up")
         }
@@ -37,6 +40,7 @@ private struct HostDetails: View {
     let host: DiscoveredHost
     let isThisMac: Bool
     let inspector: DeviceInspectorModel
+    let isOnItsNetwork: Bool
     let canScanPorts: Bool
     let scanPorts: (IPv4) -> Void
     let openInPortScan: (IPv4) -> Void
@@ -72,7 +76,7 @@ private struct HostDetails: View {
             }
 
             OpenPortsSection(
-                host: host, inspector: inspector, canScan: canScanPorts,
+                host: host, inspector: inspector, isOnItsNetwork: isOnItsNetwork, canScan: canScanPorts,
                 scan: { scanPorts(host.ip) }, openInPortScan: { openInPortScan(host.ip) })
         }
         .formStyle(.grouped)
@@ -92,6 +96,7 @@ private struct HostDetails: View {
 private struct OpenPortsSection: View {
     let host: DiscoveredHost
     let inspector: DeviceInspectorModel
+    let isOnItsNetwork: Bool
     let canScan: Bool
     let scan: () -> Void
     let openInPortScan: () -> Void
@@ -121,6 +126,12 @@ private struct OpenPortsSection: View {
                 if let date = host.portsScannedAt {
                     LabeledContent("Scanned At", value: date.momentText())
                 }
+            }
+
+            // Why the button below does nothing.
+            if !isOnItsNetwork {
+                Text("This Mac is not on the network of this device now.")
+                    .foregroundStyle(.secondary)
             }
 
             if inspector.isScanning(host) {

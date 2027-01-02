@@ -6,6 +6,8 @@
 /// result is never replaced by half of one.
 public struct DevicePortScan: Sendable {
     public let device: DiscoveredHost
+    /// Where the device was when the scan started.
+    private let place: HostPlace
     /// How far it got; stays when the scan is stopped.
     public private(set) var progress: ScanProgress?
     /// Whether every port was scanned.
@@ -13,8 +15,15 @@ public struct DevicePortScan: Sendable {
     /// Open ports found so far, by number.
     public private(set) var ports: [OpenPort] = []
 
-    public init(of device: DiscoveredHost) {
+    public init(of device: DiscoveredHost, at place: HostPlace) {
         self.device = device
+        self.place = place
+    }
+
+    /// False once the Mac is on another network, where the address is
+    /// another device's.
+    public func isReached(on networks: NetworkSnapshot) -> Bool {
+        place.isSameNetwork(as: networks.place(of: device.ip))
     }
 
     /// Whether `host` is the device of this scan. A discovery scan makes

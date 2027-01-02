@@ -18,12 +18,6 @@ final class DeviceInspectorModel {
     /// the device.
     private var latestScan: DevicePortScan?
 
-    /// Where the list was when that scan started.
-    private var place: HostPlace?
-
-    /// False once the history was cleared during the scan.
-    private var mayRecord = true
-
     /// A scan that was requested and could be slow, for the question about
     /// it.
     struct SlowScan {
@@ -51,47 +45,48 @@ final class DeviceInspectorModel {
         return !scan.isComplete
     }
 
-    /// Scans `host`, a device of the list that is at `place`. Takes the
-    /// place of a scan of another device. `completion` gets the result once
-    /// the scan finishes, not when it is stopped or fails.
+    /// Scans `host`, a device of the list that is at `place`. Ends a scan
+    /// of another device. `completion` gets the result once the scan
+    /// finishes, not when it is stopped or fails.
     func scanPorts(
-        of host: DiscoveredHost, listedAt place: HostPlace?, options: PortScanOptions,
+        of host: DiscoveredHost, at place: HostPlace, options: PortScanOptions,
         with engine: ScanEngine, completion: @escaping (PortScanResult) -> Void
     ) {
         guard !isScanning(host) else { return }
-        latestScan = DevicePortScan(of: host)
-        self.place = place
-        mayRecord = true
+        latestScan = DevicePortScan(of: host, at: place)
         activity.run(.portScan(options), with: engine) { [weak self] batch in
             guard let self else { return }
             latestScan?.apply(batch)
-            if mayRecord, let scan = latestScan, scan.isComplete {
+            if let scan = latestScan, scan.isComplete {
                 completion(PortScanResult(openPorts: scan.ports, scannedPorts: options.ports))
             }
         }
     }
 
-    /// The list is of another network now, where the address of this scan
-    /// is another device's.
-    func forgetScan(unlessListIsAt listPlace: HostPlace?) {
-        guard let place, let listPlace, !listPlace.isSameNetwork(as: place) else { return }
+    /// Ends the scan, and drops what it found, once the Mac is on another
+    /// network: the ports can be of another device there.
+    func forgetScan(unlessReachedOn networks: NetworkSnapshot) {
+        guard let latestScan, !latestScan.isReached(on: networks) else { return }
+        forgetScan()
+    }
+
+    /// Ends the scan if the list no longer has its device. `listed` gives
+    /// the device at an address.
+    func forgetScan(unlessListed listed: (IPv4) -> DiscoveredHost?) {
+        guard activity.isRunning, let scan = latestScan else { return }
+        if let host = listed(scan.device.ip), scan.isOf(host) { return }
+        forgetScan()
+    }
+
+    private func forgetScan() {
         activity.stop()
         latestScan = nil
-        self.place = nil
     }
 
     /// Saved results are gone, and so is what is left of a scan. One that
-    /// runs still shows what it finds, but saves nothing.
+    /// runs still shows what it finds, which is not saved.
     func historyCleared() {
-        if activity.isRunning { mayRecord = false } else { latestScan = nil }
-    }
-
-    /// Stops the scan if the list no longer has its device. `listed` gives
-    /// the device at an address.
-    func stopScan(unlessListed listed: (IPv4) -> DiscoveredHost?) {
-        guard activity.isRunning, let scan = latestScan else { return }
-        if let host = listed(scan.device.ip), scan.isOf(host) { return }
-        activity.stop()
+        if !activity.isRunning { latestScan = nil }
     }
 
     /// The device at `ip` has a new saved result, from here or from the

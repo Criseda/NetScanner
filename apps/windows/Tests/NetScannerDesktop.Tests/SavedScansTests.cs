@@ -102,6 +102,25 @@ public sealed class SavedScansTests : IDisposable
         Assert.DoesNotContain("nas", File.ReadAllText(FilePath));
     }
 
+    /// <summary>The phone was not seen by the last scan, and the next one found it before it was stopped.</summary>
+    [Theory]
+    [InlineData("192.168.1.30", null, false)] // not identified yet
+    [InlineData("192.168.1.31", "02:00:00:00:00:30", false)] // at another address
+    [InlineData("192.168.1.30", "02:00:00:00:00:31", true)] // another device has its address
+    [InlineData("192.168.1.31", "02:00:00:00:00:31", true)]
+    public void A_device_that_a_stopped_scan_found_is_not_missing(string ip, string? mac, bool isMissing)
+    {
+        var phone = new HostResult("192.168.1.30", "ARP", now);
+        phone.ApplyDetail(new HostDetail(phone.IpAddress, null, "02:00:00:00:00:30", null, null));
+        Open().Record(Home, Subnet, [Nas(), phone]);
+        Open().Record(Home, Subnet, [Nas()]);
+
+        var found = new HostResult(ip, "ARP", now);
+        found.ApplyDetail(new HostDetail(ip, null, mac, null, null));
+        IEnumerable<SavedHost> missing = DeviceChanges.Missing(Open().Get(Home, Subnet)!.Hosts, [found]).Where(h => h.IsMissing);
+        Assert.Equal(isMissing ? ["192.168.1.30"] : [], missing.Select(h => h.IpAddress));
+    }
+
     [Fact]
     public void The_first_scan_of_a_range_has_nothing_to_compare_with()
     {

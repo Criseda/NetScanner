@@ -322,6 +322,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
         AppSettings.SetString(AppSettings.PortTimeout, timeout?.ToString(CultureInfo.InvariantCulture) ?? string.Empty);
         AppSettings.PushRecent(AppSettings.PortRecent, target);
 
+        int clearCount = ScanHistoryService.Shared.ClearCount;
         using var place = new PlaceWatch(target);
         var portProgress = Callbacks.Create<PortResult>(port =>
         {
@@ -347,7 +348,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
 
                 if (place.Stayed() is { } at)
                 {
-                    ScanHistoryService.Shared.Record(target, at, range, OpenPorts);
+                    ScanHistoryService.Shared.Record(target, at, range, OpenPorts, clearCount);
                 }
             },
             elapsed => CurrentProgress is { } at
