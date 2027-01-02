@@ -49,6 +49,19 @@
                 TextAlignment="Center" />
         </StackPanel>
 
+        <StackPanel
+            x:Name="SeveralDevices"
+            Visibility="Collapsed"
+            VerticalAlignment="Center"
+            Margin="20"
+            Spacing="8">
+            <TextBlock x:Name="SeveralDevicesTitle" Style="{StaticResource BodyStrongTextBlockStyle}" HorizontalAlignment="Center" />
+            <TextBlock
+                Text="Select only one to see its details."
+                Style="{StaticResource HintTextStyle}"
+                TextAlignment="Center" />
+        </StackPanel>
+
         <!-- Takes the focus itself, so that the arrow keys scroll a long list of ports. -->
         <ScrollViewer
             x:Name="Scroller"

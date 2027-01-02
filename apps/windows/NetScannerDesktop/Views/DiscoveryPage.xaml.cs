@@ -1,4 +1,4 @@
-using System;
+using System.Collections.Generic;
 using System.Linq;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -40,16 +40,15 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
         HostsList.AddHandler(PointerReleasedEvent, new PointerEventHandler(HostsList_PointerReleased), handledEventsToo: true);
         DetailsPane.PortScan = ViewModel.PortScan;
         DetailsPane.OpenPortScanRequested += OpenPortScan;
-        foreach (HostGroup group in ViewModel.HostGroups)
+        selection = new(HostsList, () => ViewModel.ListedHosts, ViewModel.HostGroups)
         {
-            group.CollectionChanged += (_, _) =>
-            {
-                if (selected is not null && HostsList.SelectedItem is null)
-                {
-                    QueueReselect();
-                }
-            };
-        }
+            IsScanning = () => ViewModel.IsScanning,
+            Key = host => host.IpAddress,
+            Find = (host, rows) => rows.Where(row => IsProbably(host, row))
+                .OrderByDescending(row => row.MacAddress == host.MacAddress).FirstOrDefault(),
+        };
+        selection.Changed += DetailsPane.ShowSelection;
+        selection.Changed += hosts => PageHelpers.ShowSelectedCount(SelectedCount, hosts.Count);
 
         ViewModel.ConfirmLargeScanAsync = message => PageHelpers.ConfirmLargeScanAsync(XamlRoot, message);
         ViewModel.PortScan.ConfirmLargeScanAsync = message => PageHelpers.ConfirmLargeScanAsync(XamlRoot, message, "Slow scan");
@@ -68,9 +67,9 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
             {
                 UpdateBadge();
             }
-            else if (e.PropertyName == nameof(DiscoveryViewModel.IsScanning) && selected is not null && HostsList.SelectedItem is null)
+            else if (e.PropertyName == nameof(DiscoveryViewModel.IsScanning))
             {
-                QueueReselect();
+                selection.RestoreMissing();
             }
         };
     }
@@ -131,9 +130,6 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
 
     // Host actions -------------------------------------------------------------
 
-    // Not by address: a device that was not seen can have that of another.
-    private static HostResult? HostFromTag(object sender) => (sender as FrameworkElement)?.Tag as HostResult;
-
     private void HostsList_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
     {
         if (PageHelpers.DoubleTappedRow<HostResult>(e) is { } host)
@@ -167,14 +163,14 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
     }
 
     private void Rows_ContextRequested(UIElement sender, ContextRequestedEventArgs e) =>
-        PageHelpers.OpenRowMenu(e);
+        PageHelpers.OpenRowMenu<HostResult>(HostsList, e, RowMenu_Prepare);
 
     // Preview: a row keeps Enter to itself.
     private void HostsList_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {
-        if (PageHelpers.IsCopyShortcut(e) && PageHelpers.RowFor<HostResult>(e, HostsList) is { } host)
+        if (PageHelpers.IsCopyShortcut(e) && PageHelpers.RowsFor(e, selection) is { Count: > 0 } hosts)
         {
-            CopyIp(host);
+            ViewModel.CopyRows(hosts);
             e.Handled = true;
         }
         else if (e.Key == Windows.System.VirtualKey.Enter && (e.OriginalSource as ListViewItem)?.Content is HostResult row)
@@ -185,26 +181,15 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
         }
     }
 
-    private void ScanPorts_Click(object sender, RoutedEventArgs e)
-    {
-        if (HostFromTag(sender) is { } host)
-        {
-            ScanPorts(host);
-        }
-    }
+    private void ScanPorts_Click(object sender, RoutedEventArgs e) => ScanPorts(menuHosts[0]);
 
-    private void OpenPortScan_Click(object sender, RoutedEventArgs e)
-    {
-        if (HostFromTag(sender) is { } host)
-        {
-            OpenPortScan(host);
-        }
-    }
+    private void OpenPortScan_Click(object sender, RoutedEventArgs e) => OpenPortScan(menuHosts[0]);
 
     /// <summary>The button in the row, which reads "View ports" once there is a result.</summary>
     private void PortsButton_Click(object sender, RoutedEventArgs e)
     {
-        if (HostFromTag(sender) is not { } host)
+        // Not by address: a device that was not seen can have that of another.
+        if ((sender as FrameworkElement)?.Tag is not HostResult host)
         {
             return;
         }
@@ -228,65 +213,21 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
 
     // Details ------------------------------------------------------------------
 
-    /// <summary>
-    /// The selected device. The list forgets its selection when it is sorted
-    /// or filtered and when a scan starts again.
-    /// </summary>
-    private HostResult? selected;
-    private bool isReselecting;
-
-    private void HostsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (HostsList.SelectedItem is HostResult host)
-        {
-            selected = host;
-            DetailsPane.Host = host;
-        }
-        else if (!isReselecting)
-        {
-            // Either the user took the selection away, which takes Ctrl, or the list did.
-            bool isThere = !ViewModel.IsRefilling && PageHelpers.IsDown(Windows.System.VirtualKey.Control) &&
-                e.RemovedItems.OfType<HostResult>().Any(ViewModel.ListedHosts.Contains);
-            selected = isThere ? null : selected;
-            QueueReselect();
-        }
-    }
-
-    /// <summary>Selects the device again once the list has settled, if it is still there.</summary>
-    private void QueueReselect()
-    {
-        if (isReselecting)
-        {
-            return;
-        }
-
-        isReselecting = DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
-        {
-            isReselecting = false;
-            if (HostsList.SelectedItem is null)
-            {
-                HostResult? host = selected is null ? null
-                    : ViewModel.ListedHosts.FirstOrDefault(h => h == selected)
-                        ?? ViewModel.ListedHosts.Where(IsProbablySelected).OrderByDescending(h => h.MacAddress == selected.MacAddress).FirstOrDefault();
-                HostsList.SelectedItem = host;
-                DetailsPane.Host = host;
-            }
-        });
-    }
+    private readonly RowSelection<HostResult> selection;
 
     /// <summary>
     /// After a new scan: whether a row is the device that was selected, by its
     /// address. One that was not seen may have lost that to another device,
     /// which only shows once the scan has identified it.
     /// </summary>
-    private bool IsProbablySelected(HostResult row) =>
-        row.IpAddress == selected!.IpAddress &&
+    private bool IsProbably(HostResult selected, HostResult row) =>
+        row.IpAddress == selected.IpAddress &&
         !ScanHistoryService.AreDifferent(row.MacAddress, selected.MacAddress) &&
         (!selected.IsMissing || row.HasMacAddress || !ViewModel.IsScanning);
 
     private void ShowDetails(HostResult host)
     {
-        HostsList.SelectedItem = host;
+        selection.SelectOnly(host);
         SetDetailsOpen(true);
     }
 
@@ -340,13 +281,7 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
         args.Handled = true;
     }
 
-    private void ShowDetails_Click(object sender, RoutedEventArgs e)
-    {
-        if (HostFromTag(sender) is { } host)
-        {
-            ShowDetails(host);
-        }
-    }
+    private void ShowDetails_Click(object sender, RoutedEventArgs e) => ShowDetails(menuHosts[0]);
 
     /// <summary>
     /// Esc cancels the port scan that shows here. Without one it goes back to
@@ -372,7 +307,7 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
             e.Handled = true;
         }
 
-        if (HostsList.SelectedItem is { } host)
+        if (selection.Rows is [var host, ..])
         {
             // A row that is scrolled away does not exist until it is back.
             HostsList.ScrollIntoView(host);
@@ -394,66 +329,47 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
         }
     }
 
-    // Copy submenu: one entry per column, plus everything as labelled lines.
+    // Menu of the rows -----------------------------------------------------------
 
-    private void CopyIp_Click(object sender, RoutedEventArgs e)
+    /// <summary>What the open menu is for, as it was when it opened.</summary>
+    private IReadOnlyList<HostResult> menuHosts = [];
+
+    private void RowMenu_Prepare(HostResult row)
     {
-        if (HostFromTag(sender) is { } host)
-        {
-            CopyIp(host);
-        }
-    }
+        menuHosts = selection.RowsForMenu(row);
+        HostResult? only = menuHosts.Count == 1 ? row : null;
 
-    private void CopyIp(HostResult host) =>
-        ViewModel.CopyToClipboard(host.IpAddress, $"Copied {host.IpAddress} to the clipboard.");
+        // One port scan at a time, and the details are of one device.
+        PageHelpers.ShowIf(only is not null, MenuScanPorts, MenuShowDetails, MenuOpenPortScan);
 
-    private void CopyName_Click(object sender, RoutedEventArgs e) => CopyField(sender, "name", h => h.Hostname);
-    private void CopyMac_Click(object sender, RoutedEventArgs e) => CopyField(sender, "MAC address", h => h.MacAddress);
-    private void CopyVendor_Click(object sender, RoutedEventArgs e) => CopyField(sender, "manufacturer", h => h.Vendor);
-    private void CopyPorts_Click(object sender, RoutedEventArgs e) => CopyField(sender, "open ports", h => h.PortsDetail);
+        MenuCopyRows.Text = only is not null ? "Whole row" : $"{menuHosts.Count:N0} rows";
+        MenuCopyName.IsEnabled = menuHosts.Any(h => h.HasHostname);
+        MenuCopyMac.IsEnabled = menuHosts.Any(h => h.HasMacAddress);
+        MenuCopyVendor.IsEnabled = menuHosts.Any(h => h.HasVendor);
+        MenuCopyPorts.IsEnabled = menuHosts.Any(h => h.HasOpenPorts);
 
-    private void CopyAll_Click(object sender, RoutedEventArgs e)
-    {
-        if (HostFromTag(sender) is { } host)
-        {
-            ViewModel.CopyToClipboard(host.AllDetailsText, $"Copied all details for {host.IpAddress}.");
-        }
-    }
-
-    private void CopyField(object sender, string what, Func<HostResult, string?> field)
-    {
-        if (HostFromTag(sender) is { } host && field(host) is { Length: > 0 } text)
-        {
-            ViewModel.CopyToClipboard(text, $"Copied {what} for {host.IpAddress}: {text}");
-        }
-    }
-
-    /// <summary>Lists the web pages of the device, as known at this moment.</summary>
-    private void RowMenu_Opening(object? sender, object e)
-    {
-        MenuFlyoutSubItem? pages = (sender as MenuFlyout)?.Items.OfType<MenuFlyoutSubItem>()
-            .FirstOrDefault(item => item.Tag is HostResult);
-        if (pages is null)
-        {
-            return;
-        }
-
-        pages.Items.Clear();
-        foreach (string address in ((HostResult)pages.Tag).WebPages)
+        PageHelpers.ShowIf(only?.HasBrowserEntry == true, MenuOpenSeparator);
+        PageHelpers.ShowIf(only?.MayHaveWebPage == true, MenuOpen);
+        PageHelpers.ShowIf(only?.HasWebPages == true, MenuOpenPages);
+        MenuOpenPages.Items.Clear();
+        foreach (string address in only?.WebPages ?? [])
         {
             var item = new MenuFlyoutItem { Text = address };
             item.Click += (_, _) => PageHelpers.OpenInBrowser(address);
-            pages.Items.Add(item);
+            MenuOpenPages.Items.Add(item);
         }
     }
 
-    private void OpenHost_Click(object sender, RoutedEventArgs e)
-    {
-        if (HostFromTag(sender) is { } host)
-        {
-            PageHelpers.OpenInBrowser($"http://{host.IpAddress}");
-        }
-    }
+    private void CopyRows_Click(object sender, RoutedEventArgs e) => ViewModel.CopyRows(menuHosts);
+    private void CopyIp_Click(object sender, RoutedEventArgs e) => ViewModel.CopyField(menuHosts, "IP address", h => h.IpAddress);
+    private void CopyName_Click(object sender, RoutedEventArgs e) => ViewModel.CopyField(menuHosts, "name", h => h.Hostname);
+    private void CopyMac_Click(object sender, RoutedEventArgs e) => ViewModel.CopyField(menuHosts, "MAC address", h => h.MacAddress);
+    private void CopyVendor_Click(object sender, RoutedEventArgs e) => ViewModel.CopyField(menuHosts, "manufacturer", h => h.Vendor);
+    private void CopyPorts_Click(object sender, RoutedEventArgs e) => ViewModel.CopyField(menuHosts, "open ports", h => h.PortsDetail);
+    private void CopyAll_Click(object sender, RoutedEventArgs e) => ViewModel.CopyAllDetails(menuHosts);
+
+    private void OpenHost_Click(object sender, RoutedEventArgs e) =>
+        PageHelpers.OpenInBrowser($"http://{menuHosts[0].IpAddress}");
 
     // Keyboard -----------------------------------------------------------------
 

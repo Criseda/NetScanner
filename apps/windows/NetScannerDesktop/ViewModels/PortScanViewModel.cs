@@ -393,6 +393,32 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
         }
     }
 
+    // The selected rows, or those of the row menu.
+
+    /// <summary>As the table, so that they paste into the cells of a spreadsheet.</summary>
+    public void CopyRows(IReadOnlyList<PortResult> ports) =>
+        CopyToClipboard(PortResult.FormatTable(ResultHost, ports), $"Copied {NamesOf(ports)} to the clipboard.");
+
+    /// <summary>One value per line, of the ports that have one.</summary>
+    public void CopyLines(IReadOnlyList<PortResult> ports, string what, Func<PortResult, string?> value)
+    {
+        List<string> values = ports.Select(value).OfType<string>().ToList();
+        if (values.Count > 0)
+        {
+            CopyToClipboard(
+                TextTable.Column(values),
+                values.Count == 1 ? $"Copied {values[0]} to the clipboard." : $"Copied {values.Count:N0} {what} to the clipboard.");
+        }
+    }
+
+    public void CopyAllDetails(IReadOnlyList<PortResult> ports) =>
+        CopyToClipboard(
+            string.Join(Environment.NewLine + Environment.NewLine, ports.Select(p => p.DetailsText(ResultHost))),
+            $"Copied all details for {NamesOf(ports)}.");
+
+    private string NamesOf(IReadOnlyList<PortResult> ports) =>
+        ports.Count == 1 ? $"{ResultHost}:{ports[0].Port}" : $"{ports.Count:N0} ports";
+
     [RelayCommand]
     private async Task ExportCsvAsync()
     {

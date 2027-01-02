@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -25,6 +26,15 @@ public sealed partial class HostDetailsPane : UserControl
     {
         get => (HostResult?)GetValue(HostProperty);
         set => SetValue(HostProperty, value);
+    }
+
+    /// <summary>With several devices selected there is no <see cref="Host"/>, and the pane only says how many.</summary>
+    public void ShowSelection(IReadOnlyList<HostResult> hosts)
+    {
+        Host = hosts.Count == 1 ? hosts[0] : null;
+        SeveralDevicesTitle.Text = $"{hosts.Count:N0} devices selected";
+        SeveralDevices.Visibility = hosts.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        NoDevice.Visibility = hosts.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     public event Action<HostResult>? OpenPortScanRequested;
@@ -82,7 +92,6 @@ public sealed partial class HostDetailsPane : UserControl
     private static void OnHostChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         var pane = (HostDetailsPane)d;
-        pane.NoDevice.Visibility = e.NewValue is null ? Visibility.Visible : Visibility.Collapsed;
         pane.Scroller.Visibility = e.NewValue is null ? Visibility.Collapsed : Visibility.Visible;
         pane.Scroller.ChangeView(null, 0, null, disableAnimation: true);
         if (e.OldValue is HostResult before)

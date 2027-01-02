@@ -375,12 +375,44 @@
                         ItemsSource="{x:Bind GroupedHosts.View}"
                         IsSynchronizedWithCurrentItem="False"
                         ItemContainerStyle="{StaticResource TableRowContainerStyle}"
-                        SelectionMode="Single"
-                        SelectionChanged="HostsList_SelectionChanged"
+                        SelectionMode="Extended"
                         DoubleTapped="HostsList_DoubleTapped"
                         PreviewKeyDown="HostsList_PreviewKeyDown"
                         ContextRequested="Rows_ContextRequested"
                         AutomationProperties.Name="Devices">
+                        <!-- For the selected rows: RowMenu_Prepare fills it in. Opened by Rows_ContextRequested. -->
+                        <FlyoutBase.AttachedFlyout>
+                            <MenuFlyout>
+                                <MenuFlyoutItem x:Name="MenuScanPorts" Text="Scan ports" Click="ScanPorts_Click">
+                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE839;" /></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem x:Name="MenuShowDetails" Text="Show details" Click="ShowDetails_Click">
+                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE946;" /></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem x:Name="MenuOpenPortScan" Text="Open in Port scan" Click="OpenPortScan_Click" />
+                                <!-- One entry per column; what is not known of any row is greyed out. -->
+                                <MenuFlyoutSubItem Text="Copy">
+                                    <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xE8C8;" /></MenuFlyoutSubItem.Icon>
+                                    <MenuFlyoutItem x:Name="MenuCopyRows" Click="CopyRows_Click" KeyboardAcceleratorTextOverride="Ctrl+C" />
+                                    <MenuFlyoutSeparator />
+                                    <MenuFlyoutItem Text="IP address" Click="CopyIp_Click" />
+                                    <MenuFlyoutItem x:Name="MenuCopyName" Text="Name" Click="CopyName_Click" />
+                                    <MenuFlyoutItem x:Name="MenuCopyMac" Text="MAC address" Click="CopyMac_Click" />
+                                    <MenuFlyoutItem x:Name="MenuCopyVendor" Text="Manufacturer" Click="CopyVendor_Click" />
+                                    <MenuFlyoutItem x:Name="MenuCopyPorts" Text="Open ports" Click="CopyPorts_Click" />
+                                    <MenuFlyoutSeparator />
+                                    <MenuFlyoutItem Text="All details" Click="CopyAll_Click" />
+                                </MenuFlyoutSubItem>
+                                <!-- A guess until a port scan has looked; then the web pages it found. -->
+                                <MenuFlyoutSeparator x:Name="MenuOpenSeparator" />
+                                <MenuFlyoutItem x:Name="MenuOpen" Text="Open in browser" Click="OpenHost_Click">
+                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE774;" /></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutSubItem x:Name="MenuOpenPages" Text="Open in browser">
+                                    <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xE774;" /></MenuFlyoutSubItem.Icon>
+                                </MenuFlyoutSubItem>
+                            </MenuFlyout>
+                        </FlyoutBase.AttachedFlyout>
                         <ListView.GroupStyle>
                             <GroupStyle HidesIfEmpty="True">
                                 <GroupStyle.HeaderTemplate>
@@ -419,36 +451,6 @@
                         <ListView.ItemTemplate>
                             <DataTemplate x:DataType="models:HostResult">
                                 <Border Style="{StaticResource TableRowBorderStyle}">
-                                    <Border.ContextFlyout>
-                                        <MenuFlyout Opening="RowMenu_Opening">
-                                            <MenuFlyoutItem Text="Scan ports" Tag="{x:Bind}" Click="ScanPorts_Click">
-                                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE839;" /></MenuFlyoutItem.Icon>
-                                            </MenuFlyoutItem>
-                                            <MenuFlyoutItem Text="Show details" Tag="{x:Bind}" Click="ShowDetails_Click">
-                                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE946;" /></MenuFlyoutItem.Icon>
-                                            </MenuFlyoutItem>
-                                            <MenuFlyoutItem Text="Open in Port scan" Tag="{x:Bind}" Click="OpenPortScan_Click" />
-                                            <!-- One entry per column; unknown fields are greyed out. -->
-                                            <MenuFlyoutSubItem Text="Copy">
-                                                <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xE8C8;" /></MenuFlyoutSubItem.Icon>
-                                                <MenuFlyoutItem Text="IP address" Tag="{x:Bind}" Click="CopyIp_Click" KeyboardAcceleratorTextOverride="Ctrl+C" />
-                                                <MenuFlyoutItem Text="Name" Tag="{x:Bind}" Click="CopyName_Click" IsEnabled="{x:Bind HasHostname, Mode=OneWay}" />
-                                                <MenuFlyoutItem Text="MAC address" Tag="{x:Bind}" Click="CopyMac_Click" IsEnabled="{x:Bind HasMacAddress, Mode=OneWay}" />
-                                                <MenuFlyoutItem Text="Manufacturer" Tag="{x:Bind}" Click="CopyVendor_Click" IsEnabled="{x:Bind HasVendor, Mode=OneWay}" />
-                                                <MenuFlyoutItem Text="Open ports" Tag="{x:Bind}" Click="CopyPorts_Click" IsEnabled="{x:Bind HasOpenPorts, Mode=OneWay}" />
-                                                <MenuFlyoutSeparator />
-                                                <MenuFlyoutItem Text="All details" Tag="{x:Bind}" Click="CopyAll_Click" />
-                                            </MenuFlyoutSubItem>
-                                            <!-- A guess until a port scan has looked; then the web pages it found, filled in on opening. -->
-                                            <MenuFlyoutSeparator Visibility="{x:Bind HasBrowserEntry, Mode=OneWay}" />
-                                            <MenuFlyoutItem Text="Open in browser" Tag="{x:Bind}" Click="OpenHost_Click" Visibility="{x:Bind MayHaveWebPage, Mode=OneWay}">
-                                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE774;" /></MenuFlyoutItem.Icon>
-                                            </MenuFlyoutItem>
-                                            <MenuFlyoutSubItem Text="Open in browser" Tag="{x:Bind}" Visibility="{x:Bind HasWebPages, Mode=OneWay}">
-                                                <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xE774;" /></MenuFlyoutSubItem.Icon>
-                                            </MenuFlyoutSubItem>
-                                        </MenuFlyout>
-                                    </Border.ContextFlyout>
                                     <Grid
                                         Opacity="{x:Bind RowOpacity, Mode=OneWay}"
                                         Padding="{StaticResource TableRowPadding}"
@@ -590,7 +592,10 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <TextBlock Text="{x:Bind ViewModel.HostCountTitle, Mode=OneWay}" Style="{StaticResource StatusLineTextStyle}" />
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <TextBlock Text="{x:Bind ViewModel.HostCountTitle, Mode=OneWay}" Style="{StaticResource StatusLineTextStyle}" />
+                    <TextBlock x:Name="SelectedCount" Visibility="Collapsed" Style="{StaticResource StatusLineTextStyle}" />
+                </StackPanel>
                 <Border Grid.Column="1" Width="1" Margin="0,2" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
                 <TextBlock
                     x:Name="StatusLine"

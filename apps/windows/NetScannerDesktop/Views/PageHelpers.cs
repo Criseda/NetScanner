@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
@@ -154,35 +155,69 @@ internal static class PageHelpers
         return null;
     }
 
+    private static ListViewItem? RowAt(object source)
+    {
+        var at = source as DependencyObject;
+        while (at is not null and not ListViewItem)
+        {
+            at = VisualTreeHelper.GetParent(at);
+        }
+
+        return at as ListViewItem;
+    }
+
     /// <summary>
     /// Plain Ctrl+C (no Shift or Alt) in a results table: copies the
-    /// selected row. Ctrl+Shift+C stays the page-wide "copy the list".
+    /// selected rows. Ctrl+Shift+C stays the page-wide "copy the list".
     /// </summary>
     public static bool IsCopyShortcut(KeyRoutedEventArgs e) =>
         e.Key == VirtualKey.C && IsDown(VirtualKey.Control) && !IsDown(VirtualKey.Shift) && !IsDown(VirtualKey.Menu);
 
     /// <summary>
-    /// The row a key is meant for. Tab moves the focus into a list without
-    /// selecting the row, so that one comes first.
+    /// The rows a key is meant for. Tab moves the focus into a list without
+    /// selecting the row, so without a selection it is that one.
     /// </summary>
-    public static T? RowFor<T>(KeyRoutedEventArgs e, ListView list) where T : class =>
-        (e.OriginalSource as ListViewItem)?.Content as T ?? list.SelectedItem as T;
+    public static IReadOnlyList<T> RowsFor<T>(KeyRoutedEventArgs e, RowSelection<T> selection) where T : class =>
+        selection.Rows is { Count: > 0 } rows ? rows
+            : (e.OriginalSource as ListViewItem)?.Content is T row ? [row] : [];
 
     public static bool IsDown(VirtualKey key) =>
         InputKeyboardSource.GetKeyStateForCurrentThread(key).HasFlag(CoreVirtualKeyStates.Down);
 
     /// <summary>
-    /// Shift+F10 and the menu key: keyboard focus is on the row, but the
-    /// row's menu hangs on its template inside it, where the request never
-    /// arrives. Open that menu from here. A right-click lands on the template
-    /// and opens it before the list hears of it.
+    /// Opens the menu of a list for the row that was clicked, or that has the
+    /// keyboard focus for Shift+F10 and the menu key. One menu for all rows,
+    /// as it can be for several of them.
     /// </summary>
-    public static void OpenRowMenu(ContextRequestedEventArgs e)
+    /// <param name="prepare">Called with the row before the menu opens.</param>
+    public static void OpenRowMenu<T>(ListView list, ContextRequestedEventArgs e, Action<T> prepare) where T : class
     {
-        if (e.OriginalSource is ListViewItem { ContentTemplateRoot: FrameworkElement { ContextFlyout: { } menu } template })
+        if (RowAt(e.OriginalSource) is { Content: T row } container)
         {
-            menu.ShowAt(template);
+            prepare(row);
+            var options = new FlyoutShowOptions();
+            if (e.TryGetPosition(container, out Windows.Foundation.Point at))
+            {
+                options.Position = at;
+            }
+
+            FlyoutBase.GetAttachedFlyout(list).ShowAt(container, options);
             e.Handled = true;
+        }
+    }
+
+    /// <summary>In the status bar, where File Explorer has it as well. One row speaks for itself.</summary>
+    public static void ShowSelectedCount(TextBlock text, int count)
+    {
+        text.Text = $"{count:N0} selected";
+        ShowIf(count > 1, text);
+    }
+
+    public static void ShowIf(bool isShown, params FrameworkElement[] items)
+    {
+        foreach (FrameworkElement item in items)
+        {
+            item.Visibility = isShown ? Visibility.Visible : Visibility.Collapsed;
         }
     }
 
