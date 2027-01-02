@@ -12,6 +12,10 @@ final class PortScanModel {
     var hostText = ""
     var rangeText = UserDefaults.standard.string(forKey: PortScanDefaults.rangeKey) ?? PortScanDefaults.range
 
+    /// The timeout typed in the scan options, in place of the one from
+    /// Settings. Nil follows Settings; empty is automatic.
+    var timeoutOverride: String?
+
     /// The parsed form, or the first reason it cannot be scanned.
     var validatedOptions: Result<PortScanOptions, InputError> {
         Result { () throws(InputError) in
@@ -21,8 +25,29 @@ final class PortScanModel {
             return PortScanOptions(
                 host: host,
                 ports: try PortRange(validating: rangeText),
-                timeout: try ProbeTimeout.parse(PortScanDefaults.timeoutText))
+                timeout: try ProbeTimeout.parse(timeoutOverride ?? PortScanDefaults.timeoutText))
         }
+    }
+
+    /// Why the scan in the form could be slow, or nil when it is not.
+    var slowScanWarning: String? {
+        guard case .success(let options) = validatedOptions else { return nil }
+        return ScanEstimate.slowPortScanWarning(for: options.ports, timeout: options.timeout)
+    }
+
+    /// Set when a scan was requested that could be slow, so that the user
+    /// should confirm it first; the window asks, whichever screen shows.
+    var needsSlowScanConfirmation = false
+
+    /// Hosts scanned before, kept between launches.
+    private(set) var recentHosts = RecentHosts(
+        saved: UserDefaults.standard.stringArray(forKey: PortScanDefaults.recentHostsKey) ?? []
+    ) {
+        didSet { UserDefaults.standard.set(recentHosts.saved, forKey: PortScanDefaults.recentHostsKey) }
+    }
+
+    func clearRecentHosts() {
+        recentHosts = RecentHosts()
     }
 
     /// The host of the scan that produced the current results.
@@ -55,8 +80,17 @@ final class PortScanModel {
     /// Starts a scan of the form's host and ports, replacing the results.
     /// `completion` gets every open port once the scan finishes (not
     /// when it is stopped or fails), so other screens can show them.
-    func scan(with engine: ScanEngine, completion: @escaping (IPv4, [OpenPort]) -> Void) {
+    /// `confirmed` skips the question asked before a slow scan.
+    func scan(
+        with engine: ScanEngine, confirmed: Bool = false,
+        completion: @escaping (IPv4, [OpenPort]) -> Void
+    ) {
         guard case .success(let options) = validatedOptions else { return }
+        guard confirmed || slowScanWarning == nil else {
+            needsSlowScanConfirmation = true
+            return
+        }
+        recentHosts.add(options.host)
         portsByNumber = [:]
         selection = []
         scannedHost = options.host
@@ -109,7 +143,10 @@ final class PortScanModel {
 enum PortScanDefaults {
     static let rangeKey = "portScan.defaultRange"
     static let timeoutKey = "portScan.defaultTimeout"
-    static let range = PortRange.wellKnown.description
+    static let recentHostsKey = "portScan.recentHosts"
+    /// Every port, as in the Windows app: what people look for at home is
+    /// often above 1024. Ports are listed as they are found.
+    static let range = PortRange.all.description
 
     /// Empty means automatic: the engine learns the wait per host.
     static var timeoutText: String {

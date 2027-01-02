@@ -82,7 +82,10 @@ private struct ValidatedField<Value>: View {
             do throws(InputError) {
                 _ = try validate(draft)
                 error = nil
-                text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+                // Opening Settings fills the draft, which must not save a
+                // default as if it had been chosen.
+                let value = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+                if value != text { text = value }
             } catch {
                 self.error = error
             }

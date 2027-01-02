@@ -21,6 +21,15 @@
         }
       }
     },
+    "about %@" : {
+
+    },
+    "about %@ left" : {
+
+    },
+    "almost done" : {
+
+    },
     "Category" : {
 
     },
@@ -40,6 +49,9 @@
 
     },
     "Enter an IPv4 address like 192.168.1.1." : {
+
+    },
+    "estimating time left" : {
 
     },
     "Expected it at %@. Reinstall NetScanner." : {
@@ -155,6 +167,16 @@
     },
     "Web" : {
 
+    },
+    "With a fixed timeout of %@ ms per port, scanning %@ ports could take up to %@. Clear the timeout in the scan options to let NetScanner learn the wait from the host, which is usually much faster." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "With a fixed timeout of %1$@ ms per port, scanning %2$@ ports could take up to %3$@. Clear the timeout in the scan options to let NetScanner learn the wait from the host, which is usually much faster."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

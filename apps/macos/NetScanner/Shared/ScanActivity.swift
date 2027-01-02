@@ -18,6 +18,9 @@ final class ScanActivity {
 
     private(set) var state: State = .idle
 
+    /// The progress of the latest run, for the time left in it.
+    private(set) var tracker = ProgressTracker(scanStarted: .now)
+
     private var task: Task<Void, Never>?
     /// Identifies the current run, so a stopped run that is still winding
     /// down cannot overwrite the state of the one that replaced it.
@@ -37,6 +40,7 @@ final class ScanActivity {
         generation += 1
         let run = generation
         state = .running(progress: nil)
+        tracker = ProgressTracker(scanStarted: .now)
         let clock = ContinuousClock()
         let started = clock.now
 
@@ -74,12 +78,9 @@ final class ScanActivity {
         task = nil
     }
 
-    /// Keeps the latest event of each phase. The engine may skip counts,
-    /// and a new phase restarts from its own zero, so only a lower count
-    /// in the same phase is stale.
+    /// Shows the latest event, unless the tracker finds it stale.
     private func apply(_ progress: ScanProgress) {
-        guard case .running(let current) = state else { return }
-        if let current, current.phase == progress.phase, progress.done < current.done { return }
+        guard isRunning, tracker.update(progress, at: .now) else { return }
         state = .running(progress: progress)
     }
 }

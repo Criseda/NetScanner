@@ -146,10 +146,11 @@ final class AppModel {
     }
 
     /// Port scans run even without Local Network access: the host may be
-    /// beyond the local network.
-    func startPortScan() {
+    /// beyond the local network. `confirmed` skips the question asked
+    /// before a scan that a long timeout makes slow.
+    func startPortScan(confirmed: Bool = false) {
         afterLocalNetworkCheck(skipIfDenied: false) { [self] in
-            portScan.scan(with: engine) { [weak self] host, ports in
+            portScan.scan(with: engine, confirmed: confirmed) { [weak self] host, ports in
                 self?.portHistory[host] = ports
                 self?.discovery.record(openPorts: ports, for: host)
             }

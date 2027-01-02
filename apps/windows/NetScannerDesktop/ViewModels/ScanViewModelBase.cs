@@ -23,7 +23,7 @@ public abstract partial class ScanViewModelBase : ObservableObject
     private CancellationTokenSource? runningScan;
     private Action? refreshProgress;
     private Stopwatch? scanStopwatch;
-    private TimeSpan phaseStartedAt;
+    private ProgressTracker tracker = new();
 
     protected ScanViewModelBase(INetScannerService scanner, string defaultSortColumn)
     {
@@ -99,30 +99,17 @@ public abstract partial class ScanViewModelBase : ObservableObject
 
     public double ProgressPercent => CurrentProgress?.Percent ?? 0;
 
-    /// <summary>How long the current phase has been running.</summary>
-    protected TimeSpan PhaseElapsed => (scanStopwatch?.Elapsed ?? TimeSpan.Zero) - phaseStartedAt;
+    private TimeSpan ScanElapsed => scanStopwatch?.Elapsed ?? TimeSpan.Zero;
 
     /// <summary>
-    /// Progress&lt;ScanProgress&gt; target. Keeps the latest event: the engine
-    /// may skip counts, and a new phase restarts the bar from its own zero.
+    /// Progress&lt;ScanProgress&gt; target. Shows the latest event, unless the
+    /// tracker finds it stale; a new phase restarts the bar from its own zero.
     /// </summary>
     protected void ReportScanProgress(ScanProgress progress)
     {
-        if (!IsScanning)
+        if (!IsScanning || !tracker.Update(progress, ScanElapsed))
         {
             return;
-        }
-
-        if (CurrentProgress is { } current && current.Phase == progress.Phase)
-        {
-            if (progress.Done < current.Done)
-            {
-                return;
-            }
-        }
-        else
-        {
-            phaseStartedAt = scanStopwatch?.Elapsed ?? TimeSpan.Zero;
         }
 
         CurrentProgress = progress;
@@ -138,7 +125,7 @@ public abstract partial class ScanViewModelBase : ObservableObject
         }
 
         string text = progress.Text;
-        if (withRemaining && progress.Remaining(PhaseElapsed) is { } left)
+        if (withRemaining && tracker.Remaining(ScanElapsed) is { } left)
         {
             text += $" • about {FormatRemaining(left)} left";
         }
@@ -188,7 +175,7 @@ public abstract partial class ScanViewModelBase : ObservableObject
         runningScan = cts;
         var stopwatch = Stopwatch.StartNew();
         scanStopwatch = stopwatch;
-        phaseStartedAt = TimeSpan.Zero;
+        tracker = new ProgressTracker();
         CurrentProgress = null;
         refreshProgress = () => SetStatusQuietly(progressStatus(stopwatch.Elapsed));
 

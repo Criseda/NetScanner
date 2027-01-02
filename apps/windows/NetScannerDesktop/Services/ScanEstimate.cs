@@ -11,7 +11,13 @@ namespace NetScannerDesktop.Services;
 /// </summary>
 public static class ScanEstimate
 {
-    /// <summary>Port probes the engine keeps in flight at once.</summary>
+    /// <summary>
+    /// Port probes the engine starts a scan with (OPENING_PACE in its
+    /// src/core/connects.zig). Without answers it doubles them each round.
+    /// </summary>
+    public const int OpeningProbes = 256;
+
+    /// <summary>The most port probes the engine keeps in flight (MAX_IN_FLIGHT).</summary>
     public const int ParallelProbes = 1024;
 
     /// <summary>Warn before a port scan that could take longer than this.</summary>
@@ -19,13 +25,24 @@ public static class ScanEstimate
 
     /// <summary>
     /// Worst case for a port scan with a fixed timeout, when no port answers:
-    /// the ports go out <see cref="ParallelProbes"/> at a time and each waits
-    /// the full timeout. Null for Auto.
+    /// each round of probes waits the full timeout. Null for Auto.
     /// </summary>
-    public static TimeSpan? WorstCasePortScan(int portCount, int? timeoutMs) =>
-        timeoutMs is int t && portCount > 0
-            ? TimeSpan.FromMilliseconds(Math.Ceiling(portCount / (double)ParallelProbes) * t)
-            : null;
+    public static TimeSpan? WorstCasePortScan(int portCount, int? timeoutMs)
+    {
+        if (timeoutMs is not int timeout || portCount <= 0)
+        {
+            return null;
+        }
+
+        int rounds = 0;
+        int probes = OpeningProbes;
+        for (int left = portCount; left > 0; left -= probes, probes = Math.Min(2 * probes, ParallelProbes))
+        {
+            rounds++;
+        }
+
+        return TimeSpan.FromMilliseconds((double)rounds * timeout);
+    }
 
     /// <summary>
     /// The question to ask before a port scan that could be slow because of

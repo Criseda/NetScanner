@@ -11,12 +11,16 @@ public class ScanEstimateTests
         Assert.Null(ScanEstimate.SlowPortScanWarning(65535, timeoutMs: null));
 
     [Theory]
-    [InlineData(65535, 500, 32)]         // 64 rounds of 1024 probes
-    [InlineData(65535, 60000, 3840)]     // about an hour
-    [InlineData(1024, 60000, 60)]        // one round
-    [InlineData(1025, 60000, 120)]       // a second round for one port
     [InlineData(1, 250, 0.25)]
-    public void Worst_case_is_rounds_of_parallel_probes_times_timeout(int ports, int timeoutMs, double seconds) =>
+    [InlineData(256, 1500, 1.5)]         // the opening round
+    [InlineData(257, 1500, 3)]           // a second one, of 512
+    [InlineData(768, 1500, 3)]
+    [InlineData(1024, 1500, 4.5)]        // from here on 1024 a round
+    [InlineData(1792, 1500, 4.5)]
+    [InlineData(2048, 1500, 6)]
+    [InlineData(65535, 500, 33)]         // 66 rounds
+    [InlineData(65535, 60000, 3960)]     // about an hour
+    public void Worst_case_is_rounds_of_probes_times_timeout(int ports, int timeoutMs, double seconds) =>
         Assert.Equal(TimeSpan.FromSeconds(seconds), ScanEstimate.WorstCasePortScan(ports, timeoutMs));
 
     [Fact]
@@ -24,12 +28,14 @@ public class ScanEstimateTests
         Assert.Null(ScanEstimate.WorstCasePortScan(65535, null));
 
     [Theory]
-    [InlineData(65535, 500, false)]   // 32 s
-    [InlineData(65535, 937, false)]   // just under a minute
-    [InlineData(65535, 1000, true)]   // 64 s
+    [InlineData(65535, 500, false)]   // 33 s
+    [InlineData(65535, 909, false)]   // just under a minute
+    [InlineData(65535, 1000, true)]   // 66 s
     [InlineData(65535, 60000, true)]
-    [InlineData(1024, 60000, false)]  // exactly a minute
-    [InlineData(1025, 60000, true)]
+    [InlineData(256, 60000, false)]   // exactly a minute
+    [InlineData(257, 60000, true)]
+    [InlineData(1024, 20000, false)]  // exactly a minute
+    [InlineData(1024, 60000, true)]   // three minutes
     [InlineData(1024, 500, false)]
     public void Warns_only_past_a_minute(int ports, int timeoutMs, bool warns) =>
         Assert.Equal(warns, ScanEstimate.SlowPortScanWarning(ports, timeoutMs) is not null);

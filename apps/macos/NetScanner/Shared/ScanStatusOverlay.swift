@@ -16,7 +16,7 @@ struct ScanStatusOverlay: View {
             if isWaitingForPermission {
                 capsule(ScanStatusCapsule(progress: nil, target: target, waitingForPermission: true))
             } else if case .running(let progress) = activity.state {
-                capsule(ScanStatusCapsule(progress: progress, target: target))
+                capsule(ScanStatusCapsule(progress: progress, target: target, tracker: activity.tracker))
             }
         }
         .animation(.smooth, value: activity.isRunning || isWaitingForPermission)
