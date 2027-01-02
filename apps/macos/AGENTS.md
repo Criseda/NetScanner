@@ -130,6 +130,7 @@ Packages/NetScannerKit/      Swift package: everything that is not UI
     Engine/                  Process runner, NDJSON line splitter, parser
     Models/                  Host, OpenPort, ScanProgress, ...
     Network/                 IPv4/CIDR types, validation, local subnets
+    Storage/                 Results of earlier scans, kept between launches
     Export/                  CSV and plain-text table formatting
   Tests/NetScannerKitTests/  Swift Testing suites
 Config/                      Info.plist (merged into the generated one), Version.xcconfig

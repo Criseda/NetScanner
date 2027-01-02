@@ -91,6 +91,15 @@ struct ProtocolExampleTests {
             }
         }
         #expect(try ResultExport.csv(hosts) == example("export/hosts.csv"))
+
+        // The same devices with the first one new, and the last one missing
+        // from the scan: only `status` is different.
+        hosts[0].firstSeen = .now
+        var lines = try example("export/hosts.csv").components(separatedBy: "\r\n")
+        lines[1] += "new"
+        lines[3] += "not_seen"
+        #expect(
+            ResultExport.csv(hosts.dropLast(), notSeen: Array(hosts.suffix(1))) == lines.joined(separator: "\r\n"))
     }
 
     @Test func readsAnError() throws {

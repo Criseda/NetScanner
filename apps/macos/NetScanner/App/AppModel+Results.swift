@@ -6,7 +6,7 @@ import NetScannerKit
 extension AppModel {
     var hasVisibleResults: Bool {
         switch section {
-        case .discovery: !discovery.visibleHosts.isEmpty
+        case .discovery: discovery.hasVisibleDevices
         case .portScan: !portScan.visiblePorts.isEmpty
         }
     }
@@ -38,7 +38,7 @@ extension AppModel {
 
     func copyAllResults() {
         switch section {
-        case .discovery: discovery.copyRows(of: discovery.visibleHosts)
+        case .discovery: discovery.copyAll()
         case .portScan: SystemActions.copy(ResultExport.tabSeparated(portScan.visiblePorts))
         }
     }

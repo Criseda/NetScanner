@@ -23,6 +23,12 @@ struct DiscoveryView: View {
                 activity: model.activity, target: model.scannedSubnet?.description ?? "",
                 isWaitingForPermission: app.isWaitingForLocalNetwork)
         }
+        .safeAreaInset(edge: .top, spacing: 0) { banner }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !model.visibleNotSeen.isEmpty {
+                NotSeenDevices(devices: model.visibleNotSeen)
+            }
+        }
         .navigationTitle("Discovery")
         .navigationSubtitle(subtitle)
         .searchable(text: $model.searchText, prompt: "Search devices")
@@ -70,10 +76,10 @@ struct DiscoveryView: View {
 
         ToolbarItem {
             Menu("Export", systemImage: "square.and.arrow.up") {
-                Button("Copy All Devices") { model.copyRows(of: model.visibleHosts) }
+                Button("Copy All Devices", action: model.copyAll)
                 Button("Export as CSV…", action: model.exportCSV)
             }
-            .disabled(model.visibleHosts.isEmpty)
+            .disabled(!model.hasVisibleDevices)
         }
 
         ToolbarItem {
@@ -85,14 +91,29 @@ struct DiscoveryView: View {
     // MARK: Status
 
     private var subtitle: String {
+        if let saved = model.savedScan, !model.activity.isRunning { return subtitle(of: saved) }
         switch model.activity.state {
         case .idle, .failed:
             return ""
         case .running:
-            return .inflected("^[\(model.hostCount) device](inflect: true) found")
+            return .inflected("^[\(model.foundCount) device](inflect: true) found")
         case .finished(let elapsed, let stopped):
             let summary = String.inflected("^[\(model.hostCount) device](inflect: true) in \(elapsed.formattedSeconds)")
-            return stopped ? String(localized: "\(summary), stopped") : summary
+            if stopped { return String(localized: "\(summary), stopped") }
+            return model.newCount > 0 ? String(localized: "\(summary), \(model.newCount) new") : summary
+        }
+    }
+
+    /// Says that the list is from an earlier scan, and why it still is if
+    /// there was a new one. A date, as an age would have to be kept current.
+    private func subtitle(of saved: SavedScan) -> String {
+        let date = saved.scannedAt.formatted(date: .abbreviated, time: .shortened)
+        let summary = String.inflected("^[\(model.hostCount) device](inflect: true) scanned on \(date)")
+        return switch model.activity.state {
+        case .idle, .running: summary
+        case .finished(elapsed: _, stopped: true): String(localized: "\(summary), new scan stopped")
+        case .finished: String(localized: "\(summary), network changed during the new scan")
+        case .failed: String(localized: "\(summary), new scan failed")
         }
     }
 
@@ -101,12 +122,37 @@ struct DiscoveryView: View {
         return String(localized: "Scan \(count.formatted()) addresses?")
     }
 
+    /// Saved devices can be listed while nothing can be scanned. Then the
+    /// reason is above them: without it, Scan would do nothing and say
+    /// nothing.
+    @ViewBuilder
+    private var banner: some View {
+        if !model.visibleHosts.isEmpty {
+            if case .unavailable(let error) = app.engineStatus {
+                DiscoveryBanner(
+                    title: "Scan Engine Unavailable",
+                    message: [error.localizedDescription, error.failureReason].compactMap(\.self).joined(separator: " "),
+                    symbolName: "exclamationmark.octagon"
+                ) {}
+            } else if app.localNetworkAccess == .denied {
+                DiscoveryBanner(
+                    title: "Local Network Access Needed",
+                    message: String(
+                        localized: "NetScanner needs permission to look for these devices again. Turn on NetScanner in Privacy & Security ▸ Local Network, then come back."),
+                    symbolName: "lock.shield"
+                ) {
+                    Button("Open Privacy Settings", action: SystemActions.openLocalNetworkSettings)
+                }
+            }
+        }
+    }
+
     @ViewBuilder
     private var emptyState: some View {
-        if case .unavailable(let error) = app.engineStatus {
-            EngineUnavailableView(error: error)
-        } else if model.visibleHosts.isEmpty, !model.activity.isRunning {
-            if app.localNetworkAccess == .denied {
+        if model.visibleHosts.isEmpty, !model.activity.isRunning {
+            if case .unavailable(let error) = app.engineStatus {
+                EngineUnavailableView(error: error)
+            } else if app.localNetworkAccess == .denied {
                 LocalNetworkDeniedView()
             } else if model.hostCount > 0 {
                 ContentUnavailableView.search(text: model.searchText)

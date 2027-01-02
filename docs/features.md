@@ -74,14 +74,14 @@ yet tried it on a real machine of that kind. "–" means it does not apply.
 | Copy as text, CSV export | – | ✓ | ✓ |
 | The same CSV columns from both apps (`protocol/export`) | – | Check | ✓ |
 | A reason when an export cannot be saved | – | Check | ✓ |
-| The last devices of a network shown at launch | – | To do | ✓ |
-| Scan at launch on a network scanned before | – | To do | ✓ |
-| New devices marked, and those not seen in a scan listed | – | To do | ✓ |
-| Port results kept between launches | – | To do | ✓ |
-| Port results shown only on their own network, for the same device | – | To do | ✓ |
+| The last devices of a network shown at launch | – | Check | ✓ |
+| Scan at launch on a network scanned before | – | Check | ✓ |
+| New devices marked, and those not seen in a scan listed | – | Check | ✓ |
+| Port results kept between launches | – | Check | ✓ |
+| Port results shown only on their own network, for the same device | – | Check | ✓ |
 | Recently used subnets | – | To do | ✓ |
 | Recently used hosts | – | Check | ✓ |
-| The last subnet is dropped once the computer has left that network | – | To do | ✓ |
+| The last subnet is dropped once the computer has left that network | – | Check | ✓ |
 | Port scan of a single port; hosts from Discovery to pick from | – | ✓ | ✓ |
 | All 65,535 ports scanned unless chosen otherwise | – | Check | ✓ |
 | Timeout for one port scan, and a warning when it makes it slow | ✓ | Check | ✓ |

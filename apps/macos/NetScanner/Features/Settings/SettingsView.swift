@@ -36,9 +36,56 @@ private struct GeneralSettings: View {
                 Text("Leave the timeout empty to let NetScanner learn the right wait from each host’s answers (100–500 ms). Set one in milliseconds only for links slower than that.")
                     .foregroundStyle(.secondary)
             }
+            DiscoverySettings()
+            HistorySettings()
             UpdatesSection()
         }
         .formStyle(.grouped)
+    }
+}
+
+private struct DiscoverySettings: View {
+    @AppStorage(DiscoveryDefaults.scansAtLaunchKey) private var scansAtLaunch = true
+
+    var body: some View {
+        Section {
+            Toggle("Scan When the App Opens", isOn: $scansAtLaunch)
+        } header: {
+            Text("Discovery")
+        } footer: {
+            Text("Only on a network you have scanned before. Its saved devices stay on screen until the scan is done.")
+                .foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// What the app saved from earlier scans, and the way to delete it.
+private struct HistorySettings: View {
+    @Environment(AppModel.self) private var app
+    @State private var isConfirming = false
+    @State private var status: LocalizedStringKey?
+
+    var body: some View {
+        Section {
+            LabeledContent("Saved devices, ports and recent hosts") {
+                HStack {
+                    if let status {
+                        Text(status).foregroundStyle(.secondary)
+                    }
+                    Button("Clear History…") { isConfirming = true }
+                }
+            }
+            .confirmationDialog("Clear all saved devices, port results and recent hosts?", isPresented: $isConfirming) {
+                Button("Clear History", role: .destructive) {
+                    status = app.clearHistory() ? "Cleared." : "Could not delete the saved file."
+                }
+            }
+        } header: {
+            Text("History")
+        } footer: {
+            Text("NetScanner keeps the devices of each network and their open ports on this Mac for 90 days, and shows them only on that network.")
+                .foregroundStyle(.secondary)
+        }
     }
 }
 

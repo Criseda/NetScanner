@@ -19,6 +19,19 @@ public struct DiscoveredHost: Identifiable, Hashable, Sendable {
     public var openPorts: [OpenPort]?
     /// The ports that scan looked at; nil when never scanned, or unknown.
     public var scannedPorts: PortRange?
+    /// When that was; nil when never scanned.
+    public private(set) var portsScannedAt: Date?
+
+    /// When it first showed up on its network; nil for one that was there
+    /// from the first scan on.
+    public var firstSeen: Date?
+
+    /// A new device is marked for a day. Not just until the next scan: one
+    /// starts whenever the app opens, and the mark would be gone unseen.
+    public var isNew: Bool {
+        guard let firstSeen else { return false }
+        return Date.now.timeIntervalSince(firstSeen) < 24 * 60 * 60
+    }
 
     public var id: IPv4 { ip }
 
@@ -36,6 +49,22 @@ public struct DiscoveredHost: Identifiable, Hashable, Sendable {
         self.kind = kind
         self.openPorts = openPorts
         self.scannedPorts = scannedPorts
+    }
+
+    /// Takes over what is known of the device's ports, or that nothing is.
+    public mutating func apply(_ record: PortRecord?) {
+        openPorts = record?.openPorts
+        scannedPorts = record?.scannedPorts
+        portsScannedAt = record?.scannedAt
+    }
+
+    /// "Scanned: 1-1024, 3 Dec 2026 at 14:02". Without it, "None open" from
+    /// a scan of a few ports weeks ago would say more than it does.
+    public func portScanNote(now: Date = .now) -> String? {
+        guard let portsScannedAt else { return nil }
+        let moment = portsScannedAt.momentText(now: now)
+        return scannedPorts.map { String(localized: "Scanned: \($0.description), \(moment)", bundle: .module) }
+            ?? String(localized: "Scanned: \(moment)", bundle: .module)
     }
 
     /// The kind of device in words. The app knows which device is this
@@ -65,11 +94,6 @@ public struct DiscoveredHost: Identifiable, Hashable, Sendable {
     /// Whether "Open in Browser" has anything to offer.
     public var hasBrowserEntry: Bool { !webPages.isEmpty || possibleWebPage != nil }
 
-    public mutating func apply(_ result: PortScanResult) {
-        openPorts = result.openPorts
-        scannedPorts = result.scannedPorts
-    }
-
     public mutating func apply(_ detail: HostDetail) {
         hostname = detail.hostname
         macAddress = detail.macAddress
@@ -89,6 +113,7 @@ public struct DiscoveredHost: Identifiable, Hashable, Sendable {
         return ip.description.contains(query)
             || texts.contains { $0?.localizedStandardContains(query) ?? false }
             || (openPorts?.contains { $0.matches(query) } ?? false)
+            || (isNew && String(localized: "New", bundle: .module).localizedStandardContains(query))
     }
 }
 

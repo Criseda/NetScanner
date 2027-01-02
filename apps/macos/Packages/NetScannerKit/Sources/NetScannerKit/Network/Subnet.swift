@@ -62,3 +62,9 @@ public struct Subnet: Hashable, Sendable {
 extension Subnet: CustomStringConvertible {
     public var description: String { "\(address)/\(prefixLength)" }
 }
+
+extension Subnet {
+    /// The same range by its network address, to compare two of them:
+    /// `192.168.1.7/24` and `192.168.1.0/24` are one.
+    public var normalized: Subnet { Subnet(address: networkAddress, prefixLength: prefixLength) }
+}

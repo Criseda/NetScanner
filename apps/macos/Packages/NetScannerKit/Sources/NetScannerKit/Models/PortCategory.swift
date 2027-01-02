@@ -33,6 +33,28 @@ public enum PortCategory: Hashable, Sendable {
             }
     }
 
+    /// The engine's id, which `init(engineValue:)` reads back.
+    var engineValue: String {
+        switch self {
+        case .web: "web"
+        case .remote: "remote"
+        case .file: "file"
+        case .mail: "mail"
+        case .dns: "dns"
+        case .database: "database"
+        case .directory: "directory"
+        case .media: "media"
+        case .printing: "printing"
+        case .messaging: "messaging"
+        case .voip: "voip"
+        case .network: "network"
+        case .vpn: "vpn"
+        case .proxy: "proxy"
+        case .home: "home"
+        case .other(let id): id
+        }
+    }
+
     public var label: String {
         switch self {
         case .web: String(localized: "Web", bundle: .module)

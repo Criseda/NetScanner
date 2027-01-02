@@ -26,6 +26,18 @@ public enum HostSource: Hashable, Sendable {
         }
     }
 
+    /// The engine's id, which `init(engineValue:)` reads back.
+    var engineValue: String {
+        switch self {
+        case .tcp: "tcp"
+        case .mdns: "mdns"
+        case .ssdp: "ssdp"
+        case .arp: "arp"
+        case .ping: "ping"
+        case .other(let id): id
+        }
+    }
+
     /// Short label for tables: protocol names are not translated.
     public var label: String {
         switch self {
