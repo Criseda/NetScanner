@@ -46,7 +46,7 @@ yet tried it on a real machine of that kind. "–" means it does not apply.
 | Kind of device (`host_detail.kind`), as an icon | ✓ | ✓ | ✓ |
 | A device without a hostname is called after its manufacturer | – | To do | ✓ |
 | Column headings hidden until there are results | – | To do | ✓ |
-| Details of the selected device | – | ✓ | To do |
+| Details of the selected device | – | ✓ | ✓ |
 | Selecting several rows | – | ✓ | To do |
 | Resizing, moving and hiding columns | – | ✓ | To do |
 | Scan Ports starts the scan at once | – | ✓ | ✓ |

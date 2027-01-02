@@ -1,0 +1,97 @@
+<UserControl
+    x:Class="NetScannerDesktop.Views.HostDetailsPane"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:models="using:NetScannerDesktop.Models"
+    xmlns:views="using:NetScannerDesktop.Views">
+
+    <Grid>
+        <StackPanel
+            x:Name="NoDevice"
+            VerticalAlignment="Center"
+            Margin="20"
+            Spacing="8">
+            <TextBlock Text="No device selected" Style="{StaticResource BodyStrongTextBlockStyle}" HorizontalAlignment="Center" />
+            <TextBlock
+                Text="Select a device to see its details."
+                Style="{StaticResource HintTextStyle}"
+                TextAlignment="Center" />
+        </StackPanel>
+
+        <!-- Takes the focus itself, so that the arrow keys scroll a long list of ports. -->
+        <ScrollViewer
+            x:Name="Scroller"
+            Visibility="Collapsed"
+            IsTabStop="True"
+            UseSystemFocusVisuals="True"
+            AutomationProperties.Name="{x:Bind Title(Host.DetailsTitle), Mode=OneWay}">
+            <StackPanel Padding="20,16,20,20">
+                <FontIcon
+                    Glyph="{x:Bind Host.KindGlyph, Mode=OneWay}"
+                    FontSize="36"
+                    Margin="0,8,0,12"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <TextBlock
+                    Text="{x:Bind Host.DetailsTitle, Mode=OneWay}"
+                    Style="{StaticResource SubtitleTextBlockStyle}"
+                    TextAlignment="Center"
+                    TextWrapping="Wrap"
+                    IsTextSelectionEnabled="True"
+                    AutomationProperties.HeadingLevel="Level2" />
+
+                <StackPanel Margin="0,16,0,0">
+                    <views:DetailRow Label="Kind" Value="{x:Bind Host.KnownKind, Mode=OneWay}" />
+                    <views:DetailRow Label="IP address" Value="{x:Bind Host.IpAddress, Mode=OneWay}" />
+                    <views:DetailRow Label="Manufacturer" Value="{x:Bind Host.Vendor, Mode=OneWay}" />
+                    <views:DetailRow Label="MAC address" Value="{x:Bind Host.MacAddress, Mode=OneWay}" />
+                    <views:DetailRow Label="Found via" Value="{x:Bind Host.Source, Mode=OneWay}" />
+                    <views:DetailRow Label="Found at" Value="{x:Bind Host.FoundAtShort, Mode=OneWay}" />
+                </StackPanel>
+
+                <TextBlock
+                    Text="Open ports"
+                    Style="{StaticResource BodyStrongTextBlockStyle}"
+                    Margin="0,20,0,4"
+                    AutomationProperties.HeadingLevel="Level3" />
+                <TextBlock Text="{x:Bind Host.PortsNote, Mode=OneWay}" Style="{StaticResource HintTextStyle}" />
+                <ItemsRepeater x:Name="Ports" ItemsSource="{x:Bind Host.OpenPorts, Mode=OneWay}" Margin="0,4,0,0">
+                    <ItemsRepeater.ItemTemplate>
+                        <DataTemplate x:DataType="models:PortResult">
+                            <Grid ColumnSpacing="12" MinHeight="32">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="48" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock
+                                    Text="{x:Bind Port}"
+                                    VerticalAlignment="Center"
+                                    AutomationProperties.AccessibilityView="Raw" />
+                                <TextBlock
+                                    Grid.Column="1"
+                                    Text="{x:Bind ServiceText}"
+                                    Style="{StaticResource TableCellSecondaryTextStyle}"
+                                    ToolTipService.ToolTip="{x:Bind DescriptionText}"
+                                    AutomationProperties.Name="{x:Bind SpokenText}" />
+                                <HyperlinkButton
+                                    Grid.Column="2"
+                                    Padding="8,2"
+                                    Content="Open"
+                                    Tag="{x:Bind}"
+                                    Visibility="{x:Bind IsWebPort}"
+                                    AutomationProperties.Name="{x:Bind OpenLabel}"
+                                    ToolTipService.ToolTip="Open in browser"
+                                    Click="OpenPort_Click" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsRepeater.ItemTemplate>
+                </ItemsRepeater>
+                <Button
+                    Content="{x:Bind ScanText(Host.HasScannedPorts), Mode=OneWay}"
+                    Margin="0,12,0,0"
+                    HorizontalAlignment="Stretch"
+                    Click="ScanPorts_Click" />
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

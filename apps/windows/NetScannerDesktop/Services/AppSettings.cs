@@ -209,6 +209,7 @@ public static class AppSettings
     public const string DiscoverySubnetAttached = "discovery.subnetAttached"; // was it this computer's own network?
     public const string DiscoveryUsePing = "discovery.usePing";
     public const string DiscoveryResolve = "discovery.resolve";
+    public const string DiscoveryShowDetails = "discovery.showDetails";
     public const string DiscoveryRecent = "discovery.recent";
 
     public const string PortIp = "ports.ip";
