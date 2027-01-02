@@ -30,6 +30,13 @@ int dump_routes(unsigned char **out, size_t *out_len);
 /// when there is none or the system does not say.
 int interface_to(const unsigned char ip[4], unsigned int *interface_index);
 
+/// Whether a packet to `ip` would take the default route, which leads to
+/// everywhere, rather than one for its own network: 1 when it would, or
+/// when there is no route to it at all, 0 when it would not, -1 when the
+/// system does not say. Half a default route, as VPNs set two of to get
+/// ahead of the real one, counts as one.
+int takes_default_route(const unsigned char ip[4]);
+
 // What dump_routes is built on. neighbors.c reads the neighbor table,
 // which comes the same way, with these too.
 

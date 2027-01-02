@@ -23,6 +23,7 @@ const events = @import("events.zig");
 const connects = @import("connects.zig");
 const neighbor_table = @import("neighbor_table.zig");
 const default_route = @import("default_route.zig");
+const reach = @import("reach.zig");
 
 /// Cap for one discovery connect attempt, in milliseconds. Bounds
 /// discovery probes, so filtered hosts cost little.
@@ -276,6 +277,7 @@ pub fn scanPorts(
         scan.pass = .third;
         try connects.run(PortProbe, allocator, io, &scan, .pool);
     }
+    if (scan.unanswered < PortScan.SILENCE and !run.stopRequested()) scan.explainSilence();
 
     std.mem.sort(u16, scan.open_ports.items, {}, u16LessThan);
     return scan.open_ports;
@@ -332,6 +334,10 @@ const PortScan = struct {
     /// keeps a small one, while a distant host never gets below its
     /// distance (see firstTry).
     fastest_answer_us: u64 = std.math.maxInt(u64),
+    /// Tries without an answer before the host's first one.
+    unanswered: usize = 0,
+    /// Said that the host is off the network, and not taken back.
+    silence_explained: bool = false,
     open_ports: std.ArrayList(u16) = .empty,
     /// Ports a learned wait left unanswered, for their second try.
     /// The second pass then moves the ones still unanswered to the
@@ -483,7 +489,7 @@ const PortScan = struct {
     /// to port 22 was lost took 0.5s however few ports it covered.
     fn firstTry(self: *PortScan, port: u16) PortProbe {
         if (self.fixed_ms) |ms| return self.probe(port, ms, false);
-        if (self.fastest_answer_us == std.math.maxInt(u64)) {
+        if (!self.hasAnswered()) {
             var blind = self.probe(port, PORT_TIMEOUT_MS, false);
             blind.blind = true;
             blind.target.cut_floor_ms = PORT_TIMEOUT_FLOOR_MS;
@@ -526,8 +532,12 @@ const PortScan = struct {
     /// so a frontend never sees 100% before the last hit.
     pub fn done(self: *PortScan, p: PortProbe, outcome: connects.Outcome, elapsed_us: u64) void {
         if (outcome != .filtered) {
+            if (self.silence_explained) self.withdrawExplanation();
             self.estimator.observe(elapsed_us);
             self.fastest_answer_us = @min(self.fastest_answer_us, elapsed_us);
+        } else if (!self.hasAnswered()) {
+            self.unanswered += 1;
+            if (self.unanswered == SILENCE) self.explainSilence();
         }
         const port = p.target.port;
         if (self.pass == .retry) {
@@ -556,6 +566,41 @@ const PortScan = struct {
             },
         }
         self.advanceHalves(if (self.pass == .first) 2 else 1);
+    }
+
+    /// Whether any port was open or refused so far.
+    fn hasAnswered(self: *const PortScan) bool {
+        return self.fastest_answer_us != std.math.maxInt(u64);
+    }
+
+    /// The unanswered tries after which a scan says why, if it knows (see
+    /// explainSilence). They are the ports most often open, which go out
+    /// first, so this comes about half a second into a scan.
+    const SILENCE = 100;
+
+    /// Say that the host is not on a network of this computer, if so and
+    /// it has answered nothing. Whoever waits can stop the scan then. It
+    /// does not stop by itself: the host may still be reachable, with one
+    /// open port among thousands that stay silent.
+    fn explainSilence(self: *PortScan) void {
+        const run = self.run;
+        // Nobody reads along without either.
+        if (!run.stream and run.display == null) return;
+        if (self.hasAnswered() or !reach.isOffNetwork(self.ip)) return;
+        self.silence_explained = true;
+        if (run.json) return events.Event.print(.{ .off_network = .{ .ip = self.ip } }, run.io, run.stdout_mutex);
+        var buf: [15]u8 = undefined;
+        // On stderr, so that the results stay the only thing on stdout.
+        std.debug.print("{s} has not answered so far, and this computer is not on its network. It may be out of reach.\n", .{utils.formatIp(&buf, self.ip)});
+    }
+
+    /// The host answered after all, if only to refuse a port.
+    fn withdrawExplanation(self: *PortScan) void {
+        self.silence_explained = false;
+        const run = self.run;
+        if (run.json) return events.Event.print(.{ .answered = .{ .ip = self.ip } }, run.io, run.stdout_mutex);
+        var buf: [15]u8 = undefined;
+        std.debug.print("{s} has answered now.\n", .{utils.formatIp(&buf, self.ip)});
     }
 
     /// Whether a probe ended before its own wait did: connects.run cut

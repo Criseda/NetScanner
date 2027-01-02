@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- A port scan says early on when the device does not answer and this Mac is
+  not on its network, for example because Wi-Fi is off. Before, it ran to
+  the end, and then said that there were no open ports. The scan can be
+  stopped or left to finish. If nothing is found, the page says "No Answer",
+  and the result is not saved.
 - Ports to scan in Settings is a choice of the well-known ports, all ports
   or a range of your own. Before, it was only a field for a range.
 - "Open in Browser" and double-click also work for services with a web page

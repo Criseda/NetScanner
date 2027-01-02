@@ -1,0 +1,4 @@
+{"type":"off_network","ip":"10.20.30.40"}
+{"type":"answered","ip":"10.20.30.40"}
+{"type":"progress","phase":"ports","done":1024,"total":1024}
+{"type":"summary","open_ports":[],"elapsed_ms":2140}

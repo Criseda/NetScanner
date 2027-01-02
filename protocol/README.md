@@ -10,6 +10,7 @@ apps can read them, whichever machine the change was made on.
 | --- | --- |
 | `discovery.ndjson` | `ns -s 192.168.1.0/24 --resolve --json` |
 | `ports.ndjson` | `ns -p 192.168.1.10 1-1024 --json` |
+| `off-network.ndjson` | `ns -p 10.20.30.40 1-1024 --json`, on a computer that is not on that network |
 | `error.ndjson` | `ns -s 192.168.1.0/33 --json` |
 | `neighbors.ndjson` | `--neighbor-table=parent`: the request `ns` prints, then the answer the macOS app sends |
 

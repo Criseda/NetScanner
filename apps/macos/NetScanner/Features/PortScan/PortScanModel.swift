@@ -58,6 +58,10 @@ final class PortScanModel {
     /// The host of the scan that produced the current results.
     private(set) var scannedHost: IPv4?
 
+    /// Whether that host has answered nothing and is not on a network of
+    /// this Mac: why there are no ports. False again once it answers.
+    private(set) var isOffNetwork = false
+
     // MARK: Results
 
     private var portsByNumber: [UInt16: OpenPort] = [:]
@@ -110,12 +114,14 @@ final class PortScanModel {
         portsByNumber = [:]
         selection = []
         scannedHost = options.host
+        isOffNetwork = false
         refreshVisiblePorts()
 
         activity.run(.portScan(options), with: engine) { [weak self] batch in
             guard let self else { return }
             apply(batch)
-            if batch.contains(where: \.isPortScanSummary) {
+            // Silence from out of reach says nothing about the device's ports.
+            if batch.contains(where: \.isPortScanSummary), !isOffNetwork {
                 completion(
                     options.host,
                     PortScanResult(
@@ -137,6 +143,7 @@ final class PortScanModel {
         portsByNumber = [:]
         selection = []
         scannedHost = nil
+        isOffNetwork = false
         activity.reset()
         refreshVisiblePorts()
     }
@@ -150,6 +157,10 @@ final class PortScanModel {
             case .portFound(let port):
                 portsByNumber[port.port] = port
                 changed = true
+            case .offNetwork:
+                isOffNetwork = true
+            case .answered:
+                isOffNetwork = false
             case .portScanFinished(let openPorts, _):
                 // Every port already streamed with its name; this only
                 // fills gaps, should a line ever be missed.

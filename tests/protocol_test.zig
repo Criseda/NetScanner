@@ -34,6 +34,13 @@ fn portScan() [6]Event {
     };
 }
 
+const off_network = [_]Event{
+    .{ .off_network = .{ .ip = .{ 10, 20, 30, 40 } } },
+    .{ .answered = .{ .ip = .{ 10, 20, 30, 40 } } },
+    .{ .progress = .{ .phase = .ports, .done = 1024, .total = 1024 } },
+    .{ .summary = .{ .found = .{ .open_ports = &.{} }, .elapsed_ms = 2140 } },
+};
+
 const failure = [_]Event{
     .{ .@"error" = .{ .message = "Invalid subnet '192.168.1.0/33' (use CIDR like 192.168.1.0/24)" } },
 };
@@ -55,6 +62,7 @@ fn expectWritten(example: []const u8, written: []const Event) !void {
 test "ns writes the shared examples, byte for byte" {
     try expectWritten(@embedFile("protocol_discovery"), &discovery);
     try expectWritten(@embedFile("protocol_ports"), &portScan());
+    try expectWritten(@embedFile("protocol_off-network"), &off_network);
     try expectWritten(@embedFile("protocol_error"), &failure);
 }
 
@@ -73,7 +81,7 @@ test "ns asks for the neighbor table, and reads the answer, as the example shows
 
 test "every kind of event has an example" {
     var seen: std.EnumSet(std.meta.Tag(Event)) = .empty;
-    for (discovery ++ portScan() ++ failure ++ neighbors_request) |event| seen.insert(event);
+    for (discovery ++ portScan() ++ off_network ++ failure ++ neighbors_request) |event| seen.insert(event);
     try std.testing.expectEqual(0, seen.complement().count());
 }
 

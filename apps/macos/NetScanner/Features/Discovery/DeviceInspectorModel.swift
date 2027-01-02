@@ -57,7 +57,7 @@ final class DeviceInspectorModel {
         activity.run(.portScan(options), with: engine) { [weak self] batch in
             guard let self else { return }
             latestScan?.apply(batch)
-            if let scan = latestScan, scan.isComplete {
+            if let scan = latestScan, scan.hasResult {
                 completion(PortScanResult(openPorts: scan.ports, scannedPorts: options.ports))
             }
         }

@@ -227,6 +227,23 @@ always last:
   runs on the port, like the name. `ns` does not ask the port, so the
   page can still be missing or use the other one. Treat a value you do
   not know as if the field were not there.
+- `off_network` comes at most once, in a port scan of a private address,
+  and explains a silence: the host has not answered anything so far, and
+  this computer is not on its network and has no route of its own to it,
+  such as that of a VPN. It is about half a second into the scan, or at
+  the end of one with fewer than 100 ports:
+
+  ```text
+  {"type":"off_network","ip":"10.20.30.40"}
+  ```
+
+  The host may still be reachable, through a router that knows the way,
+  so the scan goes on. If it does answer, be it only to refuse a port,
+  `{"type":"answered","ip":"10.20.30.40"}` takes the event back, at most
+  once. Without an `answered`, the end of the scan says nothing about the
+  ports of the host. `ns` asks the system which route it would take: it
+  reports nothing when the system does not say, which on Linux includes
+  having no route at all. Without `--json`, both are lines on stderr.
 - `progress` events report how far a scan has got, since results alone
   cannot (closed ports and silent IPs print nothing):
 

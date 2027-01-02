@@ -62,6 +62,18 @@ public class ProtocolExampleTests
         Assert.Equal([4, 22, 443], Assert.IsType<PortSummaryEvent>(events.Last()).OpenPorts);
     }
 
+    [Fact]
+    public void Reads_a_port_scan_of_a_host_out_of_reach()
+    {
+        var events = Events("off-network");
+
+        Assert.DoesNotContain(null, events);
+        Assert.Equal(
+            [new OffNetworkEvent("10.20.30.40", IsOffNetwork: true), new OffNetworkEvent("10.20.30.40", IsOffNetwork: false)],
+            events.OfType<OffNetworkEvent>());
+        Assert.Empty(Assert.IsType<PortSummaryEvent>(events.Last()).OpenPorts);
+    }
+
     /// <summary>The files that Export writes, which are to be the same from both apps.</summary>
     [Fact]
     public void Exports_the_shared_columns()

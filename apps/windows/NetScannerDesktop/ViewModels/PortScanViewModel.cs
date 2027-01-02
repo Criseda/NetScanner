@@ -51,6 +51,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
             {
                 ClearPorts();
                 resultTarget = null;
+                isOffNetwork = false;
                 NotifyEmptyStateChanged();
                 StatusText = "History cleared.";
             }
@@ -199,6 +200,14 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
     /// <summary>How the scan of <see cref="resultTarget"/> ended; null while it runs.</summary>
     private ScanOutcome? resultOutcome;
 
+    /// <summary>
+    /// The host of the scan has answered nothing, and is on no network of this
+    /// PC: why there are no ports. False again once it answers.
+    /// </summary>
+    private bool isOffNetwork;
+
+    private string OffNetworkText => $"{resultTarget} has not answered, and this PC is not on its network. It may be out of reach.";
+
     public bool ShowEmptyState => !IsScanning && VisiblePorts.Count == 0;
 
     /// <summary>
@@ -217,6 +226,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
         {
             ScanOutcome.Cancelled => "Scan stopped",
             ScanOutcome.Failed => "Scan failed",
+            _ when isOffNetwork => "No answer",
             _ => "No open ports found",
         };
 
@@ -226,6 +236,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
             ? "See which services a device offers. Enter a host, or pick one from Discovery. All 65,535 ports usually take well under a minute."
             : resultOutcome switch
             {
+                not ScanOutcome.Failed when isOffNetwork => $"{OffNetworkText} Connect to its network and scan again.",
                 ScanOutcome.Cancelled => $"The scan of {resultTarget} stopped before it found an open port. Press Scan to run it again.",
                 ScanOutcome.Failed => $"The scan of {resultTarget} could not finish. Press Scan to try again.",
                 _ => $"Every port scanned on {resultTarget} was closed or filtered. Try a wider range, or a longer timeout on slow links.",
@@ -316,6 +327,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
         string target = NetworkValidation.NormalizeIpv4(IpAddress) ?? IpAddress.Trim();
         resultTarget = target;
         resultOutcome = null;
+        isOffNetwork = false;
         string range = NetworkValidation.FormatPortRange(start, end);
         filledRange = PortRange; // Used now, so the next host need not keep it.
         AppSettings.SetString(AppSettings.PortIp, target);
@@ -329,6 +341,18 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
             AddPort(port);
             RefreshProgress();
         });
+        var offNetwork = Callbacks.Create<bool>(isOff =>
+        {
+            isOffNetwork = isOff;
+            if (isOff)
+            {
+                ShowNotice($"{OffNetworkText} You can stop the scan.", InfoBarSeverity.Warning);
+            }
+            else
+            {
+                HideNotice();
+            }
+        });
 
         resultOutcome = await RunScanAsync(
             ClearPorts,
@@ -340,15 +364,16 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
                 using PlaceWatch place = await PlaceWatch.StartAsync(target);
                 PortScanResult result = await Scanner.ScanPortsAsync(
                     target, start, end, portProgress, Callbacks.Create<string>(AppendLogLine), token, timeout,
-                    Callbacks.Create<ScanProgress>(ReportScanProgress));
+                    Callbacks.Create<ScanProgress>(ReportScanProgress), offNetwork);
 
                 string total = FormatElapsed(stopwatch.Elapsed);
                 HostPlace? stayed = await place.StayedAsync();
-                StatusText = result.OpenPorts.Count == 0
-                    ? $"No open ports on {target} ({range}, {total})."
+                StatusText = isOffNetwork ? $"No answer from {target} ({range}, {total})."
+                    : result.OpenPorts.Count == 0 ? $"No open ports on {target} ({range}, {total})."
                     : $"{PortCountTitle} on {target} ({range}, {total}).";
 
-                if (stayed is { } at)
+                // Silence from out of reach says nothing about the device's ports.
+                if (stayed is { } at && !isOffNetwork)
                 {
                     ScanHistoryService.Shared.Record(target, at, range, OpenPorts, clearCount);
                 }
@@ -356,6 +381,11 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
             elapsed => CurrentProgress is { } at
                 ? $"Stopped after {FormatElapsed(elapsed)} at {at.Text} of {range} — {PortCountTitle} found."
                 : $"Stopped after {FormatElapsed(elapsed)} — {PortCountTitle} found.");
+
+        if (isOffNetwork && resultOutcome != ScanOutcome.Failed)
+        {
+            HideNotice(); // The empty page says it from here on.
+        }
 
         NotifyEmptyStateChanged();
     }
@@ -469,6 +499,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
 
         IpAddress = cleanIp;
         ClearPorts();
+        isOffNetwork = false;
 
         HostPlace place = NetworkSnapshot.Latest.PlaceOf(cleanIp);
         place = place with { Mac = macAddress ?? place.Mac };

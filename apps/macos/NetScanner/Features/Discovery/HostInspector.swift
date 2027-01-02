@@ -150,6 +150,13 @@ private struct OpenPortsSection: View {
     }
 }
 
+/// Why a scan of a device finds nothing.
+private struct OffNetworkNote: View {
+    var body: some View {
+        Text("No answer. This Mac is not on the network of this device, which may be out of reach.")
+    }
+}
+
 /// How far the scan is, or how it ended.
 private struct DeviceScanStatus: View {
     let scan: DevicePortScan
@@ -171,6 +178,10 @@ private struct DeviceScanStatus: View {
                 }
             }
             .accessibilityAddTraits(.updatesFrequently)
+            if scan.isOffNetwork {
+                OffNetworkNote()
+                    .foregroundStyle(.secondary)
+            }
 
         case .finished:
             VStack(alignment: .leading, spacing: 2) {
@@ -181,7 +192,11 @@ private struct DeviceScanStatus: View {
                         Text("Scan stopped")
                     }
                 }
-                Text(String.inflected("^[\(scan.ports.count) open port](inflect: true) found"))
+                if scan.isOffNetwork {
+                    OffNetworkNote()
+                } else {
+                    Text(String.inflected("^[\(scan.ports.count) open port](inflect: true) found"))
+                }
             }
             .foregroundStyle(.secondary)
 

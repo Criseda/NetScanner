@@ -32,7 +32,7 @@ pub fn build(b: *std.Build) void {
         },
     });
     // The example output the apps' tests read too (protocol/README.md).
-    for ([_][]const u8{ "discovery", "ports", "error", "neighbors" }) |name| {
+    for ([_][]const u8{ "discovery", "ports", "off-network", "error", "neighbors" }) |name| {
         test_module.addAnonymousImport(b.fmt("protocol_{s}", .{name}), .{
             .root_source_file = b.path(b.fmt("protocol/{s}.ndjson", .{name})),
         });

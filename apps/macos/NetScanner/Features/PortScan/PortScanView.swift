@@ -93,10 +93,16 @@ struct PortScanView: View {
         }
     }
 
+    private var hasFailed: Bool {
+        if case .failed = model.activity.state { true } else { false }
+    }
+
     @ViewBuilder
     private var emptyState: some View {
         if case .unavailable(let error) = app.engineStatus {
             EngineUnavailableView(error: error)
+        } else if model.isOffNetwork, !hasFailed, let host = model.scannedHost {
+            OffNetworkView(host: host, isRunning: model.activity.isRunning, scan: app.startScan, stop: app.stopScan)
         } else if model.visiblePorts.isEmpty, !model.activity.isRunning {
             if model.portCount > 0 {
                 ContentUnavailableView.search(text: model.searchText)
@@ -105,6 +111,29 @@ struct PortScanView: View {
                     state: model.activity.state, host: model.scannedHost,
                     diagnostics: model.activity.diagnostics,
                     canScan: app.canStartScan, scan: app.startScan)
+            }
+        }
+    }
+}
+
+/// Says why a scan finds nothing: already while it runs, so that nobody
+/// has to wait for the end.
+private struct OffNetworkView: View {
+    let host: IPv4
+    let isRunning: Bool
+    let scan: () -> Void
+    let stop: () -> Void
+
+    var body: some View {
+        ContentUnavailableView {
+            Label(isRunning ? "No Answer So Far" : "No Answer", systemImage: "network.slash")
+        } description: {
+            Text("\(host.description) has not answered, and this Mac is not on its network. It may be out of reach.")
+        } actions: {
+            if isRunning {
+                Button("Stop", action: stop)
+            } else {
+                Button("Scan Again", action: scan)
             }
         }
     }

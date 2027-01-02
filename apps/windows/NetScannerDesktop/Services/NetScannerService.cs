@@ -41,6 +41,7 @@ public interface INetScannerService
         CancellationToken cancellationToken,
         IProgress<ScanProgress>? scanProgress = null);
 
+    /// <param name="offNetwork">Told true if the host stays silent and is on no network of this computer, and false if it then answers.</param>
     Task<PortScanResult> ScanPortsAsync(
         string ipAddress,
         int startPort,
@@ -49,7 +50,8 @@ public interface INetScannerService
         IProgress<string>? logLine,
         CancellationToken cancellationToken,
         int? timeoutMs = null,
-        IProgress<ScanProgress>? scanProgress = null);
+        IProgress<ScanProgress>? scanProgress = null,
+        IProgress<bool>? offNetwork = null);
 }
 
 /// <summary>
@@ -158,7 +160,8 @@ public sealed class NetScannerService(string? enginePath = null) : INetScannerSe
         IProgress<string>? logLine,
         CancellationToken cancellationToken,
         int? timeoutMs = null,
-        IProgress<ScanProgress>? scanProgress = null)
+        IProgress<ScanProgress>? scanProgress = null,
+        IProgress<bool>? offNetwork = null)
     {
         var arguments = new List<string> { "-p", ipAddress, $"{startPort}-{endPort}", "--json" };
         if (timeoutMs.HasValue)
@@ -197,6 +200,9 @@ public sealed class NetScannerService(string? enginePath = null) : INetScannerSe
                         AddPort(new PortResult(port));
                     }
 
+                    break;
+                case OffNetworkEvent off:
+                    offNetwork?.Report(off.IsOffNetwork);
                     break;
                 case ProgressEvent p:
                     scanProgress?.Report(p.Progress);

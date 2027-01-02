@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- A port scan of a private address says when the host has not answered and
+  this computer is not on its network, for example after leaving its
+  Wi-Fi. Such a scan waits for every port and finds nothing: about half a
+  minute for all of them. The message comes after the first 100
+  unanswered tries, about half a second into the scan, on stderr, or with
+  `--json` as the new event `off_network`. The scan goes on, since a router
+  may still know the way, and finds what it did before. If the host answers
+  later, a second message, or the event `answered`, takes it back. An address with a
+  route of its own, as through a VPN, is not reported. A host that answers
+  costs no extra time.
 - `--json` says which open ports are known to serve a web page, and
   whether a browser should open it with HTTP or HTTPS: `port` events for
   them have a new field `web` with the value `http` or `https`. That

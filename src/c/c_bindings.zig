@@ -110,6 +110,13 @@ pub fn interfaceTo(ip: [4]u8) ?u32 {
     return index;
 }
 
+/// Whether a packet to `ip` would take a default route, or none at all,
+/// rather than a route for its network. Null when the system does not say.
+pub fn takesDefaultRoute(ip: [4]u8) ?bool {
+    const takes = c.takes_default_route(&ip);
+    return if (takes < 0) null else takes != 0;
+}
+
 /// The reverse DNS (PTR) name of `ip`, in `buf`, or null when it has
 /// none (see resolve_ptr in resolver.h).
 pub fn resolvePtr(ip: [4]u8, buf: []u8) ?[]const u8 {

@@ -5,6 +5,10 @@
 
 void free_dump(unsigned char *ptr) { free(ptr); }
 
+/// The longest prefix that is still a default route: 0.0.0.0/0, or one
+/// half of it (see takes_default_route).
+#define DEFAULT_PREFIX_MAX 1
+
 // ---------------------------------------------------------------------------
 // Windows: the IP Helper API.
 // ---------------------------------------------------------------------------
@@ -53,6 +57,19 @@ int interface_to(const unsigned char ip[4], unsigned int *interface_index) {
   if (GetBestInterface(address, &index) != NO_ERROR) return -1;
   *interface_index = index;
   return 0;
+}
+
+int takes_default_route(const unsigned char ip[4]) {
+  SOCKADDR_INET destination;
+  SOCKADDR_INET source;
+  MIB_IPFORWARD_ROW2 route;
+  memset(&destination, 0, sizeof(destination));
+  destination.Ipv4.sin_family = AF_INET;
+  memcpy(&destination.Ipv4.sin_addr, ip, 4);
+  const DWORD error = GetBestRoute2(NULL, 0, NULL, &destination, 0, &route, &source);
+  if (error == ERROR_NETWORK_UNREACHABLE) return 1;
+  if (error != NO_ERROR) return -1;
+  return route.DestinationPrefix.PrefixLength <= DEFAULT_PREFIX_MAX;
 }
 #endif
 
@@ -162,7 +179,10 @@ int dump_routes(unsigned char **out, size_t *out_len) {
   return ask_netlink(&request, request.nh.nlmsg_len, out, out_len);
 }
 
-int interface_to(const unsigned char ip[4], unsigned int *interface_index) {
+/// Ask the kernel for the route to `ip`. Returns 0 and the answer, which
+/// the caller frees, with a whole RTM_NEWROUTE in it, or -1.
+static int ask_route(const unsigned char ip[4], unsigned flags, unsigned char **answer,
+                     size_t *answer_len) {
   struct {
     struct nlmsghdr nh;
     struct rtmsg rtm;
@@ -176,25 +196,46 @@ int interface_to(const unsigned char ip[4], unsigned int *interface_index) {
   request.nh.nlmsg_seq = 1;
   request.rtm.rtm_family = AF_INET;
   request.rtm.rtm_dst_len = 32;
+  request.rtm.rtm_flags = flags;
   request.attr.rta_type = RTA_DST;
   request.attr.rta_len = RTA_LENGTH(4);
   memcpy(request.ip, ip, 4);
 
+  if (ask_netlink(&request, sizeof(request), answer, answer_len) != 0) return -1;
+  const struct nlmsghdr *nh = (const struct nlmsghdr *)*answer;
+  if (NLMSG_OK(nh, (unsigned)*answer_len) && nh->nlmsg_type == RTM_NEWROUTE) return 0;
+  free(*answer);
+  return -1;
+}
+
+int interface_to(const unsigned char ip[4], unsigned int *interface_index) {
   unsigned char *answer = NULL;
   size_t answer_len = 0;
-  if (ask_netlink(&request, sizeof(request), &answer, &answer_len) != 0) return -1;
+  if (ask_route(ip, 0, &answer, &answer_len) != 0) return -1;
   int result = -1;
   const struct nlmsghdr *nh = (const struct nlmsghdr *)answer;
-  if (NLMSG_OK(nh, (unsigned)answer_len) && nh->nlmsg_type == RTM_NEWROUTE) {
-    const struct rtmsg *rtm = (const struct rtmsg *)NLMSG_DATA(nh);
-    int attr_len = (int)RTM_PAYLOAD(nh);
-    for (const struct rtattr *rta = RTM_RTA(rtm); RTA_OK(rta, attr_len);
-         rta = RTA_NEXT(rta, attr_len)) {
-      if (rta->rta_type != RTA_OIF || RTA_PAYLOAD(rta) != 4) continue;
-      memcpy(interface_index, RTA_DATA(rta), 4);
-      result = 0;
-    }
+  const struct rtmsg *rtm = (const struct rtmsg *)NLMSG_DATA(nh);
+  int attr_len = (int)RTM_PAYLOAD(nh);
+  for (const struct rtattr *rta = RTM_RTA(rtm); RTA_OK(rta, attr_len);
+       rta = RTA_NEXT(rta, attr_len)) {
+    if (rta->rta_type != RTA_OIF || RTA_PAYLOAD(rta) != 4) continue;
+    memcpy(interface_index, RTA_DATA(rta), 4);
+    result = 0;
   }
+  free(answer);
+  return result;
+}
+
+int takes_default_route(const unsigned char ip[4]) {
+  // Asks for the entry of the table. Otherwise, and from a kernel before
+  // 4.13, the answer is about the one address, as if it had a route of
+  // its own. "No route" is an error like any other here, so not known.
+  unsigned char *answer = NULL;
+  size_t answer_len = 0;
+  if (ask_route(ip, RTM_F_FIB_MATCH, &answer, &answer_len) != 0) return -1;
+  const struct rtmsg *rtm =
+      (const struct rtmsg *)NLMSG_DATA((const struct nlmsghdr *)answer);
+  const int result = rtm->rtm_dst_len <= DEFAULT_PREFIX_MAX;
   free(answer);
   return result;
 }
@@ -253,7 +294,16 @@ int dump_routes(unsigned char **out, size_t *out_len) {
   return dump_routes_with(RTF_GATEWAY, out, out_len);
 }
 
-int interface_to(const unsigned char ip[4], unsigned int *interface_index) {
+/// The answer to the question for the route to one address. The addresses
+/// follow the header.
+typedef union {
+  struct rt_msghdr rtm;
+  char bytes[1024];
+} route_answer;
+
+/// Ask the kernel for the route to `ip`. Returns 0 when it answered, be it
+/// with an error in `answer->rtm.rtm_errno`, or -1.
+static int ask_route(const unsigned char ip[4], route_answer *answer) {
   int fd = socket(PF_ROUTE, SOCK_RAW, AF_INET);
   if (fd < 0) return -1;
   // The answer is there as soon as the request is written. This only
@@ -284,24 +334,53 @@ int interface_to(const unsigned char ip[4], unsigned int *interface_index) {
     // Every routing socket also hears of changes to the table and of
     // other programs' questions, so look for the answer to this one.
     for (int tries = 0; tries < 64; tries++) {
-      union {
-        struct rt_msghdr rtm;
-        char bytes[1024];
-      } answer;
-      ssize_t n = read(fd, &answer, sizeof(answer));
+      ssize_t n = read(fd, answer, sizeof(*answer));
       if (n < 0 && errno == EINTR) continue;
       if (n <= 0) break;
-      if (n < (ssize_t)sizeof(answer.rtm) || answer.rtm.rtm_type != RTM_GET ||
-          answer.rtm.rtm_pid != getpid() || answer.rtm.rtm_seq != 1)
+      if (n < (ssize_t)sizeof(answer->rtm) || answer->rtm.rtm_type != RTM_GET ||
+          answer->rtm.rtm_pid != getpid() || answer->rtm.rtm_seq != 1)
         continue;
-      if (answer.rtm.rtm_errno == 0 && answer.rtm.rtm_index != 0) {
-        *interface_index = answer.rtm.rtm_index;
-        result = 0;
-      }
+      result = 0;
       break;
     }
   }
   close(fd);
   return result;
+}
+
+int interface_to(const unsigned char ip[4], unsigned int *interface_index) {
+  route_answer answer;
+  if (ask_route(ip, &answer) != 0) return -1;
+  if (answer.rtm.rtm_errno != 0 || answer.rtm.rtm_index == 0) return -1;
+  *interface_index = answer.rtm.rtm_index;
+  return 0;
+}
+
+int takes_default_route(const unsigned char ip[4]) {
+  route_answer answer;
+  if (ask_route(ip, &answer) != 0) return -1;
+  // An address that was just used has a copy of its route, for it alone.
+  // So ask for the address next to it, which mostly takes the same one.
+  if (answer.rtm.rtm_errno == 0 && (answer.rtm.rtm_flags & RTF_WASCLONED)) {
+    // Without a router, the address is on a network of this computer.
+    if (!(answer.rtm.rtm_flags & RTF_GATEWAY)) return 0;
+    const unsigned char next[4] = {ip[0], ip[1], ip[2], ip[3] ^ 1};
+    if (ask_route(next, &answer) != 0) return -1;
+    if (answer.rtm.rtm_errno == 0 && (answer.rtm.rtm_flags & RTF_WASCLONED)) return -1;
+  }
+  if (answer.rtm.rtm_errno == ESRCH) return 1;
+  if (answer.rtm.rtm_errno != 0) return -1;
+  if (answer.rtm.rtm_flags & RTF_HOST) return 0;
+  // The destination comes first. That of a default route, or of the lower
+  // half of one, is 0.0.0.0, and that of the upper half 128.0.0.0. No
+  // other network starts at either.
+  struct sockaddr_in destination;
+  if (!(answer.rtm.rtm_addrs & RTA_DST) ||
+      answer.rtm.rtm_msglen < sizeof(answer.rtm) + sizeof(destination))
+    return -1;
+  memcpy(&destination, answer.bytes + sizeof(answer.rtm), sizeof(destination));
+  if (destination.sin_family != AF_INET) return -1;
+  const uint32_t network = ntohl(destination.sin_addr.s_addr);
+  return network == 0 || network == 0x80000000u;
 }
 #endif
