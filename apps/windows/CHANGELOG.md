@@ -2,10 +2,15 @@
 
 ## Unreleased
 
+- The app says the same as the macOS app: what a scan finds is called a
+  device, and a scan is stopped, not cancelled, since what it found stays.
+  "Host" is only the address you type on the Port scan page. The search
+  boxes say "Search" and the page is called Discovery, as in the sidebar.
+  An exported list of devices is named `devices` instead of `hosts`.
 - Scan ports on a device stays on the Discovery page: the details of the
   device open and its ports show up there as they are found, with the
-  progress and a Cancel button. Selecting another device does not stop the
-  scan, and scanning another one does. Esc cancels the scan in the details
+  progress and a Stop button. Selecting another device does not stop the
+  scan, and scanning another one does. Esc stops the scan in the details
   when the device it is for is shown. The Port scan page keeps its own host
   and results.
 - View ports opens the details as well. "Open in Port scan", there and in
@@ -22,9 +27,9 @@
   `not_seen` or empty.
 - The app scans by itself when it opens on a network that you have scanned
   before. The saved devices stay on screen and are updated one by one, and
-  they stay if you cancel the scan or it fails. It never does this on a new
+  they stay if you stop the scan or it fails. It never does this on a new
   network, on one that the computer is not on, or with more than 4,096
-  hosts. "Scan when the app opens" in Settings turns it off.
+  addresses. "Scan when the app opens" in Settings turns it off.
 - While a scan runs, a device moves to its place in the list as soon as its
   name is known, and the list no longer jumps to the top at the end.
 - The app opens with the devices that the last scan of this network found,

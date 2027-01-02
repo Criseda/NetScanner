@@ -187,11 +187,11 @@
                         </StackPanel>
                     </Button>
                     <Button
-                        Content="Cancel"
+                        Content="Stop"
                         Command="{x:Bind ViewModel.CancelCommand}"
                         IsEnabled="{x:Bind ViewModel.IsScanning, Mode=OneWay}"
-                        ToolTipService.ToolTip="Cancel (Esc)"
-                        AutomationProperties.Name="Cancel port scan" />
+                        ToolTipService.ToolTip="Stop (Esc)"
+                        AutomationProperties.Name="Stop port scan" />
                 </StackPanel>
             </local:WrapPanel>
         </Border>
@@ -237,8 +237,8 @@
                         MaxWidth="360"
                         HorizontalAlignment="Stretch"
                         VerticalAlignment="Center"
-                        PlaceholderText="Filter ports or services (Ctrl+F)"
-                        AutomationProperties.Name="Filter ports"
+                        PlaceholderText="Search ports or services (Ctrl+F)"
+                        AutomationProperties.Name="Search ports"
                         Text="{x:Bind ViewModel.FilterText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
                         <!-- Main part copies the port numbers; the arrow has host:port lines and the whole table. -->

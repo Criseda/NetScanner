@@ -12,6 +12,19 @@ like Microsoft did.
   that needs a confirmation.
 - **Words.** A thing has one name in both apps, apart from the spelling
   of titles (Title Case on macOS, sentence case on Windows).
+  These are agreed (spelled here as on Windows):
+
+  | What | Word |
+  | --- | --- |
+  | What a scan finds | device |
+  | What is typed on the Port scan page | host |
+  | What a scan is going to look at | address ("254 addresses") |
+  | The page that finds devices | Discovery |
+  | The usual method | TCP, multicast and ARP |
+  | Ending a scan early | Stop, and then "Scan stopped" |
+  | Finding a row in the results | Search |
+  | A scan that found nothing | "No devices found". Advice: check the subnet, try ICMP ping, and on macOS check Local Network access |
+
 - **Exported data:** the same columns, in the same order.
 - **Version numbers:** the first two numbers mean the same set of
   features on the engine, macOS and Windows. All three start at 2.0.0.
@@ -68,4 +81,5 @@ yet tried it on a real machine of that kind. "–" means it does not apply.
 | Time left during a port scan | – | To do | ✓ |
 | The window opens as it was closed | – | ✓ | ✓ |
 | A button to the releases page, not in a version a store updates | – | To do | ✓ |
+| The agreed words | – | To do | ✓ |
 | Engine output, for a bug report | – | To do | ✓ |
