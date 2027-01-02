@@ -94,6 +94,8 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
 
             ShowMissing([]);
             StopLostPortScan();
+            listedScan = listedScan?.WithoutHistory();
+            UpdateSummary();
         };
     }
 
@@ -136,6 +138,15 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
     public int HostCount => Hosts.Count;
 
     public string HostCountTitle => HostCount == 1 ? "1 device" : $"{HostCount:N0} devices";
+
+    /// <summary>For the details pane, while no device is selected.</summary>
+    [ObservableProperty]
+    private NetworkSummary? summary;
+
+    /// <summary>The scan that the list is from; null while there is no list.</summary>
+    private ListedScan? listedScan;
+
+    private void UpdateSummary() => Summary = NetworkSummary.Of(Subnet, listedScan, Hosts, networks, DateTime.Now);
 
     private void AddHost(HostResult host)
     {
@@ -201,6 +212,8 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
             }
         }
 
+        // From here on the list is that of the new scan, which may still run.
+        listedScan = new ListedScan(listedScan!.Subnet, listedScan.Place);
         EndSavedScan();
         OnPropertyChanged(nameof(HostCount));
         OnPropertyChanged(nameof(HostCountTitle));
@@ -232,6 +245,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
     private void ClearHosts()
     {
         hostsByIp.Clear();
+        listedScan = null;
         hostView.Clear();
         missingView.Clear();
         OnPropertyChanged(nameof(HostCount));
@@ -470,6 +484,8 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         {
             StatusText = IdleStatus();
         }
+
+        UpdateSummary();
     }
 
     private string IdleStatus()
@@ -571,6 +587,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         // Also when the subnet is the same: that can be another network.
         ShowSavedScan();
         StopLostPortScan();
+        UpdateSummary();
     }
 
     // Results of an earlier launch -------------------------------------------
@@ -635,16 +652,27 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         shownScan = saved;
         savedNote = "Press Scan to look again.";
         IsShowingSaved = true;
+        listedScan = ListedScan.From(saved, networks.PlaceOf(NetworkValidation.FirstHost(saved.Subnet)!));
         List<HostResult> hosts = saved.ToHosts().ToList();
         hosts.Where(h => !h.IsMissing).ToList().ForEach(AddHost);
         ShowMissing(hosts.Where(h => h.IsMissing).ToList());
 
         StatusText = SavedStatus();
+        StartAging();
+    }
+
+    /// <summary>Keeps "5 minutes ago" true, in the status and in the summary.</summary>
+    private void StartAging()
+    {
         if (ageTimer is null)
         {
             ageTimer = DispatcherQueue.GetForCurrentThread().CreateTimer();
             ageTimer.Interval = TimeSpan.FromMinutes(1);
-            ageTimer.Tick += (_, _) => RefreshAge();
+            ageTimer.Tick += (_, _) =>
+            {
+                RefreshAge();
+                UpdateSummary();
+            };
         }
 
         ageTimer.Start();
@@ -735,6 +763,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         StatusText = IdleStatus();
         SavedScans.Shared.ForgetOld();
         ShowSavedScan();
+        UpdateSummary();
 
         await ProbeEngineAsync();
         await RescanAtLaunchAsync();
@@ -837,6 +866,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         var hostProgress = Callbacks.Create<HostResult>(host =>
         {
             OnHostFound(host);
+            UpdateSummary();
             RefreshProgress();
         });
         var detailProgress = Callbacks.Create<HostDetail>(detail =>
@@ -855,13 +885,18 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         });
 
         bool isComplete = false;
+        bool isCompared = false;
         lastScan = await RunScanAsync(
             () =>
             {
                 if (!updatesSaved)
                 {
                     HideSavedScan();
+                    listedScan = new ListedScan(target, networks.PlaceOf(NetworkValidation.FirstHost(target)!));
                 }
+
+                listedScan = listedScan?.Updating();
+                UpdateSummary();
             },
             elapsed => ScanningStatus(target, elapsed),
             async (token, stopwatch) =>
@@ -890,7 +925,11 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
                 // The sweep may have been the first to reach the router.
                 RefreshHistoryForHosts();
 
-                ShowMissing(isComplete && mayRecord && !HasMoved() ? SavedScans.Shared.Record(NetworkOf(target), target, Hosts, options.UsePing) : []);
+                RecordedScan recorded = isComplete && mayRecord && !HasMoved()
+                    ? SavedScans.Shared.Record(NetworkOf(target), target, Hosts, options.UsePing, options.Resolve)
+                    : RecordedScan.Nothing;
+                isCompared = recorded.IsCompared;
+                ShowMissing(recorded.Missing);
 
                 int newCount = Hosts.Count(h => h.IsNew);
                 StatusText = result.Hosts.Count == 0
@@ -922,6 +961,13 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
             lastScan = null;
             ShowSavedScan();
         }
+        else if (listedScan is not null)
+        {
+            listedScan = listedScan.Ended(
+                DateTime.Now, HasMoved() ? null : networks.PlaceOf(NetworkValidation.FirstHost(target)!),
+                isComplete, isCompared, options.Resolve);
+            StartAging();
+        }
 
         if (!isComplete)
         {
@@ -932,6 +978,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         Refresh();
         NotifyEmptyStateChanged();
         StopLostPortScan();
+        UpdateSummary();
     }
 
     /// <summary>

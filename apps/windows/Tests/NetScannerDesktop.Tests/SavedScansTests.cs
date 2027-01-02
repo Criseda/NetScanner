@@ -85,21 +85,86 @@ public sealed class SavedScansTests : IDisposable
     public void Devices_that_were_not_seen_are_kept_until_they_are_old()
     {
         var other = new HostResult("192.168.1.20", "TCP", now);
-        Assert.Empty(Open().Record(Home, Subnet, [Nas(), other]));
+        Assert.Empty(Open().Record(Home, Subnet, [Nas(), other]).Missing);
 
         now += TimeSpan.FromDays(50);
-        HostResult missing = Assert.Single(Open().Record(Home, Subnet, [new HostResult("192.168.1.20", "TCP", now)]));
+        HostResult missing = Assert.Single(Open().Record(Home, Subnet, [new HostResult("192.168.1.20", "TCP", now)]).Missing);
         Assert.Equal(("nas", true, true), (missing.Hostname, missing.IsMissing, missing.IsSaved));
         Assert.Equal(Nas().FoundAt, missing.FoundAt); // when it was last seen
 
         // Saved too, and back in the list once it answers.
         Assert.Equal(missing.FoundAt, Open().Get(Home, Subnet)!.Hosts.Single(h => h.IsMissing).FoundAt);
-        Assert.Empty(Open().Record(Home, Subnet, [Nas(), new HostResult("192.168.1.20", "TCP", now)]));
+        Assert.Empty(Open().Record(Home, Subnet, [Nas(), new HostResult("192.168.1.20", "TCP", now)]).Missing);
 
         // 90 days after it was last seen, although the scan itself is recent.
         now += TimeSpan.FromDays(41);
         Assert.Equal(["192.168.1.20"], Open().Get(Home, Subnet)!.Hosts.Select(h => h.IpAddress));
         Assert.DoesNotContain("nas", File.ReadAllText(FilePath));
+    }
+
+    [Fact]
+    public void The_first_scan_of_a_range_has_nothing_to_compare_with()
+    {
+        Assert.False(Open().Record(Home, Subnet, [Nas()]).IsCompared);
+        Assert.False(Open().Get(Home, Subnet)!.IsCompared);
+        Assert.False(Open().Record(Cafe, Subnet, [Nas()]).IsCompared); // another network
+
+        Assert.True(Open().Record(Home, Subnet, [Nas()]).IsCompared);
+        Assert.True(Open().Get(Home, Subnet)!.IsCompared);
+    }
+
+    [Theory]
+    [InlineData("192.168.0.0/16", true)]
+    [InlineData("192.168.1.0/25", false)] // says nothing of the other half
+    [InlineData("192.168.2.0/24", false)]
+    public void Another_range_only_compares_when_it_had_all_of_this_one(string earlier, bool expected)
+    {
+        Open().Record(Home, earlier, [Nas()]);
+        Assert.Equal(expected, Open().Record(Home, Subnet, [Nas()]).IsCompared);
+    }
+
+    [Fact]
+    public void Ping_is_not_compared_with_what_the_usual_method_finds()
+    {
+        Open().Record(Home, Subnet, [Nas()], usedPing: true);
+        Assert.False(Open().Record(Home, Subnet, [Nas()]).IsCompared);
+        Assert.True(Open().Record(Home, Subnet, [Nas()], usedPing: true).IsCompared);
+    }
+
+    [Fact]
+    public void Nothing_is_compared_when_the_file_cannot_be_read()
+    {
+        Open().Record(Home, Subnet, [Nas()]);
+        using (new FileStream(FilePath, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            Assert.False(Open().Record(Home, Subnet, [Nas()]).IsCompared);
+        }
+
+        Assert.False(Open().Record(null, Subnet, [Nas()]).IsCompared);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Whether_devices_were_identified_is_kept(bool identified)
+    {
+        Open().Record(Home, Subnet, [Nas()], identified: identified);
+        Assert.Equal(identified, Open().Get(Home, Subnet)!.IsIdentified);
+    }
+
+    [Fact]
+    public void A_file_from_before_does_not_say_what_was_compared_or_identified()
+    {
+        Open().Record(Home, Subnet, [Nas()]);
+        Open().Record(Home, Subnet, [Nas()], identified: true);
+        string text = File.ReadAllText(FilePath);
+        string older = text.Replace("\"IsCompared\":true,", "").Replace("\"IsIdentified\":true,", "");
+        Assert.DoesNotContain("IsCompared", older);
+        Assert.DoesNotContain("IsIdentified", older);
+        File.WriteAllText(FilePath, older);
+
+        SavedScan saved = Open().Get(Home, Subnet)!;
+        Assert.Equal((false, false), (saved.IsCompared, saved.IsIdentified));
     }
 
     /// <summary>The app scans whenever it opens, so the mark has to outlive the next scan.</summary>
@@ -153,7 +218,7 @@ public sealed class SavedScansTests : IDisposable
             host.ApplyDetail(new HostDetail(host.IpAddress, null, d.GetProperty("mac").GetString(), null, null));
             return host;
         }).ToArray();
-        return (found, Open().Record(Home, scan.GetProperty("range").GetString()!, found, scan.GetProperty("ping").GetBoolean()));
+        return (found, Open().Record(Home, scan.GetProperty("range").GetString()!, found, scan.GetProperty("ping").GetBoolean()).Missing);
     }
 
     /// <summary>Then there is nothing to compare with, and not everything is new.</summary>
@@ -162,7 +227,7 @@ public sealed class SavedScansTests : IDisposable
     {
         Open().Record(Home, Subnet, [Nas()]);
         now += TimeSpan.FromDays(60);
-        Assert.Single(Open().Record(Home, Subnet, []));
+        Assert.Single(Open().Record(Home, Subnet, []).Missing);
         now += TimeSpan.FromDays(35);
         Assert.Null(Open().Get(Home, Subnet));
 

@@ -42,7 +42,7 @@
                 <Border
                     BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
                     BorderThickness="1,0,0,0">
-                    <local:HostDetailsPane x:Name="DetailsPane" PreviewKeyDown="DetailsPane_PreviewKeyDown" />
+                    <local:HostDetailsPane x:Name="DetailsPane" Summary="{x:Bind ViewModel.Summary, Mode=OneWay}" PreviewKeyDown="DetailsPane_PreviewKeyDown" />
                 </Border>
             </Grid>
         </SplitView.Pane>

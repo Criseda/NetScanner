@@ -49,6 +49,38 @@
                 TextAlignment="Center" />
         </StackPanel>
 
+        <!-- Instead of that, once there is a subnet to say something about. -->
+        <ScrollViewer
+            x:Name="SummaryScroller"
+            Visibility="Collapsed"
+            IsTabStop="True"
+            UseSystemFocusVisuals="True"
+            AutomationProperties.Name="Network summary">
+            <StackPanel Padding="20,16,20,20" Spacing="16">
+                <TextBlock
+                    Text="Network summary"
+                    Style="{StaticResource SubtitleTextBlockStyle}"
+                    AutomationProperties.HeadingLevel="Level2" />
+
+                <!-- Wraps when Windows shows text larger. The time has its own line: it is the longest. -->
+                <views:WrapPanel HorizontalSpacing="24" VerticalSpacing="12">
+                    <views:SummaryFigure Label="Devices" Value="{x:Bind Summary.Devices, Mode=OneWay}" />
+                    <views:SummaryFigure Label="New" Value="{x:Bind Summary.New, Mode=OneWay}" />
+                    <views:SummaryFigure Label="Unidentified" Value="{x:Bind Summary.Unidentified, Mode=OneWay}" />
+                </views:WrapPanel>
+                <views:SummaryFigure Label="Last scan" Value="{x:Bind Summary.LastScan, Mode=OneWay}" />
+
+                <StackPanel>
+                    <views:DetailRow Label="Network" Value="{x:Bind Summary.Network, Mode=OneWay}" />
+                    <views:DetailRow Label="This PC" Value="{x:Bind Summary.ThisPc, Mode=OneWay}" />
+                    <views:DetailRow Label="Router" Value="{x:Bind Summary.Router, Mode=OneWay}" />
+                    <views:DetailRow Label="Address range" Value="{x:Bind Summary.Range, Mode=OneWay}" />
+                </StackPanel>
+
+                <TextBlock Text="Select a device to see its details." Style="{StaticResource HintTextStyle}" />
+            </StackPanel>
+        </ScrollViewer>
+
         <StackPanel
             x:Name="SeveralDevices"
             Visibility="Collapsed"

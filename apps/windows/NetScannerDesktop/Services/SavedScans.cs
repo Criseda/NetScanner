@@ -24,6 +24,12 @@ public sealed class SavedScan
     /// </summary>
     public bool IsPingOnly { get; set; }
 
+    /// <summary>Whether an earlier scan had looked at the whole range, to tell what is new. False in older files, which do not say.</summary>
+    public bool IsCompared { get; set; }
+
+    /// <summary>Whether the last scan identified its devices. False in older files, which do not say.</summary>
+    public bool IsIdentified { get; set; }
+
     public List<SavedHost> Hosts { get; set; } = [];
 
     public static SavedScan From(string network, string subnet, DateTime scannedAt, IEnumerable<HostResult> hosts, IEnumerable<SavedHost> missing) => new()
@@ -68,6 +74,14 @@ public sealed class SavedHost : IDevice
     }
 }
 
+/// <summary>What a scan says next to the earlier ones.</summary>
+/// <param name="Missing">Devices that are known, and were not seen.</param>
+/// <param name="IsCompared">Whether an earlier scan had looked at the whole range. If not, that no device is new says nothing.</param>
+public sealed record RecordedScan(IReadOnlyList<HostResult> Missing, bool IsCompared)
+{
+    public static RecordedScan Nothing { get; } = new([], false);
+}
+
 /// <summary>
 /// The last devices of each network, kept between launches. Like port
 /// results (<see cref="ScanHistoryService"/>) they are only returned on the
@@ -104,39 +118,46 @@ public sealed class SavedScans
     /// this one did not see is kept, and returned. Devices that are new to the
     /// network get their <see cref="HostResult.FirstSeen"/>.
     /// </summary>
-    public IReadOnlyList<HostResult> Record(string? network, string subnet, IReadOnlyCollection<HostResult> hosts, bool usedPing = false)
+    public RecordedScan Record(
+        string? network, string subnet, IReadOnlyCollection<HostResult> hosts, bool usedPing = false, bool identified = false)
     {
         if (network is null || NetworkValidation.NormalizeCidr(subnet) is not { } range)
         {
-            return [];
+            return RecordedScan.Nothing;
         }
 
         // The scans of other networks must not go because this could not be read.
         if (Load() is not { } scans)
         {
-            return [];
+            return RecordedScan.Nothing;
         }
 
         List<SavedScan> ofNetwork = scans.Where(s => s.Network == network).ToList();
         SavedScan? last = ofNetwork.FirstOrDefault(s => s.Subnet == range);
+        List<SavedScan> comparable = ofNetwork.Where(s => usedPing || !s.IsPingOnly).ToList();
+        bool isCompared = comparable.Any(s =>
+            NetworkValidation.Contains(s.Subnet, range.Split('/')[0]) &&
+            NetworkValidation.PrefixLength(s.Subnet) <= NetworkValidation.PrefixLength(range));
         List<SavedHost> missing = DeviceChanges.Apply(
             last?.Hosts ?? [],
             ofNetwork.Where(s => s != last).SelectMany(s => s.Hosts).ToList(),
             hosts,
-            ip => ofNetwork.Any(s => (usedPing || !s.IsPingOnly) && NetworkValidation.Contains(s.Subnet, ip)),
+            ip => comparable.Any(s => NetworkValidation.Contains(s.Subnet, ip)),
             now());
         missing.ForEach(h => h.IsMissing = true);
 
         scans.RemoveAll(s => s == last);
         SavedScan scan = SavedScan.From(network, range, now(), hosts, missing);
         scan.IsPingOnly = usedPing && last?.IsPingOnly != false;
+        scan.IsCompared = isCompared;
+        scan.IsIdentified = identified;
         if (scan.Hosts.Count > 0)
         {
             scans.Add(scan);
         }
 
         Save(scans);
-        return missing.Select(h => h.ToHost()).ToList();
+        return new RecordedScan(missing.Select(h => h.ToHost()).ToList(), isCompared);
     }
 
     /// <summary>False when the results are still on the disk.</summary>

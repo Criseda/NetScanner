@@ -11,11 +11,16 @@ namespace NetScannerDesktop.Views;
 /// <summary>
 /// Everything known about the selected device, with values that the table
 /// cuts off. It follows the device, so names and ports appear as they arrive.
+/// Without a selected device, a summary of the network.
 /// </summary>
 public sealed partial class HostDetailsPane : UserControl
 {
     public static readonly DependencyProperty HostProperty = DependencyProperty.Register(
         nameof(Host), typeof(HostResult), typeof(HostDetailsPane), new PropertyMetadata(null, OnHostChanged));
+
+    public static readonly DependencyProperty SummaryProperty = DependencyProperty.Register(
+        nameof(Summary), typeof(NetworkSummary), typeof(HostDetailsPane),
+        new PropertyMetadata(null, (pane, _) => ((HostDetailsPane)pane).ShowWhatIsSelected()));
 
     public HostDetailsPane()
     {
@@ -28,13 +33,21 @@ public sealed partial class HostDetailsPane : UserControl
         set => SetValue(HostProperty, value);
     }
 
+    public NetworkSummary? Summary
+    {
+        get => (NetworkSummary?)GetValue(SummaryProperty);
+        set => SetValue(SummaryProperty, value);
+    }
+
+    private int selectedCount;
+
     /// <summary>With several devices selected there is no <see cref="Host"/>, and the pane only says how many.</summary>
     public void ShowSelection(IReadOnlyList<HostResult> hosts)
     {
-        Host = hosts.Count == 1 ? hosts[0] : null;
+        selectedCount = hosts.Count;
         SeveralDevicesTitle.Text = $"{hosts.Count:N0} devices selected";
-        SeveralDevices.Visibility = hosts.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
-        NoDevice.Visibility = hosts.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        Host = hosts.Count == 1 ? hosts[0] : null;
+        ShowWhatIsSelected();
     }
 
     public event Action<HostResult>? OpenPortScanRequested;
@@ -88,11 +101,21 @@ public sealed partial class HostDetailsPane : UserControl
         FoundPorts.InvalidateMeasure();
     }
 
+    /// <summary>The device, or how many there are, or else the summary if there is a subnet to summarize.</summary>
+    private void ShowWhatIsSelected()
+    {
+        bool isNothing = Host is null && selectedCount == 0;
+        Scroller.Visibility = Host is null ? Visibility.Collapsed : Visibility.Visible;
+        SeveralDevices.Visibility = selectedCount > 1 ? Visibility.Visible : Visibility.Collapsed;
+        SummaryScroller.Visibility = isNothing && Summary is not null ? Visibility.Visible : Visibility.Collapsed;
+        NoDevice.Visibility = isNothing && Summary is null ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     // Not bound: a binding does not run for a device that is null.
     private static void OnHostChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         var pane = (HostDetailsPane)d;
-        pane.Scroller.Visibility = e.NewValue is null ? Visibility.Collapsed : Visibility.Visible;
+        pane.ShowWhatIsSelected();
         pane.Scroller.ChangeView(null, 0, null, disableAnimation: true);
         if (e.OldValue is HostResult before)
         {
