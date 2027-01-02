@@ -129,13 +129,21 @@
                                     Style="{StaticResource HintTextStyle}" />
                                 <StackPanel Orientation="Horizontal" Margin="-12,4,0,0">
                                     <HyperlinkButton Content="NetScanner on GitHub" NavigateUri="https://github.com/Criseda/NetScanner" />
-                                    <HyperlinkButton Content="Releases" NavigateUri="https://github.com/Criseda/NetScanner/releases" />
                                     <HyperlinkButton Content="GPL-3.0 license" NavigateUri="https://www.gnu.org/licenses/gpl-3.0.html" />
                                 </StackPanel>
                             </StackPanel>
                         </toolkit:SettingsCard>
                     </toolkit:SettingsExpander.Items>
                 </toolkit:SettingsExpander>
+                <toolkit:SettingsCard
+                    Header="Updates"
+                    Description="NetScanner doesn't look for new versions by itself. The releases page lists them."
+                    Visibility="{x:Bind ViewModel.ShowUpdates}">
+                    <toolkit:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE895;" />
+                    </toolkit:SettingsCard.HeaderIcon>
+                    <HyperlinkButton Content="Open releases page" NavigateUri="{x:Bind ViewModel.ReleasesPage}" />
+                </toolkit:SettingsCard>
             </StackPanel>
         </Grid>
     </ScrollViewer>
