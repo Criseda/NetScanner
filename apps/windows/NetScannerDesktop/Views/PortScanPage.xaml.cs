@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Navigation;
 using NetScannerDesktop.Models;
+using NetScannerDesktop.Services;
 using NetScannerDesktop.ViewModels;
 
 namespace NetScannerDesktop.Views;
@@ -21,8 +22,8 @@ public sealed record PortScanRequest(string IpAddress, string? MacAddress);
 /// </summary>
 public sealed partial class PortScanPage : Page, IResponsivePage
 {
-    /// <summary>Below this width the port table scrolls sideways instead of squeezing its columns.</summary>
-    private const double PortsTableMinWidth = 800;
+    /// <summary>Static, as a row in the list cannot bind to the page.</summary>
+    public static TableColumns Columns { get; } = TableColumns.ForPorts();
 
     public PortScanViewModel ViewModel { get; } = new();
 
@@ -32,7 +33,7 @@ public sealed partial class PortScanPage : Page, IResponsivePage
     {
         InitializeComponent();
         Loaded += (_, _) => ApplyLayoutMode();
-        PageHelpers.FitTableToViewport(PortsTableScroller, PortsTable, PortsTableMinWidth);
+        PageHelpers.SetUpColumns(Columns, AppSettings.PortColumns, PortsTableScroller, PortsTable, PortsHeader, PortsList);
         PageHelpers.HideWhenShort(PortsTableScroller, EmptyStateIcon);
         PageHelpers.PlaceSearchBox(ScanForm, FilterBox, besideMinWidth: 960);
         selection = new(PortsList, () => ViewModel.VisiblePorts, [ViewModel.VisiblePorts])
@@ -48,6 +49,7 @@ public sealed partial class PortScanPage : Page, IResponsivePage
         PageHelpers.FilterWhileTyping(IpBox, ViewModel.UpdateSuggestions);
         PageHelpers.KeepText(IpBox, accepted: ViewModel.LoadSuggestion);
         ViewModel.Announce = message => Announcer.Say(StatusLine, message);
+        PortsHeader.Announce = ViewModel.Announce;
 
         // Page is cached; keep the badge live while a scan runs in the background.
         ViewModel.PropertyChanged += (_, e) =>

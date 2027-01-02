@@ -16,11 +16,11 @@ namespace NetScannerDesktop.Views;
 /// </summary>
 public sealed partial class DiscoveryPage : Page, IResponsivePage
 {
-    /// <summary>Below this width the host table scrolls sideways instead of squeezing its columns.</summary>
-    private const double HostsTableMinWidth = 960;
-
     /// <summary>From this page width on, the details are beside the table, which the default window allows.</summary>
     private const double DetailsBesideMinWidth = 1000;
+
+    /// <summary>Static, as a row in the list cannot bind to the page.</summary>
+    public static TableColumns Columns { get; } = TableColumns.ForDevices();
 
     public DiscoveryViewModel ViewModel { get; } = new();
 
@@ -32,7 +32,7 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
     {
         InitializeComponent();
         Loaded += (_, _) => ApplyLayoutMode();
-        PageHelpers.FitTableToViewport(HostsTableScroller, HostsTable, HostsTableMinWidth);
+        PageHelpers.SetUpColumns(Columns, AppSettings.DiscoveryColumns, HostsTableScroller, HostsTable, HostsHeader, HostsList);
         PageHelpers.HideWhenShort(HostsTableScroller, EmptyStateIcon);
         PageHelpers.PlaceSearchBox(ScanForm, FilterBox, besideMinWidth: 700);
         SizeChanged += (_, e) => ApplyDetailsMode(e.NewSize.Width);
@@ -57,6 +57,7 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
         PageHelpers.FilterWhileTyping(SubnetBox, ViewModel.UpdateSuggestions);
         PageHelpers.KeepText(SubnetBox);
         ViewModel.Announce = message => Announcer.Say(StatusLine, message);
+        HostsHeader.Announce = ViewModel.Announce;
 
         // Subscribed for the page's lifetime (it is cached): a scan keeps
         // running while the user is on another page, and the badge is how
