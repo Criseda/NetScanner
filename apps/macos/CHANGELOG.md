@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A Mac is listed with the name its owner gave it. Before, some had one that
+  macOS made up, such as "MAC-12AB34".
 - A port scan says early on when the device does not answer and this Mac is
   not on its network, for example because Wi-Fi is off. Before, it ran to
   the end, and then said that there were no open ports. The scan can be

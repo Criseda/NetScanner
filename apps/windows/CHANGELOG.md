@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A Mac is listed with the name its owner gave it. Before, some had one that
+  macOS made up, such as "MAC-12AB34".
 - The scan fields, the results and the details of a device each have a
   rounded panel again, as in the Settings of Windows 11.
 - A port scan says early on when the device does not answer and this PC is

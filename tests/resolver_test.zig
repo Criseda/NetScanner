@@ -143,3 +143,10 @@ test "udpExchangeAll ends as soon as the port refuses" {
     // The loopback refusal takes microseconds; the wait would take 5s.
     try std.testing.expect(elapsed_ms < 2500);
 }
+
+test "only a name that macOS made up gives way to the mDNS name" {
+    for ([_][]const u8{ "MAC-12AB34", "MAC-000000" }) |name| try std.testing.expect(resolver.isGeneratedName(name));
+    for ([_][]const u8{ "", "MAC-", "MAC-MINI", "MAC-STUDIO", "MAC-12AB3", "MAC-12AB345", "TRASHCAN-MAC", "NAS-12AB34" }) |name| {
+        try std.testing.expect(!resolver.isGeneratedName(name));
+    }
+}

@@ -13,6 +13,7 @@ const NAME_QUERY_TIMEOUT_MS = 200;
 /// `mdns_name` is the host's mDNS name when a multicast reply already
 /// gave it: it takes the mDNS query's place and nothing else's, so a
 /// host that also answers NetBIOS keeps its NetBIOS name, as before.
+/// Only one that macOS made up (see isGeneratedName) comes after it.
 /// Returns an allocated string for the caller to free, or null if unknown.
 ///
 /// The NetBIOS and mDNS queries go out together and share one wait,
@@ -32,10 +33,13 @@ pub fn resolveHostName(allocator: std.mem.Allocator, ip: [4]u8, mdns_name: ?[]co
     c_bindings.udpExchangeAll(ip, exchanges[0..if (mdns_name == null) 2 else 1], NAME_QUERY_TIMEOUT_MS);
 
     // 1. NetBIOS (Windows, Samba, NAS)
+    var generated: ?[]const u8 = null;
     if (exchanges[0].reply()) |reply| {
         if (netbiosName(reply)) |nb_name| {
             const trimmed = std.mem.trim(u8, nb_name, " \t\r\n");
-            if (trimmed.len > 0) {
+            if (isGeneratedName(trimmed)) {
+                generated = trimmed;
+            } else if (trimmed.len > 0) {
                 return allocator.dupe(u8, trimmed) catch null;
             }
         }
@@ -49,6 +53,8 @@ pub fn resolveHostName(allocator: std.mem.Allocator, ip: [4]u8, mdns_name: ?[]co
             return allocator.dupe(u8, clean_name) catch null;
         }
     }
+
+    if (generated) |name| return allocator.dupe(u8, name) catch null;
 
     // 3. Try reverse DNS (getnameinfo; DNS only on Windows, see resolver.c)
     if (c_bindings.resolvePtr(ip, &name_buf)) |ptr_name| {
@@ -111,6 +117,15 @@ pub fn netbiosName(reply: []const u8) ?[]const u8 {
         } else return name;
     }
     return null;
+}
+
+/// Whether a NetBIOS name is the one macOS gives itself when nobody chose
+/// one: "MAC-" and six hexadecimal digits. Its owner has never seen it,
+/// while the mDNS name is the one they gave the Mac.
+pub fn isGeneratedName(name: []const u8) bool {
+    if (name.len != 10 or !std.mem.startsWith(u8, name, "MAC-")) return false;
+    for (name[4..]) |char| if (!std.ascii.isHex(char)) return false;
+    return true;
 }
 
 /// Strip trailing domain components from reverse DNS results (e.g. "myhost.localdomain" -> "myhost").

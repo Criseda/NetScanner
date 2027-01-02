@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A Mac has the name its owner gave it. One that nobody gave a NetBIOS name
+  makes one up, such as `MAC-12AB34`, and `ns` showed that. It now comes
+  after the mDNS name. Names of other hosts are as before, and nothing more
+  is sent or waited for.
 - A port scan of a private address says when the host has not answered and
   this computer is not on its network, for example after leaving its
   Wi-Fi. Such a scan waits for every port and finds nothing: about half a
