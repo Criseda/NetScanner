@@ -26,13 +26,14 @@ public sealed partial class DevicePortScanViewModel : ScanViewModelBase
 
     private Task? running;
     private int latestRequest;
-    private bool mayRecord;
+
+    /// <summary>The running scan was given up, and so is what it found.</summary>
+    private bool isForgotten;
 
     public DevicePortScanViewModel() : base(new NetScannerService(), defaultSortColumn: "port")
     {
         ScanHistoryService.Shared.HistoryCleared += () =>
         {
-            mayRecord = false;
             if (!IsScanning)
             {
                 SetTarget(null);
@@ -51,6 +52,12 @@ public sealed partial class DevicePortScanViewModel : ScanViewModelBase
 
     /// <summary>Set by the page: whether the list has a saved result for the device of this scan.</summary>
     public Func<bool>? IsResultListed { get; set; }
+
+    /// <summary>
+    /// Set by the page: whether this computer is still on the network of the
+    /// device. If not, another device can have its address. Says so to the user.
+    /// </summary>
+    public Func<HostResult, bool>? CanReach { get; set; }
 
     /// <summary>The open ports found so far.</summary>
     public ObservableCollection<PortResult> Ports => portView.View;
@@ -71,6 +78,17 @@ public sealed partial class DevicePortScanViewModel : ScanViewModelBase
 
     public bool IsScanningFor(HostResult? host) => IsScanning && IsFor(host);
 
+    /// <summary>Whether the device of the scan is still on the network it was found on. True without one.</summary>
+    public bool IsReachedOn(NetworkSnapshot networks) => target?.IsOn(networks) != false;
+
+    /// <summary>Ends the scan, and drops what it found.</summary>
+    public void Forget()
+    {
+        isForgotten = true;
+        CancelCommand.Execute(null);
+        SetTarget(null);
+    }
+
     private void SetTarget(HostResult? host)
     {
         target = host;
@@ -84,7 +102,7 @@ public sealed partial class DevicePortScanViewModel : ScanViewModelBase
     public async Task ScanAsync(HostResult host)
     {
         int request = ++latestRequest;
-        if (IsScanningFor(host))
+        if (IsScanningFor(host) || CanReach?.Invoke(host) == false)
         {
             return;
         }
@@ -111,7 +129,8 @@ public sealed partial class DevicePortScanViewModel : ScanViewModelBase
             await running!;
         }
 
-        if (request == latestRequest)
+        // The question and the end of the other scan take time.
+        if (request == latestRequest && CanReach?.Invoke(host) != false)
         {
             running = RunAsync(host, start, end, timeout);
             await running;
@@ -124,9 +143,10 @@ public sealed partial class DevicePortScanViewModel : ScanViewModelBase
         string range = NetworkValidation.FormatPortRange(start, end);
         AppSettings.PushRecent(AppSettings.PortRecent, ip);
         target = host;
-        mayRecord = true;
+        isForgotten = false;
         bool isKept = false;
 
+        int clearCount = ScanHistoryService.Shared.ClearCount;
         using var place = new PlaceWatch(ip);
         var portProgress = Callbacks.Create<PortResult>(port =>
         {
@@ -144,10 +164,9 @@ public sealed partial class DevicePortScanViewModel : ScanViewModelBase
                     Callbacks.Create<ScanProgress>(ReportScanProgress));
 
                 StatusText = $"{FoundText} on {ip} ({range}, {FormatElapsed(stopwatch.Elapsed)}).";
-                if (mayRecord && place.Stayed() is { } at)
+                if (place.Stayed() is { } at)
                 {
-                    ScanHistoryService.Shared.Record(ip, at, range, portView.Source);
-                    isKept = true;
+                    isKept = ScanHistoryService.Shared.Record(ip, at, range, portView.Source, clearCount);
                 }
             },
             _ => CurrentProgress is { } at ? $"Stopped at {at.Text} of {range}. {FoundText}." : $"Stopped. {FoundText}.");
@@ -159,7 +178,7 @@ public sealed partial class DevicePortScanViewModel : ScanViewModelBase
 
         // Kept with the device, which shows it from here on. Not if the address
         // is another device's by now, or on another network.
-        SetTarget(isKept && IsResultListed?.Invoke() != false ? null : host);
+        SetTarget(isForgotten || (isKept && IsResultListed?.Invoke() != false) ? null : host);
     }
 
     private string FoundText => portView.Source.Count switch

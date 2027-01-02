@@ -86,10 +86,8 @@ final class DiscoveryModel {
     /// and stay when a search finds nothing.
     var showsColumnHeaders: Bool { hostCount > 0 || activity.isRunning }
 
-    /// This Mac's own addresses, so that a search for "This Mac" finds it.
-    var ownAddresses: Set<IPv4> = [] {
-        didSet { if ownAddresses != oldValue { refreshVisibleHosts() } }
-    }
+    /// Whether the listed device at `ip` is this Mac.
+    func isThisMac(_ ip: IPv4) -> Bool { list.ownAddresses.contains(ip) }
 
     var searchText = "" {
         didSet { refreshVisibleHosts() }
@@ -112,13 +110,13 @@ final class DiscoveryModel {
     func summary(on networks: NetworkSnapshot) -> NetworkSummary? {
         NetworkSummary(
             subnet: try? validatedSubnet.get(), scan: list.listedScan,
-            devices: list.counts(ownAddresses: ownAddresses), hasLeft: !isOnItsNetwork(networks),
+            devices: list.counts, hasLeft: !isOnItsNetwork(networks),
             connection: networks.connection(to:))
     }
 
     /// Rows of the table for the clipboard, with this Mac called that.
     func rowsText(of hosts: [DiscoveredHost], notSeen: [DiscoveredHost] = []) -> String {
-        ResultExport.tabSeparated(hosts, notSeen: notSeen, ownAddresses: ownAddresses)
+        ResultExport.tabSeparated(hosts, notSeen: notSeen, ownAddresses: list.ownAddresses)
     }
 
     /// Every device on screen, those not seen included, as in the file.
@@ -169,8 +167,8 @@ final class DiscoveryModel {
             } else {
                 list.discardScan()
                 selection.formIntersection(list.hosts.keys)
-                refreshVisibleHosts()
             }
+            refreshVisibleHosts()
         }
         if subnetText == offeredSubnet { offerSubnet(on: networks) }
         showSavedScan(on: networks)
@@ -192,7 +190,7 @@ final class DiscoveryModel {
         UserDefaults.standard.set(subnetText, forKey: Keys.subnet)
         UserDefaults.standard.set(
             SubnetOffer.isAttached(subnetText, to: networks.networks), forKey: Keys.subnetWasAttached)
-        run(subnet, with: engine, knownPorts: knownPorts)
+        run(subnet, with: engine, on: networks, knownPorts: knownPorts)
     }
 
     /// Scans the network again when the app opens on it, if its last
@@ -209,11 +207,12 @@ final class DiscoveryModel {
             networks.place(of: subnet).network == saved.network
         else { return }
         scanAtLaunch = saved
-        run(subnet, with: engine, knownPorts: knownPorts)
+        run(subnet, with: engine, on: networks, knownPorts: knownPorts)
     }
 
     private func run(
-        _ subnet: Subnet, with engine: ScanEngine, knownPorts: @escaping (DiscoveredHost) -> PortRecord?
+        _ subnet: Subnet, with engine: ScanEngine, on networks: NetworkSnapshot,
+        knownPorts: @escaping (DiscoveredHost) -> PortRecord?
     ) {
         // A saved list of the same network and range stays until the new one
         // is complete.
@@ -221,7 +220,7 @@ final class DiscoveryModel {
         let updatesSaved = list.savedScan.map {
             $0.network == watch.start.network && $0.subnet == subnet.normalized.description
         }
-        list.startScan(of: subnet, updating: updatesSaved ?? false)
+        list.startScan(of: subnet, updating: updatesSaved ?? false, ownAddresses: networks.ownAddresses)
         place = watch.start
         scanWatch = watch
         if list.hosts.isEmpty { selection = [] }
@@ -288,7 +287,7 @@ final class DiscoveryModel {
         let place = networks.place(of: subnet)
         let saved = savedScans.scan(of: subnet, on: place.network)
         guard saved != list.savedScan else { return }
-        list.show(saved)
+        list.show(saved, ownAddresses: networks.ownAddresses)
         activity.reset()
         self.place = place
         scannedSubnet = saved == nil ? nil : subnet
@@ -343,7 +342,7 @@ final class DiscoveryModel {
         let matching =
             query.isEmpty
             ? Array(list.hosts.values)
-            : list.hosts.values.filter { $0.matches(query, isThisMac: ownAddresses.contains($0.ip)) }
+            : list.hosts.values.filter { $0.matches(query, isThisMac: isThisMac($0.ip)) }
         visibleHosts = matching.sorted(using: sortOrder)
         matchingNotSeen = list.notSeen.filter { query.isEmpty || $0.matches(query) }.sorted { $0.ip < $1.ip }
     }

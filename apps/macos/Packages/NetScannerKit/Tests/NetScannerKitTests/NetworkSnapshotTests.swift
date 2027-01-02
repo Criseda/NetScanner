@@ -70,6 +70,23 @@ struct NetworkSnapshotTests {
         #expect(makeSnapshot(routes: [lan]).connection(to: range)?.address == mac)
     }
 
+    /// A VPN took over a part of the network that the Mac is on.
+    @Test func aRangeBehindATunnelIsNotOnTheNetworkAroundIt() {
+        func route(to destination: Subnet, over index: Int) -> RouteEntry {
+            RouteEntry(destination: destination, router: nil, interfaceIndex: index, isScoped: false)
+        }
+        let part = Subnet(address: IPv4(192, 168, 1, 128), prefixLength: 25)
+        // No network to scan is on that interface, so its name is not known.
+        let tunnel = makeSnapshot(routes: [lan, defaultRoute, route(to: part, over: 9)])
+        #expect(tunnel.connection(to: part) == nil)
+        #expect(tunnel.connection(to: Subnet(address: IPv4(192, 168, 1, 0), prefixLength: 24))?.address == mac)
+
+        // The Mac reaches itself over the loopback interface.
+        let first = Subnet(address: IPv4(192, 168, 1, 129), prefixLength: 32)
+        let own = makeSnapshot(routes: [lan, defaultRoute, route(to: first, over: 1)])
+        #expect(own.connection(to: part)?.address == mac)
+    }
+
     @Test func doesNotRecogniseWhatItCannotRead() {
         // No MAC address of the router, no default route, no routes at all.
         #expect(makeSnapshot(neighbors: []).place(of: router).network == nil)

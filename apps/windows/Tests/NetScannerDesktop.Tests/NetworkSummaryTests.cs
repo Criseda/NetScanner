@@ -34,17 +34,17 @@ public class NetworkSummaryTests
     private static readonly List<HostResult> Hosts =
     [
         Host("192.168.1.1", name: "router"),
-        Host("192.168.1.2", vendor: "Example Inc", isNew: true),
+        Host("192.168.1.2", vendor: "Example Inc", isNew: true), // from whom it is does not say what it is
         Host("192.168.1.3", kind: "phone"),
         Host("192.168.1.4", isNew: true),
-        Host("192.168.1.5", vendor: "Private"), // the manufacturer is not disclosed, so the list shows no more either
+        Host("192.168.1.5", vendor: "Private"),
     ];
 
     [Fact]
     public void A_finished_scan_has_every_figure_and_fact() => Assert.Equal(
         new NetworkSummary(Range)
         {
-            Devices = "5", New = "2", Unidentified = "2", LastScan = "5 minutes ago",
+            Devices = "5", New = "2", Unidentified = "3", LastScan = "5 minutes ago",
             Network = "Wi-Fi", ThisPc = "192.168.1.20", Router = "192.168.1.1",
         },
         NetworkSummary.Of(Range, Finished, Hosts, Wifi, Now));
@@ -95,13 +95,13 @@ public class NetworkSummaryTests
     [Fact]
     public void Unidentified_is_only_known_when_the_scan_identified_its_devices()
     {
-        Assert.Equal("2", NetworkSummary.Of(Range, Ended(), Hosts, on: null, Now).Unidentified);
+        Assert.Equal("3", NetworkSummary.Of(Range, Ended(), Hosts, on: null, Now).Unidentified);
         Assert.Null(NetworkSummary.Of(Range, Ended(identified: false), Hosts, on: null, Now).Unidentified);
         Assert.Null(NetworkSummary.Of(Range, Ended(isComplete: false), Hosts, on: null, Now).Unidentified);
     }
 
     [Theory]
-    [InlineData(true, true, "2", "2")]
+    [InlineData(true, true, "2", "3")]
     [InlineData(false, false, null, null)]
     public void A_saved_scan_says_what_it_compared_and_identified(bool compared, bool identified, string? isNew, string? unidentified)
     {
@@ -120,7 +120,7 @@ public class NetworkSummaryTests
     {
         NetworkSummary summary = NetworkSummary.Of(Range, Finished.WithoutHistory(), Hosts, on: null, Now);
         Assert.Null(summary.New);
-        Assert.Equal("2", summary.Unidentified);
+        Assert.Equal("3", summary.Unidentified);
     }
 
     [Fact]
@@ -141,7 +141,7 @@ public class NetworkSummaryTests
     {
         NetworkSummary summary = NetworkSummary.Of(Range, Finished with { IsCompared = false }, Hosts, on: null, Now);
         Assert.Null(summary.New);
-        Assert.Equal("2", summary.Unidentified);
+        Assert.Equal("3", summary.Unidentified);
     }
 
     [Theory]

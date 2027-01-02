@@ -31,10 +31,23 @@ enum DeviceChanges {
                 if let before { before.firstSeen } else if wasLookedAt(found[index]) { now } else { nil }
         }
 
+        return missing(known, in: found, matches: here)
+    }
+
+    /// The known devices that are not among the found ones.
+    static func missing(_ known: [SavedDevice], in found: [SavedDevice]) -> [SavedDevice] {
+        let shared = sharedMACs(found).union(sharedMACs(known))
+        return missing(
+            known, in: found, matches: match(Array(found.indices), of: found, with: known, sharedMACs: shared))
+    }
+
+    private static func missing(
+        _ known: [SavedDevice], in found: [SavedDevice], matches: [Int: Int]
+    ) -> [SavedDevice] {
         // Nothing but its address is known of some. If that answered, it
         // is not missing.
         let answered = Set(found.map(\.ip))
-        let seen = Set(here.values)
+        let seen = Set(matches.values)
         return known.indices.filter {
             !seen.contains($0) && !(known[$0].lastKnownMAC == nil && answered.contains(known[$0].ip))
         }.map { known[$0] }

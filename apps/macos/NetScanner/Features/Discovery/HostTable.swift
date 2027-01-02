@@ -9,7 +9,7 @@ struct HostTable: View {
     @Binding var columns: TableColumnCustomization<DiscoveredHost>
     let isThisMac: (IPv4) -> Bool
     let canScanPorts: Bool
-    let scanPorts: (IPv4) -> Void
+    let scanPorts: (DiscoveredHost) -> Void
     let openInPortScan: (IPv4) -> Void
     let showDetails: () -> Void
 
@@ -83,7 +83,7 @@ struct HostTable: View {
     private func menu(for selection: Set<IPv4>) -> some View {
         let hosts = model.visibleHosts.filter { selection.contains($0.ip) }
         if let host = hosts.first, hosts.count == 1 {
-            Button("Scan Ports", systemImage: "door.left.hand.open") { scanPorts(host.ip) }
+            Button("Scan Ports", systemImage: "door.left.hand.open") { scanPorts(host) }
                 .disabled(!canScanPorts)
             Button("Open in Port Scan", systemImage: "arrow.up.forward.square") { openInPortScan(host.ip) }
             Button("Show Details", systemImage: "info.circle", action: showDetails)

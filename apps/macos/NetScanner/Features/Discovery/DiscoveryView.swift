@@ -20,8 +20,8 @@ struct DiscoveryView: View {
             .inspector(isPresented: $inspector.isShown) {
                 HostInspector(
                     hosts: model.selectedHosts, networkSummary: { app.networkSummary },
-                    isThisMac: app.isThisMac, inspector: inspector,
-                    canScanPorts: app.canScanDevicePorts, scanPorts: { app.scanPorts(of: $0) },
+                    isThisMac: model.isThisMac, inspector: inspector, isOnItsNetwork: app.isOnListedNetwork,
+                    canScanPorts: app.canScanDevicePorts, scanPorts: scanPorts,
                     openInPortScan: app.openInPortScan)
                     .inspectorColumnWidth(min: 260, ideal: 300, max: 420)
             }
@@ -36,7 +36,7 @@ struct DiscoveryView: View {
                 slowScanTitle, isPresented: asksAboutSlowScan, titleVisibility: .visible,
                 presenting: app.inspector.slowScan
             ) { scan in
-                Button("Scan") { app.scanPorts(of: scan.host, confirmed: true) }
+                Button("Scan") { app.scanPorts(of: scan.device, confirmed: true) }
             } message: { scan in
                 Text(scan.warning)
             }
@@ -46,8 +46,8 @@ struct DiscoveryView: View {
     /// The table, with what is said above, below and in place of it.
     private var devices: some View {
         HostTable(
-            model: model, inspector: app.inspector, columns: $columns, isThisMac: app.isThisMac,
-            canScanPorts: app.canScanDevicePorts, scanPorts: { app.scanPorts(of: $0) },
+            model: model, inspector: app.inspector, columns: $columns, isThisMac: model.isThisMac,
+            canScanPorts: app.canScanDevicePorts, scanPorts: scanPorts,
             openInPortScan: app.openInPortScan, showDetails: { app.inspector.isShown = true }
         )
         .overlay { emptyState }
@@ -64,8 +64,15 @@ struct DiscoveryView: View {
         }
     }
 
+    /// With where the list is from now, for a menu that stays open while
+    /// the list changes.
+    private var scanPorts: (DiscoveredHost) -> Void {
+        let place = model.place
+        return { app.scanPorts(of: ListedDevice($0, at: place)) }
+    }
+
     private var slowScanTitle: String {
-        String(localized: "Start a slow scan of \(app.inspector.slowScan?.host.description ?? "")?")
+        String(localized: "Start a slow scan of \(app.inspector.slowScan?.device.host.ip.description ?? "")?")
     }
 
     private var asksAboutSlowScan: Binding<Bool> {

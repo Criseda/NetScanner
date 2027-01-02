@@ -110,6 +110,11 @@
   failed, copies what a bug report needs: the versions of the app, its
   engine and macOS, and the output of the last scan. It can leave out the
   names, addresses and MAC addresses of your devices.
+- After the Mac changed networks, a device that is still listed from the
+  network before could be marked as this Mac, and the open ports of the
+  device that has its address now could show up on it. Neither happens
+  any more. Scan Ports is off for a listed device until the Mac is back on
+  its network.
 
 ## 2.0.0
 

@@ -49,6 +49,17 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         }
 
         PortScan.IsResultListed = () => AllHosts.Any(h => PortScan.IsFor(h) && h.HasScannedPorts);
+        PortScan.CanReach = host =>
+        {
+            networks = NetworkSnapshot.Read();
+            bool isHere = host.IsOn(networks);
+            if (!isHere)
+            {
+                ShowNotice($"This PC is not on the network of {host.DisplayName} now.", InfoBarSeverity.Warning);
+            }
+
+            return isHere;
+        };
         PortScan.Changed += () =>
         {
             foreach (HostResult host in AllHosts)
@@ -56,7 +67,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
                 host.IsScanningPorts = PortScan.IsScanningFor(host);
             }
         };
-        PortScanViewModel.FoundHosts = () => Hosts.Where(IsOnCurrentNetwork);
+        PortScanViewModel.FoundHosts = () => Hosts.Where(h => h.IsOn(networks));
 
         ScanHistoryService.Shared.HistoryUpdated += ip =>
         {
@@ -101,13 +112,15 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
 
     /// <summary>
     /// Ends the port scan of a device that is no longer listed: nothing would
-    /// show it, or could cancel it.
+    /// show it, or could cancel it. And of one on a network that this computer
+    /// has left: the ports can be of another device there.
     /// </summary>
     private void StopLostPortScan()
     {
-        if (!IsScanning && PortScan.IsScanning && !AllHosts.Any(PortScan.IsFor))
+        if (!PortScan.IsReachedOn(networks) ||
+            (!IsScanning && PortScan.IsScanning && !AllHosts.Any(PortScan.IsFor)))
         {
-            PortScan.CancelCommand.Execute(null);
+            PortScan.Forget();
         }
     }
 
@@ -649,16 +662,21 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
             return;
         }
 
-        shownScan = saved;
         savedNote = "Press Scan to look again.";
+        ListSavedScan(saved);
+        StatusText = SavedStatus();
+        StartAging();
+    }
+
+    private void ListSavedScan(SavedScan saved)
+    {
+        ClearHosts();
+        shownScan = saved;
         IsShowingSaved = true;
         listedScan = ListedScan.From(saved, networks.PlaceOf(NetworkValidation.FirstHost(saved.Subnet)!));
         List<HostResult> hosts = saved.ToHosts().ToList();
         hosts.Where(h => !h.IsMissing).ToList().ForEach(AddHost);
         ShowMissing(hosts.Where(h => h.IsMissing).ToList());
-
-        StatusText = SavedStatus();
-        StartAging();
     }
 
     /// <summary>Keeps "5 minutes ago" true, in the status and in the summary.</summary>
@@ -783,10 +801,6 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
             ShowSavedPorts(host);
         }
     }
-
-    /// <summary>False once the computer has left the network the host was found on.</summary>
-    private bool IsOnCurrentNetwork(HostResult host) =>
-        host.FoundIn is not { } foundIn || foundIn.IsSameNetworkAs(networks.PlaceOf(host.IpAddress));
 
     private void ShowSavedPorts(HostResult host)
     {
@@ -957,9 +971,19 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
                 SetStatusQuietly(SavedStatus()); // "Scan failed." was just said.
             }
 
-            // As before the scan, also if the computer changed networks meanwhile.
+            bool hasMoved = HasMoved();
             lastScan = null;
-            ShowSavedScan();
+            ShowSavedScan(); // Takes the list away on another network.
+            if (IsShowingSaved && hasMoved)
+            {
+                // The computer is back. What was found can be from the other network.
+                ListSavedScan(shownScan!);
+            }
+            else if (IsShowingSaved)
+            {
+                // Those that were found after all would be listed twice.
+                ShowMissing(shownScan!.StillMissing(missingView.Source, Hosts.Where(h => foundIps.Contains(h.IpAddress)).ToList()));
+            }
         }
         else if (listedScan is not null)
         {

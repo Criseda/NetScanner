@@ -264,6 +264,23 @@ struct PortHistoryTests {
         #expect(history.record(of: listed(tvMAC), at: homeWithoutMAC) == nil)
     }
 
+    /// "Clear History" during a scan: what was done before is not kept.
+    @Test func keepsNothingOfAScanFromBeforeItWasCleared() {
+        var history = launch()
+        let before = history.clearCount
+        let isGone = history.clear()
+        #expect(isGone)
+        let isKept = history.record(result(ports), of: nas, at: home, clearCount: before)
+        #expect(!isKept)
+        #expect(history.record(of: nas, at: home) == nil)
+        #expect(launch().record(of: nas, at: home) == nil)
+
+        // A scan that started after that is kept.
+        let isNextKept = history.record(result(ports), of: nas, at: home, clearCount: history.clearCount)
+        #expect(isNextKept)
+        #expect(launch().record(of: nas, at: home)?.openPorts == ports)
+    }
+
     @Test func clears() {
         var history = launch()
         history.record(result(ports), of: nas, at: home)

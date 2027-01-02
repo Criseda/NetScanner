@@ -17,15 +17,17 @@ public struct NetworkConnection: Hashable, Sendable {
 extension Collection<LocalNetwork> {
     /// The network that `range` is on; nil for one behind a router.
     /// `interface` is the one that leads to the first address of the range
-    /// (`en0`): of a cable and Wi-Fi on the same network, macOS uses one.
+    /// (`en0`), and only a network on that one counts: of a cable and Wi-Fi
+    /// on the same network, macOS uses one, and a VPN can take over a part
+    /// of a network.
     ///
-    /// A range is on a network that it is inside of. One that is larger
-    /// only if it is reached over that interface: the network of a virtual
+    /// While the interface is not known, a range is on a network that it is
+    /// inside of, but a larger one is on none: the network of a virtual
     /// machine can happen to lie in a range behind the router.
     public func network(of range: Subnet, via interface: String?) -> LocalNetwork? {
-        let candidates = filter {
-            $0.subnet.contains(range) || ($0.interfaceName == interface && range.contains($0.subnet))
+        guard let interface else { return first { $0.subnet.contains(range) } }
+        return first {
+            $0.interfaceName == interface && ($0.subnet.contains(range) || range.contains($0.subnet))
         }
-        return candidates.first { $0.interfaceName == interface } ?? candidates.first
     }
 }

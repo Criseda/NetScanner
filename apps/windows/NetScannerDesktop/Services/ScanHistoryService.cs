@@ -62,6 +62,23 @@ public sealed class ScanHistoryService
     public event Action<string>? HistoryUpdated;
     public event Action? HistoryCleared;
 
+    private int clearCount;
+
+    /// <summary>
+    /// How often the history was cleared. A scan keeps the number from its
+    /// start, for <see cref="Record"/> to tell that it was cleared since.
+    /// </summary>
+    public int ClearCount
+    {
+        get
+        {
+            lock (sync)
+            {
+                return clearCount;
+            }
+        }
+    }
+
     internal ScanHistoryService(string filePath, Func<DateTime>? now = null)
     {
         this.filePath = filePath;
@@ -82,15 +99,26 @@ public sealed class ScanHistoryService
     /// Keeps the result of a scan. On a network that cannot be recognised it is
     /// not saved, and only lasts while the way to the host stays the same.
     /// </summary>
-    public void Record(string ip, HostPlace place, string portRange, IEnumerable<PortResult> openPorts)
+    /// <param name="startedAt">
+    /// <see cref="ClearCount"/> at the start of the scan. Nothing is kept when
+    /// the history was cleared since: the user wants nothing left of what was
+    /// done before.
+    /// </param>
+    /// <returns>Whether the result was kept.</returns>
+    public bool Record(string ip, HostPlace place, string portRange, IEnumerable<PortResult> openPorts, int? startedAt = null)
     {
         if (NetworkValidation.NormalizeIpv4(ip) is not { } cleanIp)
         {
-            return;
+            return false;
         }
 
         lock (sync)
         {
+            if (startedAt is not null && startedAt != clearCount)
+            {
+                return false;
+            }
+
             history.Remove((null, cleanIp));
             history[(place.Network, cleanIp)] = new HostPortHistory
             {
@@ -106,6 +134,7 @@ public sealed class ScanHistoryService
         }
 
         HistoryUpdated?.Invoke(cleanIp);
+        return true;
     }
 
     /// <summary>
@@ -144,6 +173,7 @@ public sealed class ScanHistoryService
     {
         lock (sync)
         {
+            clearCount++;
             history.Clear();
             DeleteDiskFile();
         }

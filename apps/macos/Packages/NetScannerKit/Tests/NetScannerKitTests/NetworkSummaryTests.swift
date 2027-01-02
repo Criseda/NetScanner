@@ -195,7 +195,7 @@ struct ListedFiguresTests {
         sourceLocation: SourceLocation = #_sourceLocation
     ) {
         let summary = NetworkSummary(
-            subnet: subnet, scan: list.listedScan, devices: list.counts(ownAddresses: []), connection: { _ in nil })
+            subnet: subnet, scan: list.listedScan, devices: list.counts, connection: { _ in nil })
         #expect(summary?.devices == devices, sourceLocation: sourceLocation)
         #expect(summary?.new == new, sourceLocation: sourceLocation)
         #expect(summary?.unidentified == unidentified, sourceLocation: sourceLocation)
@@ -314,25 +314,25 @@ struct ListedFiguresTests {
         expect(list, devices: 1, new: nil, unidentified: 0, lastScan: clock.now)
     }
 
-    @Test func countsWhatNothingIsKnownOf() {
+    @Test func countsDevicesWithoutANameOrKind() {
         func host(_ last: UInt8, _ vendor: String? = nil, name: String? = nil, kind: DeviceKind? = nil) -> DiscoveredHost {
             DiscoveredHost(ip: IPv4(192, 168, 1, last), source: .arp, hostname: name, vendor: vendor, kind: kind)
         }
         #expect(host(1).isUnidentified())
-        // The manufacturer is not disclosed, which says nothing either.
-        #expect(host(2, "Private").isUnidentified())
-        #expect(host(3, " ").isUnidentified())
-        #expect(!host(4, "Espressif Inc.").isUnidentified())
-        #expect(!host(5, name: "nas").isUnidentified())
-        #expect(!host(6, kind: .phone).isUnidentified())
+        // From whom it is does not say what it is.
+        #expect(host(2, "Espressif Inc.").isUnidentified())
+        #expect(!host(3, name: "nas").isUnidentified())
+        #expect(!host(4, kind: .phone).isUnidentified())
         // Everybody knows what this Mac is.
         #expect(!host(1).isUnidentified(isThisMac: true))
 
         var list = DeviceList()
         list.startScan(of: subnet, updating: false)
         found(nas, phone, IPv4(192, 168, 1, 20), in: &list)
-        #expect(list.counts(ownAddresses: []).unidentified == 2)
-        #expect(list.counts(ownAddresses: [IPv4(192, 168, 1, 20)]) == .init(all: 3, new: 0, unidentified: 1))
+        #expect(list.counts.unidentified == 2)
+        list.startScan(of: subnet, updating: false, ownAddresses: [IPv4(192, 168, 1, 20)])
+        found(nas, phone, IPv4(192, 168, 1, 20), in: &list)
+        #expect(list.counts == .init(all: 3, new: 0, unidentified: 1))
     }
 }
 
@@ -372,6 +372,12 @@ struct NetworkOfRangeTests {
     @Test func isNotAVirtualOneInsideARangeBehindTheRouter() throws {
         let range = try Subnet(validating: "172.21.0.0/16")
         #expect([Self.virtual, Self.wifi].network(of: range, via: "en0") == nil)
+    }
+
+    @Test(arguments: ["192.168.1.0/24", "192.168.1.128/25"])
+    func isNotTheOneAroundARangeThatIsReachedOverAnother(range: String) throws {
+        let range = try Subnet(validating: range)
+        #expect([Self.virtual, Self.wifi].network(of: range, via: "bridge100") == nil)
     }
 
     @Test func isTheOneInUseWhenThereAreTwo() {

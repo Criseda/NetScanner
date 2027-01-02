@@ -238,6 +238,22 @@ public sealed class ScanHistoryTests : IDisposable
         Assert.True(Launch().TryGet(Router, At(Home, null), out _));
     }
 
+    /// <summary>Clear history during a scan: what was done before is not kept.</summary>
+    [Fact]
+    public void A_scan_from_before_the_history_was_cleared_is_not_kept()
+    {
+        ScanHistoryService history = Launch();
+        int before = history.ClearCount;
+        history.Clear();
+        Assert.False(history.Record(Router, At(Home, Mac), "1-1024", [new PortResult(80)], before));
+        Assert.False(history.TryGet(Router, At(Home, Mac), out _));
+        Assert.False(File.Exists(FilePath));
+
+        // One that started after that is.
+        Assert.True(history.Record(Router, At(Home, Mac), "1-1024", [new PortResult(80)], history.ClearCount));
+        Assert.True(Launch().TryGet(Router, At(Home, Mac), out _));
+    }
+
     [Fact]
     public void Clearing_removes_the_file()
     {
@@ -266,6 +282,19 @@ public class NetworkSnapshotTests
         Assert.False(unknown.IsSameNetworkAs(home with { Route = other }));
         Assert.False(unknown.IsSameNetworkAs(unknown with { Route = other }));
         Assert.False(default(HostPlace).IsSameNetworkAs(default)); // no connection at all
+    }
+
+    [Fact]
+    public void A_host_is_known_to_be_on_the_network_it_was_found_on()
+    {
+        NetworkSnapshot here = NetworkSnapshot.Read();
+        var host = new HostResult("127.0.0.1", "TCP", DateTime.Now);
+        Assert.True(host.IsOn(here)); // not known where
+
+        host.FoundIn = here.PlaceOf(host.IpAddress);
+        Assert.True(host.IsOn(here));
+        host.FoundIn = new HostPlace(null, null, new Route(9, null, "192.168.1.20"));
+        Assert.False(host.IsOn(here));
     }
 
     [Theory]

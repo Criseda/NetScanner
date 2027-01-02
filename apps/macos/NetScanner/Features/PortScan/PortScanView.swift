@@ -37,9 +37,9 @@ struct PortScanView: View {
             PortScanForm(
                 hostText: $model.hostText, rangeText: $model.rangeText,
                 error: model.validatedOptions.error,
-                knownHosts: app.discovery.visibleHosts.sorted(using: HostComparator(.ip)),
-                isThisMac: app.isThisMac,
-                recentHosts: model.recentHosts.excluding(app.discovery.visibleHosts),
+                knownHosts: app.devicesHere.sorted(using: HostComparator(.ip)),
+                isThisMac: app.discovery.isThisMac,
+                recentHosts: model.recentHosts.excluding(app.devicesHere),
                 clearRecentHosts: model.clearRecentHosts,
                 submit: app.startScan)
         }

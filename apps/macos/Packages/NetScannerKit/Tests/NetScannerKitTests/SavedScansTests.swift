@@ -306,6 +306,84 @@ struct SavedScansTests {
         #expect(list.found.isEmpty)
     }
 
+    /// The phone was not seen by the last scan. The rescan finds it, and is
+    /// stopped before it is done.
+    @Test func aStoppedScanListsNoDeviceTwice() {
+        let (phoneIP, otherIP) = (IPv4(192, 168, 1, 30), IPv4(192, 168, 1, 31))
+        let (phoneMAC, otherMAC) = ("02:00:00:00:00:30", "02:00:00:00:00:31")
+        func stopped(at ip: IPv4, macAddress: String?) -> DeviceList {
+            let phone = DiscoveredHost(ip: phoneIP, source: .arp, foundAt: clock.now, macAddress: phoneMAC)
+            _ = launch().clear()
+            launch().record([nas(), phone], of: subnet, on: home)
+            launch().record([nas()], of: subnet, on: home)
+            var list = DeviceList()
+            list.show(launch().scan(of: subnet, on: home))
+            #expect(list.notSeen.map(\.ip) == [phoneIP])
+            list.startScan(of: subnet, updating: true)
+            _ = apply(.hostFound(ip, .arp), to: &list)
+            if let macAddress {
+                let detail = HostDetail(ip: ip, hostname: nil, macAddress: macAddress, vendor: nil)
+                _ = apply(.hostDetail(detail), to: &list)
+            }
+            list.endScanEarly()
+            #expect(list.hosts[ip] != nil)
+            #expect(list.savedScan != nil)
+            return list
+        }
+        // At its address, not identified yet.
+        #expect(stopped(at: phoneIP, macAddress: nil).notSeen.isEmpty)
+        // At another address.
+        #expect(stopped(at: otherIP, macAddress: phoneMAC).notSeen.isEmpty)
+        // Another device has its address, or only another one answered.
+        #expect(stopped(at: phoneIP, macAddress: otherMAC).notSeen.map(\.ip) == [phoneIP])
+        #expect(stopped(at: otherIP, macAddress: otherMAC).notSeen.map(\.ip) == [phoneIP])
+    }
+
+    /// The second scan is stopped before it finds the phone that the first
+    /// one found, whose row is still listed.
+    @Test func twoStoppedScansListNoDeviceTwice() {
+        let (before, now) = (IPv4(192, 168, 1, 30), IPv4(192, 168, 1, 31))
+        let mac = "02:00:00:00:00:30"
+        let gone = DiscoveredHost(ip: IPv4(192, 168, 1, 40), source: .arp, foundAt: clock.now)
+        let phone = DiscoveredHost(ip: before, source: .arp, foundAt: clock.now, macAddress: mac)
+        launch().record([nas(), phone, gone], of: subnet, on: home)
+        launch().record([nas()], of: subnet, on: home)
+        var list = DeviceList()
+        list.show(launch().scan(of: subnet, on: home))
+        #expect(list.notSeen.map(\.ip) == [before, gone.ip])
+
+        list.startScan(of: subnet, updating: true)
+        _ = apply(.hostFound(now, .arp), to: &list)
+        _ = apply(.hostDetail(HostDetail(ip: now, hostname: nil, macAddress: mac, vendor: nil)), to: &list)
+        list.endScanEarly()
+        #expect(list.notSeen.map(\.ip) == [gone.ip])
+
+        list.startScan(of: subnet, updating: true)
+        _ = apply(.hostFound(nas().ip, .arp), to: &list)
+        list.endScanEarly()
+        #expect(list.hosts[now]?.macAddress == mac)
+        #expect(list.notSeen.map(\.ip) == [gone.ip])
+    }
+
+    /// On another network, the Mac can get the address of a listed printer.
+    @Test func marksThisMacByItsAddressesOfThen() {
+        let (then, later) = (IPv4(192, 168, 1, 20), IPv4(192, 168, 1, 21))
+        var list = DeviceList()
+        list.startScan(of: subnet, updating: false, ownAddresses: [then])
+        _ = apply(.hostFound(then, .tcp), to: &list)
+        list.finishScan(identified: true)
+        list.show(launch().record(Array(list.hosts.values), of: subnet, on: home))
+        #expect(list.ownAddresses == [then])
+
+        list.show(launch().scan(of: subnet, on: home), ownAddresses: [then])
+        list.startScan(of: subnet, updating: true, ownAddresses: [later])
+        #expect(list.ownAddresses == [later])
+        list.discardScan()
+        #expect(list.ownAddresses == [later])
+        list.show(nil as SavedScan?)
+        #expect(list.ownAddresses.isEmpty)
+    }
+
     @Test func showsTheLastPortScanOfEveryDevice() {
         var list = listWithSavedScan()
         let record = PortRecord(
