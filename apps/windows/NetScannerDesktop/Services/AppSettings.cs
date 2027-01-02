@@ -44,16 +44,10 @@ public static class AppSettings
 
     private static JsonObject Load()
     {
-        try
+        // Unreadable settings fall back to defaults rather than blocking startup.
+        if (ReadFile() is { } loaded)
         {
-            if (File.Exists(FilePath) && JsonNode.Parse(File.ReadAllText(FilePath)) is JsonObject loaded)
-            {
-                return loaded;
-            }
-        }
-        catch
-        {
-            // Unreadable settings fall back to defaults rather than blocking startup.
+            return loaded;
         }
 
         JsonObject fresh = ImportPackagedSettings();
@@ -63,6 +57,18 @@ public static class AppSettings
         }
 
         return fresh;
+    }
+
+    private static JsonObject? ReadFile()
+    {
+        try
+        {
+            return File.Exists(FilePath) ? JsonNode.Parse(File.ReadAllText(FilePath)) as JsonObject : null;
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     /// <summary>
@@ -131,8 +137,11 @@ public static class AppSettings
     {
         lock (Sync)
         {
-            Values[key] = node;
-            Save(Values);
+            // The app can be open twice. What the other window has changed
+            // since must not go back to what it was when this one opened.
+            values = ReadFile() ?? Values;
+            values[key] = node;
+            Save(values);
         }
     }
 
@@ -212,5 +221,6 @@ public static class AppSettings
     public const string MigratedAutoTimeout = "defaults.migratedAutoTimeout";
 
     public const string AppTheme = "app.theme"; // 0=default, 1=light, 2=dark
+    public const string WindowPlacement = "app.windowPlacement";
     public const string SeenTeachingTip = "app.seenTeachingTip";
 }

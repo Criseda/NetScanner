@@ -4,7 +4,10 @@ using System.Linq;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using NetScannerDesktop.Models;
+using NetScannerDesktop.Services;
 using NetScannerDesktop.Views;
+using Windows.Graphics;
 
 namespace NetScannerDesktop;
 
@@ -44,10 +47,8 @@ public sealed partial class MainWindow : Window
             AppWindow.SetIcon(icon);
         }
 
-        double scale = GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)) / 96.0;
-        AppWindow.Resize(new Windows.Graphics.SizeInt32(
-            (int)(DefaultWindowWidth * scale), (int)(DefaultWindowHeight * scale)));
-        ApplyMinimumSize(scale);
+        nint hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
+        RestorePlacement(hwnd);
 
         // Moving to a monitor with another scale changes the physical
         // size of our logical minimum.
@@ -63,7 +64,11 @@ public sealed partial class MainWindow : Window
         };
         AppTitleBar.Loaded += (_, _) => QueueCaptionButtons();
         Activated += (_, _) => QueueCaptionButtons();
-        Closed += (_, _) => isClosed = true;
+        Closed += (_, _) =>
+        {
+            isClosed = true;
+            SavePlacement(hwnd);
+        };
         ApplySavedTheme();
 
         NavigateTo("Discovery");
@@ -71,6 +76,85 @@ public sealed partial class MainWindow : Window
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern uint GetDpiForWindow(nint hwnd);
+
+    /// <summary>
+    /// Opens the window as it was closed, or at the default size where
+    /// Windows puts it. If its monitor is gone, it goes to the nearest one.
+    /// </summary>
+    private void RestorePlacement(nint hwnd)
+    {
+        if (WindowPlacement.Parse(AppSettings.GetString(AppSettings.WindowPlacement)) is not { } saved)
+        {
+            double defaultScale = GetDpiForWindow(hwnd) / 96.0;
+            AppWindow.Resize(new SizeInt32(
+                (int)(DefaultWindowWidth * defaultScale), (int)(DefaultWindowHeight * defaultScale)));
+            ApplyMinimumSize(defaultScale);
+            return;
+        }
+
+        DisplayArea display = DisplayArea.GetFromRect(
+            new RectInt32(saved.X, saved.Y, saved.Width, saved.Height), DisplayAreaFallback.Nearest);
+        RectInt32 work = display.WorkArea;
+        int dpi = GetDpiForMonitor(Microsoft.UI.Win32Interop.GetMonitorFromDisplayId(display.DisplayId), 0, out uint dpiX, out _) == 0
+            ? (int)dpiX : (int)GetDpiForWindow(hwnd);
+        ApplyMinimumSize(dpi / 96.0);
+        ScreenArea area = saved.FitTo(new ScreenArea(work.X, work.Y, work.Width, work.Height), dpi);
+
+        // Twice: a window that crosses to a monitor with another scaling is
+        // resized for it, on top of the size asked for.
+        AppWindow.MoveAndResize(new RectInt32(area.X, area.Y, area.Width, area.Height));
+        AppWindow.MoveAndResize(new RectInt32(area.X, area.Y, area.Width, area.Height));
+
+        if (saved.IsMaximized && AppWindow.Presenter is OverlappedPresenter presenter)
+        {
+            presenter.Maximize();
+        }
+    }
+
+    /// <summary>
+    /// A maximised or minimised window also has the place it goes back to,
+    /// which is the one to keep.
+    /// </summary>
+    private static void SavePlacement(nint hwnd)
+    {
+        var placement = new WINDOWPLACEMENT { Length = System.Runtime.InteropServices.Marshal.SizeOf<WINDOWPLACEMENT>() };
+        if (!GetWindowPlacement(hwnd, ref placement))
+        {
+            return;
+        }
+
+        // Windows gives that place from the corner of the work area, which
+        // a taskbar at the top or left moves.
+        RECT normal = placement.Normal;
+        DisplayArea display = DisplayArea.GetFromRect(
+            new RectInt32(normal.Left, normal.Top, normal.Right - normal.Left, normal.Bottom - normal.Top),
+            DisplayAreaFallback.Nearest);
+        var saved = new WindowPlacement(
+            normal.Left + display.WorkArea.X - display.OuterBounds.X,
+            normal.Top + display.WorkArea.Y - display.OuterBounds.Y,
+            normal.Right - normal.Left,
+            normal.Bottom - normal.Top,
+            (int)GetDpiForWindow(hwnd),
+            placement.ShowCommand == ShowMaximized ||
+                (placement.ShowCommand == ShowMinimized && (placement.Flags & RestoreToMaximized) != 0));
+        AppSettings.SetString(AppSettings.WindowPlacement, saved.ToString());
+    }
+
+    private const int ShowMinimized = 2;
+    private const int ShowMaximized = 3;
+    private const int RestoreToMaximized = 2;
+
+    private struct WINDOWPLACEMENT
+    {
+        public int Length, Flags, ShowCommand, MinX, MinY, MaxX, MaxY;
+        public RECT Normal;
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool GetWindowPlacement(nint hwnd, ref WINDOWPLACEMENT placement);
+
+    [System.Runtime.InteropServices.DllImport("shcore.dll")]
+    private static extern int GetDpiForMonitor(nint monitor, int type, out uint dpiX, out uint dpiY);
 
     /// <summary>Presenter minimums are physical pixels; ours are logical.</summary>
     private void ApplyMinimumSize(double scale)

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- The window opens where it was closed, at the same size and maximised if
+  it was. If that monitor is gone, it opens on the nearest one.
+- With the app open twice, a setting changed in one window is no longer
+  undone by the other.
+- The message in an empty list is in the middle of a small window, and no
+  longer cut off.
 - Settings has a button that opens the page with the releases of this app.
   The app still contacts nothing by itself. The Microsoft Store version
   does not have the button, since the Store updates it.

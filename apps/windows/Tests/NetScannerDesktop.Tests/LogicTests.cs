@@ -541,6 +541,44 @@ public class DeviceKindTests
     }
 }
 
+public class WindowPlacementTests
+{
+    private static readonly ScreenArea Monitor = new(0, 0, 2560, 1380);
+
+    [Theory]
+    [InlineData(120, 80, 1280, 800, 120, 80, 1280, 800)] // as it was
+    [InlineData(-8, 0, 1280, 1388, -8, 0, 1280, 1388)] // at the edge, with its borders outside
+    [InlineData(3000, 200, 1280, 800, 1288, 200, 1280, 800)] // its monitor at the right is gone
+    [InlineData(-2000, -900, 1280, 800, -8, 0, 1280, 800)] // or the one at the left
+    [InlineData(100, 1300, 1280, 800, 100, 588, 1280, 800)] // the title bar was almost out of reach
+    [InlineData(0, 0, 5000, 3000, -8, 0, 2576, 1388)] // from a larger monitor
+    public void Opens_where_it_was_and_fully_on_the_monitor(
+        int x, int y, int width, int height, int atX, int atY, int atWidth, int atHeight) =>
+        Assert.Equal(new ScreenArea(atX, atY, atWidth, atHeight), new WindowPlacement(x, y, width, height, 96, false).FitTo(Monitor, 96));
+
+    [Fact]
+    public void Holds_as_much_after_the_scaling_changes() =>
+        Assert.Equal(new ScreenArea(100, 80, 1920, 1200), new WindowPlacement(100, 80, 1280, 800, 96, false).FitTo(Monitor, 144));
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Is_read_back_as_saved(bool isMaximized)
+    {
+        var placement = new WindowPlacement(-1200, 80, 1280, 800, 120, isMaximized);
+        Assert.Equal(placement, WindowPlacement.Parse(placement.ToString()));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("1,2,3,4,0,normal")]
+    [InlineData("1,2,x,4,96,normal")]
+    [InlineData("1,2,0,4,96,normal")]
+    [InlineData("1,2,2000000000,4,96,normal")]
+    public void Unusable_settings_count_as_none(string? text) => Assert.Null(WindowPlacement.Parse(text));
+}
+
 public class WebPageTests
 {
     [Fact]
