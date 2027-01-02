@@ -54,8 +54,19 @@ public struct OpenPort: Identifiable, Hashable, Sendable {
         return names.contains { $0.contains("https") } ? "https" : "http"
     }
 
-    public func webURL(host: IPv4) -> URL? {
-        URL(string: "\(webScheme)://\(host):\(port)")
+    /// The scheme that the menu of a port offers as well. The engine gives
+    /// the usual one, but most of these services can be set up with the
+    /// other, such as Webmin without TLS behind a proxy. Nil on 80 and 443,
+    /// which stand for HTTP and HTTPS themselves.
+    public var otherWebScheme: WebScheme? {
+        guard isWeb, port != 80, port != 443 else { return nil }
+        return webScheme == "https" ? .http : .https
+    }
+
+    /// The address of the web page, with the usual scheme unless another is
+    /// given.
+    public func webURL(host: IPv4, scheme: WebScheme? = nil) -> URL? {
+        URL(string: "\(scheme?.rawValue ?? webScheme)://\(host):\(port)")
     }
 
     /// "22 SSH", for one-line summaries.

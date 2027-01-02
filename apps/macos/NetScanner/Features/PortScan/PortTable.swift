@@ -65,6 +65,13 @@ struct PortTable: View {
             let webPorts = ports.filter(\.isWeb)
             if !webPorts.isEmpty {
                 Button("Open in Browser", systemImage: "safari") { openInBrowser(webPorts) }
+                if ports.count == 1, let other = webPorts[0].otherWebScheme,
+                    let url = webPorts[0].webURL(host: host, scheme: other)
+                {
+                    Button("Open in Browser (\(other.rawValue.uppercased()))", systemImage: "safari") {
+                        SystemActions.open(url)
+                    }
+                }
                 Divider()
             }
             Button(ports.count == 1 ? "Copy Address" : "Copy \(ports.count) Addresses") {

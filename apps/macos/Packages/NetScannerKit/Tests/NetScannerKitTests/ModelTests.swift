@@ -48,6 +48,16 @@ struct OpenPortTests {
         #expect(OpenPort(port: 10000, service: "Webmin / NDMP", category: .web, web: .https).webScheme == "https")
     }
 
+    @Test func offersTheOtherSchemeWhereTheUsualOneMayBeWrong() {
+        let webmin = OpenPort(port: 10000, category: .web, web: .https)
+        #expect(webmin.otherWebScheme == .http)
+        #expect(webmin.webURL(host: IPv4(10, 0, 0, 1), scheme: .http)?.absoluteString == "http://10.0.0.1:10000")
+        #expect(OpenPort(port: 8123, category: .home, web: .http).otherWebScheme == .https)
+        #expect(OpenPort(port: 80, category: .web, web: .http).otherWebScheme == nil)
+        #expect(OpenPort(port: 443, category: .web, web: .https).otherWebScheme == nil)
+        #expect(OpenPort(port: 22, category: .remote).otherWebScheme == nil)
+    }
+
     @Test func knowsWhichPortsHaveAWebPage() {
         #expect(OpenPort(port: 8123, service: "Home Assistant", category: .home, web: .http).isWeb)
         #expect(OpenPort(port: 8080, category: .web).isWeb)

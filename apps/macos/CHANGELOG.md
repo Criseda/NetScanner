@@ -5,7 +5,9 @@
 - "Open in Browser" and double-click also work for services with a web page
   that are not filed under Web: Node-RED, Jellyfin, Deluge, Home Assistant,
   NATS monitoring, Envoy, RabbitMQ and Plex. Webmin (port 10000) and IIS
-  remote admin (8172) open with HTTPS. Which ports have a web page, and
+  remote admin (8172) open with HTTPS. For a service that is set up
+  differently, the menu of a port also offers the other of HTTP and HTTPS,
+  except on 80 and 443. Which ports have a web page, and
   whether it is HTTPS, now comes from the engine.
 
 ## 2.0.0

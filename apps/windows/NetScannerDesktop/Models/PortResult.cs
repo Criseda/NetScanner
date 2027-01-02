@@ -76,10 +76,17 @@ public sealed record PortResult(
     public bool IsWebPort => Web is "http" or "https" || Category == "web";
 
     /// <summary>
-    /// HTTP is what the port usually uses, but many of these services can be
-    /// set up with HTTPS. So the menu offers that too, except on 80.
+    /// The scheme that the menu of a port offers as well. The engine gives the
+    /// usual one, but most of these services can be set up with the other, such
+    /// as Webmin without TLS behind a proxy. Null on 80 and 443, which stand
+    /// for HTTP and HTTPS themselves.
     /// </summary>
-    public bool MayUseHttps => IsWebPort && WebScheme == "http" && Port != 80;
+    public string? OtherWebScheme =>
+        !IsWebPort || Port is 80 or 443 ? null : WebScheme == "https" ? "http" : "https";
+
+    public bool MayUseHttp => OtherWebScheme == "http";
+
+    public bool MayUseHttps => OtherWebScheme == "https";
 
     /// <summary>The Open button for a screen reader, which reads it without its row.</summary>
     public string OpenLabel => $"Open port {Port} in the browser";
