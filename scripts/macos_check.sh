@@ -79,7 +79,8 @@ pass "ns -p finds a listening port"
   fail "ns -s --ping did not find 127.0.0.1"
 pass "ns -s --ping finds 127.0.0.1"
 
-# 5. The ARP table: ns must read the gateway's MAC, as arp(8) shows it.
+# 5. The routing table: ns must call the gateway the router. And the ARP
+#    table: ns must read the gateway's MAC, as arp(8) shows it.
 #    macOS keeps no reachability state, so ns lists an entry only once
 #    it answers (a ping, here): a gateway that answers no ping gives
 #    nothing to check, nor one missing from arp(8), and the check is
@@ -93,6 +94,15 @@ if ! ping -c 1 -t 2 "$gateway" >/dev/null 2>&1; then
   echo "skipped: the gateway $gateway answers no ping, so ns rightly does not list it"
   exit 0
 fi
+# Pinged as above, so ns finds what this script just did, with or without
+# an ARP entry. Should it answer no more, there is nothing to check.
+"$NS" -s "$gateway/32" --ping --resolve --json >"$WORK/scan" 2>&1 || true
+detail=$(grep "\"type\":\"host_detail\",\"ip\":\"$gateway\"" "$WORK/scan" || true)
+case "$detail" in
+  *'"kind":"router"'*) pass "reads the default route (gateway $gateway is the router)" ;;
+  "") echo "skipped: ns got no ping answer from the gateway $gateway" ;;
+  *) fail "ns did not recognise the gateway as the router: $detail" ;;
+esac
 # arp(8) drops leading zeros ("a:b:..."); ns prints two digits each.
 expected=$(arp -n "$gateway" | awk '{ print $4 }' | tr 'A-F' 'a-f' |
   awk -F: 'NF == 6 { for (i = 1; i <= 6; i++) printf "%s%s%s", (i > 1 ? ":" : ""), (length($i) == 1 ? "0" : ""), $i }')

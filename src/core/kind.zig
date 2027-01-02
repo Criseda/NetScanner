@@ -1,7 +1,8 @@
 //! What kind of device a host is (`host_detail.kind`), worked out from
 //! what the scan hears: the services it announces, the model it gives
 //! for them, its name and its manufacturer. Only the model is asked for
-//! (multicast.model_queries), and nothing is waited for.
+//! (multicast.model_queries), and nothing is waited for. The router this
+//! computer uses is known without any of it (see default_route.zig).
 //!
 //! No answer is better than a wrong one, so a sign that fits several
 //! kinds is left out, however common it is. Everything here comes from

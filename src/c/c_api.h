@@ -11,4 +11,5 @@
 #include "multicast.h"
 #include "neighbors.h"
 #include "resolver.h"
+#include "routes.h"
 #include "tcp_probe.h"

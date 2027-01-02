@@ -22,6 +22,7 @@ const kind = @import("kind.zig");
 const events = @import("events.zig");
 const connects = @import("connects.zig");
 const neighbor_table = @import("neighbor_table.zig");
+const default_route = @import("default_route.zig");
 
 /// Cap for one discovery connect attempt, in milliseconds. Bounds
 /// discovery probes, so filtered hosts cost little.
@@ -858,7 +859,22 @@ fn collectDetails(d: Discovery, options: NetworkScanOptions, oui_db: *oui.OuiDat
     for (details) |*detail| {
         detail.kind = kind.of(d.findings.announced.get(detail.ip) orelse .{}, detail.hostname, detail.vendor);
     }
+    // Only `--resolve`, which asks for both, reports the kind.
+    if (options.resolve_hostname and options.resolve_vendor) {
+        var buf: [default_route.max_routers][4]u8 = undefined;
+        markRouters(details, default_route.routers(&buf));
+    }
     return details;
+}
+
+/// Say that the hosts at the addresses in `routers` are routers,
+/// whatever else they look like: a router with a disk is still the
+/// router. An address no host was found at is passed over, since a route
+/// to it proves nothing.
+pub fn markRouters(details: []HostDetail, routers: []const [4]u8) void {
+    for (details) |*detail| {
+        if (containsIp(routers, detail.ip)) detail.kind = .router;
+    }
 }
 
 /// Look up every host's name, 16 at a time, as the `identify` phase. A

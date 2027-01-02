@@ -190,13 +190,20 @@ always last:
 - `host_detail.kind`, with `--resolve` only, is what kind of device the
   host is: `router`, `computer`, `phone`, `tablet`, `tv`, `speaker`,
   `console`, `camera`, `nas`, `printer` or `home` (smart home), and
-  `null` when `ns` cannot tell, which is common. It comes from the
-  host's SSDP reply, then its name, then the model it gives for Google
-  Cast or AirPlay, then the mDNS services it lists, then its
-  manufacturer. A speaker with a screen, such as a Nest Hub, is a
-  `speaker`. It costs two multicast queries, or on a routed range
-  one to three queries per host, and no waiting. More kinds may be
-  added. Frontends should pick their own words and icons.
+  `null` when `ns` cannot tell, which is common. A host that a default
+  route of this computer leads to is a `router`, whatever else it says
+  about itself. The best default route of each network connection
+  counts, so a VPN that takes over the default route does not hide the
+  network's own router. On a computer in two networks with the same
+  addresses, only the router of the network the scan reaches counts.
+  `ns` reads the routing table without special rights; when it cannot,
+  and for every other host, the kind comes from the host's SSDP reply,
+  then its name, then the model it gives for Google Cast or AirPlay,
+  then the mDNS services it lists, then its manufacturer. A speaker with
+  a screen, such as a Nest Hub, is a `speaker`. It costs two multicast
+  queries, or on a routed range one to three queries per host, and no
+  waiting. More kinds may be added. Frontends should pick their own
+  words and icons.
 - Port scans stream one `port` event per open port, in the order they
   are found (the ports most often open are tried first), and end with
   `{"type":"summary","open_ports":[22,3389,8123],"elapsed_ms":512}`, sorted:
