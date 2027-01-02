@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Net.NetworkInformation;
 using NetScannerDesktop.Models;
 using NetScannerDesktop.Services;
 using Xunit;
@@ -321,7 +322,7 @@ public class NetworkSnapshotTests
     {
         // Passes without checking anything where no router's MAC address is known.
         NetworkSnapshot networks = NetworkSnapshot.Read();
-        foreach (Attachment a in LocalNetwork.Attachments().Where(a => a.Router is not null))
+        foreach (Attachment a in LocalNetwork.Attachments(NetworkInterface.GetAllNetworkInterfaces()).Where(a => a.Router is not null))
         {
             if (networks.PlaceOf(a.Router!) is { Network: { } name } router)
             {

@@ -79,7 +79,7 @@ public sealed partial class DiscoveryPage : Page, IResponsivePage
     {
         base.OnNavigatedTo(e);
         await ViewModel.LoadAsync();
-        ViewModel.RefreshHistoryForHosts();
+        await ViewModel.RefreshHistoryForHostsAsync();
         UpdateBadge();
     }
 

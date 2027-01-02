@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
+using System.Net.NetworkInformation;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -323,7 +324,6 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
         AppSettings.PushRecent(AppSettings.PortRecent, target);
 
         int clearCount = ScanHistoryService.Shared.ClearCount;
-        using var place = new PlaceWatch(target);
         var portProgress = Callbacks.Create<PortResult>(port =>
         {
             AddPort(port);
@@ -337,16 +337,18 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
                 : $"Scanning {target} • {ProgressStatusPart(withRemaining: true)} • {FormatElapsed(elapsed)} • {PortCountTitle}…",
             async (token, stopwatch) =>
             {
+                using PlaceWatch place = await PlaceWatch.StartAsync(target);
                 PortScanResult result = await Scanner.ScanPortsAsync(
                     target, start, end, portProgress, Callbacks.Create<string>(AppendLogLine), token, timeout,
                     Callbacks.Create<ScanProgress>(ReportScanProgress));
 
                 string total = FormatElapsed(stopwatch.Elapsed);
+                HostPlace? stayed = await place.StayedAsync();
                 StatusText = result.OpenPorts.Count == 0
                     ? $"No open ports on {target} ({range}, {total})."
                     : $"{PortCountTitle} on {target} ({range}, {total}).";
 
-                if (place.Stayed() is { } at)
+                if (stayed is { } at)
                 {
                     ScanHistoryService.Shared.Record(target, at, range, OpenPorts, clearCount);
                 }
@@ -437,7 +439,9 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
     /// or resetting to an empty ready state if this IP has not been scanned yet.
     /// A running scan is left alone: looking at a result must not end it.
     /// </summary>
-    public void LoadTargetIp(string ip, string? macAddress = null)
+    public void LoadTargetIp(string ip, string? macAddress = null) => LoadTargetIp(ip, macAddress, isSecondLook: false);
+
+    private void LoadTargetIp(string ip, string? macAddress, bool isSecondLook)
     {
         if (string.IsNullOrWhiteSpace(ip))
         {
@@ -466,7 +470,7 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
         IpAddress = cleanIp;
         ClearPorts();
 
-        HostPlace place = NetworkSnapshot.Read().PlaceOf(cleanIp);
+        HostPlace place = NetworkSnapshot.Latest.PlaceOf(cleanIp);
         place = place with { Mac = macAddress ?? place.Mac };
         if (ScanHistoryService.Shared.TryGet(cleanIp, place, out var history))
         {
@@ -489,9 +493,37 @@ public sealed partial class PortScanViewModel : ScanViewModelBase
             FillRange(RangeFromSettings);
             resultTarget = null;
             StatusText = $"Ready to scan {cleanIp}. Press Scan or F5.";
+            if (!isSecondLook)
+            {
+                _ = LookAgainAsync(cleanIp, macAddress);
+            }
         }
 
         NotifyEmptyStateChanged();
+    }
+
+    /// <summary>
+    /// Shows a saved result that was not found because this computer has just
+    /// joined the network of the host: what is known of the networks follows
+    /// after a moment. Not if the form was used since.
+    /// </summary>
+    private async Task LookAgainAsync(string ip, string? macAddress)
+    {
+        HostPlace before = NetworkSnapshot.Latest.PlaceOf(ip);
+        try
+        {
+            await NetworkSnapshot.ReadAsync();
+        }
+        catch (NetworkInformationException)
+        {
+            return; // The adapters are changing right now.
+        }
+
+        if (NetworkSnapshot.Latest.PlaceOf(ip).Network != before.Network &&
+            !IsScanning && resultTarget is null && IpAddress == ip && PortRange == filledRange)
+        {
+            LoadTargetIp(ip, macAddress, isSecondLook: true);
+        }
     }
 
     /// <summary>

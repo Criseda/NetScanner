@@ -49,9 +49,15 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         }
 
         PortScan.IsResultListed = () => AllHosts.Any(h => PortScan.IsFor(h) && h.HasScannedPorts);
-        PortScan.CanReach = host =>
+        PortScan.CanReach = async host =>
         {
-            networks = NetworkSnapshot.Read();
+            // Which network it is, is looked up each time. Only the adapters can be others by now.
+            networks = NetworkSnapshot.Latest;
+            if (!host.IsOn(networks))
+            {
+                await ReadNetworksAsync();
+            }
+
             bool isHere = host.IsOn(networks);
             if (!isHere)
             {
@@ -74,7 +80,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
             List<HostResult> hosts = AllHosts.Where(h => h.IpAddress == ip).ToList();
             if (hosts.Count > 0)
             {
-                networks = NetworkSnapshot.Read();
+                networks = NetworkSnapshot.Latest; // Read at the end of that scan.
                 hosts.ForEach(ShowSavedPorts);
                 if (SortColumn == "ports")
                 {
@@ -574,7 +580,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         DispatcherQueueTimer settled = queue.CreateTimer();
         settled.Interval = TimeSpan.FromSeconds(1);
         settled.IsRepeating = false;
-        settled.Tick += (_, _) => RefreshLocalSubnets();
+        settled.Tick += async (_, _) => await RefreshLocalSubnetsAsync();
 
         // Raised on another thread. Start() on a running timer starts it over.
         // The lambda is needed: WinRT cannot take a method of its own object as
@@ -582,11 +588,11 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         NetworkChange.NetworkAddressChanged += (_, _) => queue.TryEnqueue(() => settled.Start());
     }
 
-    private void RefreshLocalSubnets()
+    private async Task RefreshLocalSubnetsAsync()
     {
-        RefreshHistoryForHosts(); // Results of the network left behind.
+        await RefreshHistoryForHostsAsync(); // Results of the network left behind.
 
-        List<LocalSubnet> current = LocalNetwork.GetLocalSubnets();
+        List<LocalSubnet> current = networks.LocalSubnets();
         if (!current.SequenceEqual(localSubnets))
         {
             localSubnets = current;
@@ -625,7 +631,6 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
 
         // A subnet that the user is typing is not asking for its results.
         string? subnet = Subnet == offeredSubnet ? Subnet : shownScan?.Subnet ?? scanAtLaunch?.Subnet;
-        networks = NetworkSnapshot.Read();
         string? network = NetworkOf(subnet);
 
         // The user has not asked for the scan at launch, so its results also
@@ -720,17 +725,18 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
     /// </summary>
     private async Task RescanAtLaunchAsync()
     {
-        if (IsShowingSaved && CanScan && Subnet == offeredSubnet &&
-            AppSettings.GetBool(AppSettings.DiscoveryRescanAtLaunch, true) &&
-            LocalNetwork.MayRescan(Subnet, localSubnets))
+        if (!IsShowingSaved || !AppSettings.GetBool(AppSettings.DiscoveryRescanAtLaunch, true))
         {
-            // The computer can have moved since the list was shown.
-            networks = NetworkSnapshot.Read();
-            if (NetworkOf(Subnet) == shownScan?.Network)
-            {
-                scanAtLaunch = shownScan;
-                await ScanAsync(Subnet.Trim());
-            }
+            return;
+        }
+
+        // The computer can have moved since the list was shown.
+        await ReadNetworksAsync();
+        if (IsShowingSaved && CanScan && Subnet == offeredSubnet &&
+            LocalNetwork.MayRescan(Subnet, localSubnets) && NetworkOf(Subnet) == shownScan?.Network)
+        {
+            scanAtLaunch = shownScan;
+            await ScanAsync(Subnet.Trim());
         }
     }
 
@@ -770,7 +776,8 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
 
         loaded = true;
         IsFirstRunTipOpen = !AppSettings.GetBool(AppSettings.SeenTeachingTip);
-        localSubnets = LocalNetwork.GetLocalSubnets();
+        networks = NetworkSnapshot.Read(); // The window only opens after this, with the saved devices in it.
+        localSubnets = networks.LocalSubnets();
         FollowNetworkChanges();
         UpdateSuggestions(string.Empty);
 
@@ -791,11 +798,26 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
     private NetworkSnapshot networks = NetworkSnapshot.Empty;
 
     /// <summary>
+    /// Looks at the networks again, without the window waiting for it. Other
+    /// things can happen meanwhile, so check after it what has to be true.
+    /// </summary>
+    private async Task ReadNetworksAsync()
+    {
+        await NetworkSnapshot.ReadAsync();
+        networks = NetworkSnapshot.Latest;
+    }
+
+    /// <summary>
     /// Updates all discovered hosts with any port scan history recorded for them.
     /// </summary>
-    public void RefreshHistoryForHosts()
+    public async Task RefreshHistoryForHostsAsync()
     {
-        networks = NetworkSnapshot.Read();
+        await ReadNetworksAsync();
+        ShowSavedPortsOfAll();
+    }
+
+    private void ShowSavedPortsOfAll()
+    {
         foreach (HostResult host in AllHosts)
         {
             ShowSavedPorts(host);
@@ -843,7 +865,6 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
             return;
         }
 
-        networks = NetworkSnapshot.Read();
         offeredSubnet = null;
         scanAtLaunch = null;
         AppSettings.SetString(AppSettings.DiscoverySubnet, target);
@@ -862,19 +883,11 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         mayRecord = true;
         foundIps.Clear();
         var options = new SubnetScanOptions(UsePingFallback, IdentifyDevices);
-        string? network = NetworkOf(target);
+        string? network = null;
         using var route = new RouteWatch(NetworkValidation.FirstHost(target)!);
 
         // What was found while the computer changed networks can be from either.
-        bool HasMoved()
-        {
-            networks = NetworkSnapshot.Read();
-            return route.HasChanged || (network is not null && network != NetworkOf(target));
-        }
-
-        // A saved list of the same range stays until the new one is complete.
-        bool updatesSaved = IsShowingSaved && network == shownScan?.Network &&
-            NetworkValidation.NormalizeCidr(target) == shownScan?.Subnet;
+        bool HasMoved() => route.HasChanged || (network is not null && network != NetworkOf(target));
 
         // Created here on the UI thread: callbacks arrive on the UI thread.
         var hostProgress = Callbacks.Create<HostResult>(host =>
@@ -903,7 +916,11 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         lastScan = await RunScanAsync(
             () =>
             {
-                if (!updatesSaved)
+                network = NetworkOf(target);
+
+                // A saved list of the same range stays until the new one is complete.
+                if (!IsShowingSaved || network != shownScan?.Network ||
+                    NetworkValidation.NormalizeCidr(target) != shownScan?.Subnet)
                 {
                     HideSavedScan();
                     listedScan = new ListedScan(target, networks.PlaceOf(NetworkValidation.FirstHost(target)!));
@@ -919,7 +936,9 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
                     target, options, hostProgress, detailProgress, Callbacks.Create<string>(AppendLogLine), token,
                     Callbacks.Create<ScanProgress>(ReportScanProgress));
 
+                string total = FormatElapsed(stopwatch.Elapsed); // Without the time to save it.
                 isComplete = result.Summary is not null; // Not if the engine stopped halfway.
+                await ReadNetworksAsync();
                 if (IsShowingSaved && (!isComplete || HasMoved()))
                 {
                     savedNote = isComplete
@@ -934,10 +953,8 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
                     KeepOnlyFound();
                 }
 
-                string total = FormatElapsed(stopwatch.Elapsed); // Without the time to save it.
-
                 // The sweep may have been the first to reach the router.
-                RefreshHistoryForHosts();
+                ShowSavedPortsOfAll();
 
                 RecordedScan recorded = isComplete && mayRecord && !HasMoved()
                     ? SavedScans.Shared.Record(NetworkOf(target), target, Hosts, options.UsePing, options.Resolve)
@@ -961,7 +978,9 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
                 return CurrentProgress is { } at
                     ? $"Stopped after {FormatElapsed(elapsed)}, {PhaseName(at.Phase)} at {at.Text} — {FoundCountText} found."
                     : $"Stopped after {FormatElapsed(elapsed)} — {FoundCountText} found.";
-            });
+            },
+            starting: ReadNetworksAsync,
+            ending: ReadNetworksAsync);
 
         if (IsShowingSaved)
         {
@@ -995,7 +1014,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
 
         if (!isComplete)
         {
-            RefreshHistoryForHosts();
+            ShowSavedPortsOfAll();
         }
 
         // Names arrive after the sweep; filter and "Sort by name" need them.

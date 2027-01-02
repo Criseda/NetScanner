@@ -57,7 +57,7 @@ public sealed partial class DevicePortScanViewModel : ScanViewModelBase
     /// Set by the page: whether this computer is still on the network of the
     /// device. If not, another device can have its address. Says so to the user.
     /// </summary>
-    public Func<HostResult, bool>? CanReach { get; set; }
+    public Func<HostResult, Task<bool>>? CanReach { get; set; }
 
     /// <summary>The open ports found so far.</summary>
     public ObservableCollection<PortResult> Ports => portView.View;
@@ -102,7 +102,7 @@ public sealed partial class DevicePortScanViewModel : ScanViewModelBase
     public async Task ScanAsync(HostResult host)
     {
         int request = ++latestRequest;
-        if (IsScanningFor(host) || CanReach?.Invoke(host) == false)
+        if (IsScanningFor(host) || !await CanReachAsync(host) || request != latestRequest)
         {
             return;
         }
@@ -130,12 +130,14 @@ public sealed partial class DevicePortScanViewModel : ScanViewModelBase
         }
 
         // The question and the end of the other scan take time.
-        if (request == latestRequest && CanReach?.Invoke(host) != false)
+        if (request == latestRequest && await CanReachAsync(host) && request == latestRequest)
         {
             running = RunAsync(host, start, end, timeout);
             await running;
         }
     }
+
+    private async Task<bool> CanReachAsync(HostResult host) => CanReach is null || await CanReach(host);
 
     private async Task RunAsync(HostResult host, int start, int end, int? timeout)
     {
@@ -147,7 +149,6 @@ public sealed partial class DevicePortScanViewModel : ScanViewModelBase
         bool isKept = false;
 
         int clearCount = ScanHistoryService.Shared.ClearCount;
-        using var place = new PlaceWatch(ip);
         var portProgress = Callbacks.Create<PortResult>(port =>
         {
             portView.Add(port);
@@ -159,12 +160,15 @@ public sealed partial class DevicePortScanViewModel : ScanViewModelBase
             _ => CurrentProgress is null ? $"Scanning {range}…" : $"{ProgressStatusPart(withRemaining: true)} • {FoundText}",
             async (token, stopwatch) =>
             {
+                using PlaceWatch place = await PlaceWatch.StartAsync(ip);
                 await Scanner.ScanPortsAsync(
                     ip, start, end, portProgress, Callbacks.Create<string>(AppendLogLine), token, timeout,
                     Callbacks.Create<ScanProgress>(ReportScanProgress));
 
-                StatusText = $"{FoundText} on {ip} ({range}, {FormatElapsed(stopwatch.Elapsed)}).";
-                if (place.Stayed() is { } at)
+                string total = FormatElapsed(stopwatch.Elapsed);
+                HostPlace? stayed = await place.StayedAsync();
+                StatusText = $"{FoundText} on {ip} ({range}, {total}).";
+                if (stayed is { } at)
                 {
                     isKept = ScanHistoryService.Shared.Record(ip, at, range, portView.Source, clearCount);
                 }
