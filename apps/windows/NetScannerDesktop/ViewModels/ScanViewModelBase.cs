@@ -199,7 +199,7 @@ public abstract partial class ScanViewModelBase : ObservableObject
                 if (starting is not null)
                 {
                     RefreshProgress();
-                    await starting();
+                    await starting().WaitAsync(cts.Token);
                 }
             }
             finally
