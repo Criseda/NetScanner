@@ -51,7 +51,13 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         PortScan.IsResultListed = () => AllHosts.Any(h => PortScan.IsFor(h) && h.HasScannedPorts);
         PortScan.CanReach = async host =>
         {
-            await ReadNetworksAsync();
+            // Which network it is, is looked up each time. Only the adapters can be others by now.
+            networks = NetworkSnapshot.Latest;
+            if (!host.IsOn(networks))
+            {
+                await ReadNetworksAsync();
+            }
+
             bool isHere = host.IsOn(networks);
             if (!isHere)
             {
@@ -791,21 +797,14 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
     /// <summary>The networks as last looked at, to match saved port results to hosts.</summary>
     private NetworkSnapshot networks = NetworkSnapshot.Empty;
 
-    private int startedReads, latestRead;
-
     /// <summary>
     /// Looks at the networks again, without the window waiting for it. Other
     /// things can happen meanwhile, so check after it what has to be true.
     /// </summary>
     private async Task ReadNetworksAsync()
     {
-        int read = ++startedReads;
-        NetworkSnapshot now = await NetworkSnapshot.ReadAsync();
-        if (read > latestRead) // Or one that started later was faster.
-        {
-            latestRead = read;
-            networks = now;
-        }
+        await NetworkSnapshot.ReadAsync();
+        networks = NetworkSnapshot.Latest;
     }
 
     /// <summary>
@@ -866,12 +865,6 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
             return;
         }
 
-        await ReadNetworksAsync();
-        if (!CanScan)
-        {
-            return; // The scan at launch was first.
-        }
-
         offeredSubnet = null;
         scanAtLaunch = null;
         AppSettings.SetString(AppSettings.DiscoverySubnet, target);
@@ -890,15 +883,11 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         mayRecord = true;
         foundIps.Clear();
         var options = new SubnetScanOptions(UsePingFallback, IdentifyDevices);
-        string? network = NetworkOf(target);
+        string? network = null;
         using var route = new RouteWatch(NetworkValidation.FirstHost(target)!);
 
         // What was found while the computer changed networks can be from either.
         bool HasMoved() => route.HasChanged || (network is not null && network != NetworkOf(target));
-
-        // A saved list of the same range stays until the new one is complete.
-        bool updatesSaved = IsShowingSaved && network == shownScan?.Network &&
-            NetworkValidation.NormalizeCidr(target) == shownScan?.Subnet;
 
         // Created here on the UI thread: callbacks arrive on the UI thread.
         var hostProgress = Callbacks.Create<HostResult>(host =>
@@ -927,7 +916,11 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
         lastScan = await RunScanAsync(
             () =>
             {
-                if (!updatesSaved)
+                network = NetworkOf(target);
+
+                // A saved list of the same range stays until the new one is complete.
+                if (!IsShowingSaved || network != shownScan?.Network ||
+                    NetworkValidation.NormalizeCidr(target) != shownScan?.Subnet)
                 {
                     HideSavedScan();
                     listedScan = new ListedScan(target, networks.PlaceOf(NetworkValidation.FirstHost(target)!));
@@ -986,6 +979,7 @@ public sealed partial class DiscoveryViewModel : ScanViewModelBase
                     ? $"Stopped after {FormatElapsed(elapsed)}, {PhaseName(at.Phase)} at {at.Text} — {FoundCountText} found."
                     : $"Stopped after {FormatElapsed(elapsed)} — {FoundCountText} found.";
             },
+            starting: ReadNetworksAsync,
             ending: ReadNetworksAsync);
 
         if (IsShowingSaved)

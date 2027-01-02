@@ -162,12 +162,17 @@ public abstract partial class ScanViewModelBase : ObservableObject
     /// would hide the column headings for a moment, and one that has the focus
     /// would lose it.
     /// </param>
+    /// <param name="starting">
+    /// What has to be looked up before <paramref name="clearResults"/>. The
+    /// scan counts as running by then, so that a press of Scan always shows.
+    /// </param>
     /// <param name="ending">Runs last, however the scan ended, while it still counts as running.</param>
     protected async Task<ScanOutcome> RunScanAsync(
         Action clearResults,
         Func<TimeSpan, string> progressStatus,
         Func<CancellationToken, Stopwatch, Task> scan,
         Func<TimeSpan, string> cancelledStatus,
+        Func<Task>? starting = null,
         Func<Task>? ending = null)
     {
         HideNotice();
@@ -184,13 +189,25 @@ public abstract partial class ScanViewModelBase : ObservableObject
         var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
         timer.Tick += (_, _) => RefreshProgress();
         IsScanning = true;
-        clearResults();
         Announce?.Invoke("Scan started.");
         timer.Start();
-        RefreshProgress();
 
         try
         {
+            try
+            {
+                if (starting is not null)
+                {
+                    RefreshProgress();
+                    await starting();
+                }
+            }
+            finally
+            {
+                clearResults();
+            }
+
+            RefreshProgress();
             await scan(cts.Token, stopwatch);
             return ScanOutcome.Finished;
         }
@@ -211,15 +228,20 @@ public abstract partial class ScanViewModelBase : ObservableObject
             timer.Stop();
             Callbacks.End();
             refreshProgress = null;
-            if (ending is not null)
+            try
             {
-                await ending();
+                if (ending is not null)
+                {
+                    await ending();
+                }
             }
-
-            scanStopwatch = null;
-            CurrentProgress = null;
-            runningScan = null;
-            IsScanning = false;
+            finally
+            {
+                scanStopwatch = null;
+                CurrentProgress = null;
+                runningScan = null;
+                IsScanning = false;
+            }
         }
     }
 
